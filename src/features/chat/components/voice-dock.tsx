@@ -5,10 +5,10 @@ import {
   ArrowLeft01Icon,
   ArrowUp01Icon,
   Clock01Icon,
+  HeadphonesIcon,
   KeyboardIcon,
   SquareLock02Icon,
   SquareUnlock02Icon,
-  StopIcon,
 } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 import { AnimatePresence, motion, useTransform, type MotionValue } from "motion/react"
@@ -98,8 +98,10 @@ interface VoiceDockProps {
  * votre voix en direct pendant que vous parlez ; le vocal part ensuite pour
  * tous (déjà « écouté » par ceux qui l'ont entendu en direct).
  *
- * Réécoute : en mains libres (hors direct), on peut arrêter sans envoyer,
+ * Réécoute : en mains libres, un bouton casque arrête sans envoyer pour
  * s'écouter (l'orbe devient lecture / pause), puis envoyer ou jeter le vocal.
+ * En direct, ce geste coupe aussi le talkie : le vocal partira ensuite comme
+ * un message ordinaire, après réécoute.
  */
 export function VoiceDock({
   onSend,
@@ -363,8 +365,8 @@ export function VoiceDock({
         : isActive
           ? "locked"
           : "idle"
-  // En mains libres, hors direct : on peut s'arrêter pour se réécouter (en direct, on vous a déjà entendu).
-  const canReview = view === "locked" && isRecording && !isLive
+  // En mains libres : un casque pour s'arrêter et se réécouter avant d'envoyer.
+  const canReview = view === "locked" && isRecording
   const visibleProblem = recorder.error
     ? ({ kind: "restart", message: recorder.error } as const)
     : problem
@@ -483,19 +485,9 @@ export function VoiceDock({
             {view === "hold" && <CancelHint isArmed={isCancelArmed} />}
             {(view === "locked" || view === "sending" || view === "review") && (
               <div className="flex items-center gap-1">
-                {canReview && (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    aria-label="Arrêter et réécouter avant d'envoyer"
-                    title="Réécouter avant d'envoyer"
-                    onClick={() => void stopForReview()}
-                    className="size-10 text-muted-foreground"
-                  >
-                    <HugeiconsIcon icon={StopIcon} size={18} strokeWidth={2} fill="currentColor" />
-                  </Button>
-                )}
+                <AnimatePresence initial={false}>
+                  {canReview && <ReviewListenButton key="listen" onClick={() => void stopForReview()} />}
+                </AnimatePresence>
                 <Button
                   type="button"
                   size="icon"
@@ -551,8 +543,10 @@ function getCaption(state: CaptionState) {
   }
   if (isHolding && state.isScheduled) return "Relâchez pour programmer"
   if (isHolding) return state.isViewOnce ? "Relâchez pour envoyer · écoute unique" : "Relâchez pour envoyer"
-  if (isActive && state.isScheduled) return "Verrouillé · touchez pour programmer"
-  if (isActive) return state.isViewOnce ? "Verrouillé · écoute unique" : "Verrouillé · touchez pour envoyer"
+  if (isActive && state.isScheduled) return "Verrouillé · écoutez ou programmez"
+  if (isActive) {
+    return state.isViewOnce ? "Écoute unique · écoutez ou envoyez" : "Verrouillé · écoutez ou envoyez"
+  }
   if (state.isScheduled) return "Envoi programmé · maintenir pour enregistrer"
   if (state.isViewOnce) return "Écoute unique · maintenir pour parler"
   return state.canTalkLive ? "Maintenir pour parler en direct" : "Maintenir pour parler"
@@ -802,6 +796,34 @@ function DockSide({
         </motion.div>
       </AnimatePresence>
     </div>
+  )
+}
+
+/**
+ * Casque de réécoute : arrête l'enregistrement pour s'écouter avant d'envoyer.
+ * Apparaît dès que le micro tourne en mains libres.
+ */
+function ReviewListenButton({ onClick }: { onClick: () => void }) {
+  const pop = useTempoTransition(spring.pop)
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, scale: scale.icon, filter: blur.icon }}
+      animate={{ opacity: 1, scale: 1, filter: "blur(0px)", transition: pop }}
+      exit={{ opacity: 0, scale: scale.icon, filter: blur.icon }}
+    >
+      <Button
+        type="button"
+        variant="ghost"
+        aria-label="Réécouter avant d'envoyer"
+        title="Réécouter avant d'envoyer"
+        onClick={onClick}
+        className="h-10 gap-1.5 rounded-full px-2.5 text-voice hover:bg-voice/10 hover:text-voice sm:pr-3"
+      >
+        <HugeiconsIcon icon={HeadphonesIcon} size={18} strokeWidth={2} aria-hidden />
+        <span className="hidden text-xs font-medium sm:inline">Écouter</span>
+      </Button>
+    </motion.div>
   )
 }
 
