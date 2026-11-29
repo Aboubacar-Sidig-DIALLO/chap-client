@@ -146,6 +146,17 @@ export interface SendOptions {
   replyTo?: ReplyRef
 }
 
+/**
+ * Envoie un message (texte, fichiers, vocal, selfie). Programmé pour plus
+ * tard, il peut être refusé : la promesse résout alors `false`, et l'appelant
+ * garde de quoi réessayer.
+ */
+export type SendHandler = (
+  content: string,
+  attachments: Attachment[],
+  options?: SendOptions
+) => void | Promise<boolean>
+
 /** Ce qu'un participant est en train de faire. */
 export type UserActivity = "typing" | "recording"
 

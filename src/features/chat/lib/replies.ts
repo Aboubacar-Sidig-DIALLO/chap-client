@@ -48,8 +48,12 @@ export function describeQuote(message: ChatMessage | undefined): QuotePreview {
   if (viewOnce) {
     return { kind: "view-once", text: `${summarizeViewOnce(viewOnce.items).title} · vue unique` }
   }
+  return describeContent(content, attachments)
+}
 
-  const voice = voiceOf(message)
+/** Ce que contient un message (hors vue unique), en une ligne : son texte, ou ses pièces jointes. */
+export function describeContent(content: string, attachments: Attachment[]): QuotePreview {
+  const voice = attachments.find((item) => item.voice)?.voice
   if (voice) {
     return { kind: "voice", text: content || `Message vocal · ${formatDuration(voice.durationMs)}`, voice }
   }

@@ -152,7 +152,6 @@ interface QuoteContentProps {
 
 /** Le dessin commun d'une citation : liseré, auteur, moment, aperçu. */
 function QuoteContent({ author, preview, atMs, onClearMoment }: QuoteContentProps) {
-  const icon = KIND_ICONS[preview.kind]
   const isMoment = atMs !== undefined && preview.voice !== undefined
 
   return (
@@ -181,10 +180,8 @@ function QuoteContent({ author, preview, atMs, onClearMoment }: QuoteContentProp
         <span className="flex min-w-0 items-center gap-1.5 text-muted-foreground">
           {isMoment && preview.voice ? (
             <MomentWaveform voice={preview.voice} atMs={atMs} />
-          ) : preview.kind === "view-once" ? (
-            <ViewOnceIcon size={13} />
           ) : (
-            icon && <HugeiconsIcon icon={icon} size={13} strokeWidth={2} aria-hidden className="shrink-0" />
+            <QuoteKindIcon kind={preview.kind} />
           )}
           <span className={cn("truncate", preview.kind === "gone" && "italic")}>{preview.text}</span>
         </span>
@@ -200,6 +197,14 @@ function QuoteContent({ author, preview, atMs, onClearMoment }: QuoteContentProp
       )}
     </>
   )
+}
+
+/** Ce que contient le message, en une petite icône (rien pour du texte). */
+export function QuoteKindIcon({ kind }: { kind: QuoteKind }) {
+  if (kind === "view-once") return <ViewOnceIcon size={13} />
+  const icon = KIND_ICONS[kind]
+  if (!icon) return null
+  return <HugeiconsIcon icon={icon} size={13} strokeWidth={2} aria-hidden className="shrink-0" />
 }
 
 interface MomentChipProps {

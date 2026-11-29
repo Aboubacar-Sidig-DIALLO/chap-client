@@ -9,13 +9,13 @@ import { buttonVariants } from "@/components/ui/button"
 import { uploadAttachment } from "../lib/attachments"
 import { readImageMetadata } from "../lib/image-metadata"
 import type { FacingMode } from "../lib/camera"
-import type { Attachment, SendOptions } from "../types"
+import type { SendHandler } from "../types"
 import { cameraControlClass } from "./camera-control-button"
 import { SelfieCapture } from "./selfie-capture"
 import { SelfieReview, type UploadState } from "./selfie-review"
 
 interface SelfieDialogProps {
-  onSend: (content: string, attachments: Attachment[], options?: SendOptions) => void
+  onSend: SendHandler
   disabled?: boolean
   /** Classes du bouton déclencheur. */
   className?: string
@@ -98,7 +98,10 @@ function SelfieSession({ onSend, onDone }: SelfieSessionProps) {
         image: await readImageMetadata(photo.file),
         onProgress: (progress) => setUpload({ progress }),
       })
-      onSend(caption.trim(), [attachment])
+      if ((await onSend(caption.trim(), [attachment])) === false) {
+        setUpload({ progress: 0, error: "Le selfie n'a pas pu être programmé" })
+        return
+      }
       onDone()
     } catch (error) {
       if (error instanceof Error && error.name !== "AbortError") {

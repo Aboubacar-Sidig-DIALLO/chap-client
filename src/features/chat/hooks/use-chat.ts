@@ -14,9 +14,9 @@ import {
   createChatSocket,
   listen,
   type ChatSocket,
-  type MessageActionAck,
   type ViewOnceOpenAck,
 } from "../lib/socket"
+import { ACK_TIMEOUT_MS, ACTION_FAILED, settle } from "../lib/socket-ack"
 import { toViewOnceItem } from "../lib/view-once"
 import type {
   ActiveUser,
@@ -34,20 +34,6 @@ import type {
   ServerMessage,
   UserActivity,
 } from "../types"
-
-/** Délai au-delà duquel un message sans accusé de réception est considéré en échec. */
-const ACK_TIMEOUT_MS = 5000
-/** Action sur un message restée sans réponse du serveur. */
-const ACTION_FAILED = "La connexion a échoué. Réessayez."
-
-/**
- * Accusé d'une action sur un message, transformé en erreur à afficher
- * (`null` : réussie). Le changement lui-même arrive par diffusion, à tous.
- */
-function settle(resolve: (error: string | null) => void) {
-  return (timeout: Error | null, response: MessageActionAck) =>
-    resolve(timeout ? ACTION_FAILED : response.ok ? null : response.error)
-}
 
 /** Délai d'inactivité après lequel on signale la fin de frappe. */
 const TYPING_IDLE_MS = 2500

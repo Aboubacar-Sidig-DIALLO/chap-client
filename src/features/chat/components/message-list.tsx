@@ -22,6 +22,7 @@ import { MessageGroup } from "@/components/ui/message"
 import { CallLogEntry } from "@/features/call/components/call-log-entry"
 import { LiveTalkBubble } from "@/features/talkie/components/live-talk-bubble"
 import { useTalkie } from "@/features/talkie/components/talkie-provider"
+import { cn } from "@/lib/utils"
 import { usePageVisible } from "../hooks/use-page-visible"
 import { useStickToBottom } from "../hooks/use-stick-to-bottom"
 import type { ReactionEmoji } from "../lib/config"
@@ -119,7 +120,11 @@ export function MessageList({
             role="log"
             aria-label="Messages"
             aria-live="polite"
-            className="scrollbar-subtle h-full overflow-y-auto overscroll-contain px-3 pt-4 pb-16 sm:px-4 sm:pt-6 md:px-(--reading-gutter)"
+            // La pastille « Écouter » ne cache pas le dernier vocal, même haussée au-dessus de l'orbe.
+            className={cn(
+              "scrollbar-subtle h-full overflow-y-auto overscroll-contain px-3 pt-4 pb-16 sm:px-4 sm:pt-6 md:px-(--reading-gutter)",
+              showListenAll && "group-has-data-orb-floating/room:pb-28"
+            )}
           >
             {/* Peu de messages : ils se posent en bas, près de la saisie, comme dans une messagerie. */}
             <div ref={contentRef} className="flex min-h-full flex-col justify-end">
@@ -209,8 +214,9 @@ export function MessageList({
         </ScrollFade>
 
         {/* Raccourcis du bas : écouter les vocaux en attente, revenir aux derniers messages.
-            Ils apparaissent sur place (`scale.action` + `blur.icon`) et se décalent en douceur. */}
-        <div className="pointer-events-none absolute inset-x-0 bottom-4 flex justify-center gap-2">
+            Ils apparaissent sur place (`scale.action` + `blur.icon`) et se décalent en douceur ;
+            quand l'orbe flotte au-dessus du compositeur, ils montent pour lui laisser sa place. */}
+        <div className="pointer-events-none absolute inset-x-0 bottom-4 flex justify-center gap-2 transition-[bottom] duration-300 ease-out group-has-data-orb-floating/room:bottom-16 motion-reduce:transition-none">
           <AnimatePresence mode="popLayout">
             {showListenAll && (
               <motion.div
@@ -258,7 +264,11 @@ export function MessageList({
   )
 }
 
-/** « Écouter 3 vocaux » : tous les vocaux non écoutés, à la suite, d'un seul appui. */
+/**
+ * « Écouter 3 vocaux » : tous les vocaux non écoutés, à la suite, d'un seul appui.
+ * Une pastille en verre dépoli, sœur des bulles vocales (même rond de lecture),
+ * qui ne rivalise pas avec l'orbe.
+ */
 function ListenAllButton({ count, onClick }: { count: number; onClick: () => void }) {
   const label = count === 1 ? "Écouter le vocal" : `Écouter ${count} vocaux`
 
@@ -266,16 +276,19 @@ function ListenAllButton({ count, onClick }: { count: number; onClick: () => voi
     <AnimateIcon animateOnHover animateOnTap asChild>
       <Button
         type="button"
+        variant="outline"
         onClick={onClick}
         aria-label={
           count === 1
             ? "Écouter le vocal non écouté"
             : `Écouter les ${count} vocaux non écoutés à la suite`
         }
-        className="h-10 gap-2 rounded-full bg-read pr-4 pl-3 text-white shadow-md hover:bg-read/90 sm:h-8"
+        className="h-10 gap-2 rounded-full border-read/25 bg-background/80 pr-4 pl-1.5 shadow-lg shadow-black/10 backdrop-blur-md hover:border-read/40 hover:bg-background/90 sm:h-9 dark:bg-background/70 dark:hover:bg-background/85"
       >
-        <Play size={14} fill="currentColor" />
-        <span className="tabular-nums">{label}</span>
+        <span className="grid size-7 place-items-center rounded-full bg-read text-white shadow-sm shadow-read/40 sm:size-6">
+          <Play size={12} fill="currentColor" className="translate-x-px" />
+        </span>
+        <span className="text-sm font-medium tabular-nums">{label}</span>
       </Button>
     </AnimateIcon>
   )

@@ -16,10 +16,14 @@ import {
 } from "@animate-ui/react/utils/motion"
 import { ArrowUp02 } from "@/components/animate-ui/icons/hugeicons/arrow-up-02"
 import { Attachment01 } from "@/components/animate-ui/icons/hugeicons/attachment-01"
+import { Clock01 } from "@/components/animate-ui/icons/hugeicons/clock-01"
 import { Mic } from "@/components/animate-ui/icons/hugeicons/mic"
 import { Button } from "@/components/ui/button"
 import { Spinner } from "@/components/ui/spinner"
 import { Textarea } from "@/components/ui/textarea"
+import { ScheduleButton } from "@/features/scheduled/components/schedule-button"
+import { useSchedule } from "@/features/scheduled/components/schedule-provider"
+import { ScheduleStack } from "@/features/scheduled/components/schedule-stack"
 import { cn } from "@/lib/utils"
 import type { AttachmentDrafts } from "../hooks/use-attachment-drafts"
 import { useElementHeight } from "@/hooks/use-element-height"
@@ -36,6 +40,16 @@ import { VoiceDock } from "./voice-dock"
 
 /** Cibles tactiles de 40 px sur mobile, plus compactes à la souris. */
 const ICON_BUTTON_CLASS = "size-10 sm:size-9"
+
+/** Le mode affiché : l'orbe vocal ou la saisie au clavier. */
+type ComposerView = "voice" | "text"
+
+/** Un message à faire partir (la vue unique sépare le texte des pièces jointes). */
+interface OutgoingPart {
+  content: string
+  files: Attachment[]
+  options: SendOptions
+}
 
 interface ChatComposerProps {
   onSend: (content: string, attachments: Attachment[], options?: SendOptions) => void
@@ -77,6 +91,8 @@ export function ChatComposer({
   const [sentCount, setSentCount] = useState(0)
   const [isKeyboardOpen, setIsKeyboardOpen] = useState(false)
   const [isEmojiPickerOpen, setIsEmojiPickerOpen] = useState(false)
+  /** Panneau d'heure d'envoi ouvert, et depuis quel mode (saisie ou orbe) : on y revient à la fermeture. */
+  const [schedulePickerFrom, setSchedulePickerFrom] = useState<ComposerView | null>(null)
   /** Vue unique armée : le prochain vocal, photo, vidéo ou fichier ne s'ouvrira qu'une fois. */
   const [isViewOnce, setIsViewOnce] = useState(false)
 
@@ -84,6 +100,7 @@ export function ChatComposer({
   const fileInputRef = useRef<HTMLInputElement>(null)
   const isTouchDevice = useIsTouchDevice()
   const { draft: replyDraft, cancelReply } = useReply()
+  const schedule = useSchedule()
   const [contentRef, contentHeight] = useElementHeight<HTMLDivElement>()
   const swap = useTempoTransition(transition.swap)
   const fade = useTempoTransition(transition.fade)
@@ -92,18 +109,28 @@ export function ChatComposer({
 
   const hasContent = value.trim().length > 0 || attachments.attachments.length > 0
   const canSend =
-    !disabled && hasContent && !attachments.isUploading && !attachments.hasFailures
+    !disabled &&
+    hasContent &&
+    !attachments.isUploading &&
+    !attachments.hasFailures &&
+    !schedule.isScheduling
+  const hasBanner =
+    replyDraft !== null ||
+    schedule.armedAt !== null ||
+    schedule.messages.length > 0 ||
+    schedule.failure !== null
   const canWrite = restrictions.write === null
   const canSendVoice = restrictions.voice === null
   // Le texte prend la place de la voix tant qu'il y a quelque chose en cours d'écriture
-  // (le panneau d'emojis prend le focus hors du champ : il garde aussi le mode texte).
-  // Une seule des deux permise : elle seule s'affiche.
-  const view = !canSendVoice
+  // (les panneaux d'emojis et d'heure d'envoi prennent le focus hors du champ : ouverts depuis la saisie,
+  // ils gardent le mode texte). Une seule des deux permise : elle seule s'affiche.
+  const view: ComposerView = !canSendVoice
     ? "text"
     : !canWrite
       ? "voice"
       : isKeyboardOpen ||
           isEmojiPickerOpen ||
+          schedulePickerFrom === "text" ||
           value.length > 0 ||
           attachments.drafts.length > 0
         ? "text"
@@ -127,6 +154,11 @@ export function ChatComposer({
     if (!open) setIsKeyboardOpen(true)
   }
 
+  function handleSchedulePickerOpenChange(from: ComposerView, open: boolean) {
+    setSchedulePickerFrom(open ? from : null)
+    if (!open && from === "text") setIsKeyboardOpen(true)
+  }
+
   // Nouvelle réponse préparée : à la souris et au clavier, on l'écrit aussitôt.
   // Au doigt, la voix reste au premier plan : on maintient l'orbe pour répondre.
   const replyKey = replyDraft && `${replyDraft.message.id}:${replyDraft.atMs ?? ""}`
@@ -146,32 +178,47 @@ export function ChatComposer({
    * Tout envoi passe par ici (texte, fichiers, vocal, selfie). Une réponse
    * en préparation part avec le premier message, puis se referme. Vue unique
    * armée : elle s'applique aux pièces jointes (un éventuel texte part à
-   * côté, normalement), puis se désarme.
+   * côté, normalement), puis se désarme. Envoi programmé : confié au serveur
+   * pour l'heure choisie ; refusé, rien n'est perdu (`false`) et l'on peut
+   * réessayer.
    */
-  function send(content: string, files: Attachment[], options: SendOptions = {}) {
+  async function send(content: string, files: Attachment[], options: SendOptions = {}) {
     const replyTo = replyDraft
       ? {
           messageId: replyDraft.message.id,
           ...(replyDraft.atMs !== undefined && { atMs: replyDraft.atMs }),
         }
       : undefined
-    if (replyDraft) cancelReply()
+    const appliesViewOnce = isViewOnce && files.length > 0
+    const parts: OutgoingPart[] = appliesViewOnce
+      ? [
+          ...(content ? [{ content, files: [], options: { replyTo } }] : []),
+          { content: "", files, options: { ...options, viewOnce: true, ...(!content && { replyTo }) } },
+        ]
+      : [{ content, files, options: { ...options, replyTo } }]
 
-    if (!isViewOnce || files.length === 0) {
-      onSend(content, files, { ...options, replyTo })
-      return
+    if (schedule.armedAt) {
+      for (const part of parts) {
+        if (!(await schedule.scheduleSend(part.content, part.files, part.options))) return false
+      }
+      schedule.disarm()
+    } else {
+      for (const part of parts) onSend(part.content, part.files, part.options)
     }
-    if (content) onSend(content, [], { replyTo })
-    onSend("", files, { ...options, viewOnce: true, ...(!content && { replyTo }) })
-    setIsViewOnce(false)
+
+    if (replyDraft) cancelReply()
+    if (appliesViewOnce) setIsViewOnce(false)
+    return true
   }
 
-  function submit() {
+  async function submit() {
     if (!canSend) return
 
-    send(value.trim(), attachments.attachments)
+    const content = value.trim()
+    if (!(await send(content, attachments.attachments))) return
     setSentCount((count) => count + 1)
-    setValue("")
+    // Ce qui a été écrit pendant la programmation reste dans le champ.
+    setValue((current) => (current.trim() === content ? "" : current))
     attachments.clear()
     // On reste en mode texte pour enchaîner ; sur mobile, garder le focus évite
     // que le clavier se ferme puis se rouvre.
@@ -197,7 +244,7 @@ export function ChatComposer({
       !event.nativeEvent.isComposing
     ) {
       event.preventDefault()
-      submit()
+      void submit()
     }
   }
 
@@ -254,9 +301,11 @@ export function ChatComposer({
     <form
       onSubmit={(event) => {
         event.preventDefault()
-        submit()
+        void submit()
       }}
-      // En mode vocal, la barre se fond dans la page : l'orbe flotte au-dessus.
+      // En mode vocal, la barre se fond dans la page : l'orbe flotte au-dessus
+      // (et les raccourcis de la conversation se tiennent hors de sa portée).
+      data-orb-floating={view === "voice" && !hasBanner ? "" : undefined}
       className="relative isolate bg-linear-to-t from-background via-background to-background/0 px-2 pt-3 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:px-4 sm:pb-3 md:px-(--reading-gutter) md:pb-4"
     >
       {/* Unique, hors des boutons (présents en double le temps d'une transition). */}
@@ -286,6 +335,8 @@ export function ChatComposer({
         {/* La hauteur suit le mode affiché (et le texte qui s'allonge), en douceur. */}
         <motion.div initial={false} animate={{ height: contentHeight ?? "auto" }} transition={resize}>
           <div ref={contentRef} className="relative">
+            {/* Envoi programmé : messages en attente, et heure choisie pour le prochain envoi. */}
+            <ScheduleStack />
             {/* La réponse en préparation, au-dessus de la saisie comme de l'orbe :
                 on y répond en écrivant ou en parlant. La hauteur suit (ci-dessus). */}
             <AnimatePresence initial={false}>
@@ -301,6 +352,8 @@ export function ChatComposer({
                 </motion.div>
               )}
             </AnimatePresence>
+            {/* L'orbe déborde au-dessus du dock : de quoi ne pas couvrir les bandeaux. */}
+            {view === "voice" && hasBanner && <div aria-hidden className="h-8" />}
             <LayoutGroup id="composer">
               <AnimatePresence mode="popLayout" initial={false}>
                 {view === "voice" ? (
@@ -320,7 +373,16 @@ export function ChatComposer({
                           {viewOnceToggle}
                         </>
                       }
+                      trailing={
+                        <ScheduleButton
+                          open={schedulePickerFrom === "voice"}
+                          onOpenChange={(open) => handleSchedulePickerOpenChange("voice", open)}
+                          disabled={disabled}
+                          className={ICON_BUTTON_CLASS}
+                        />
+                      }
                       isViewOnce={isViewOnce}
+                      isScheduled={schedule.armedAt !== null}
                       disabled={disabled}
                     />
                   </motion.div>
@@ -380,11 +442,19 @@ export function ChatComposer({
                         />
                       </ScrollFade>
 
+                      <ScheduleButton
+                        open={schedulePickerFrom === "text"}
+                        onOpenChange={(open) => handleSchedulePickerOpenChange("text", open)}
+                        finalFocus={textareaRef}
+                        disabled={disabled}
+                        className={ICON_BUTTON_CLASS}
+                      />
                       <SendButton
                         hasContent={hasContent}
                         canSend={canSend}
                         disabled={disabled}
-                        isUploading={attachments.isUploading}
+                        isUploading={attachments.isUploading || schedule.isScheduling}
+                        isScheduled={schedule.armedAt !== null}
                         canSendVoice={canSendVoice}
                         sentCount={sentCount}
                         onBackToVoice={() => setIsKeyboardOpen(false)}
@@ -413,6 +483,8 @@ interface SendButtonProps {
   canSend: boolean
   disabled?: boolean
   isUploading: boolean
+  /** Envoi programmé : une horloge à la place de la flèche. */
+  isScheduled: boolean
   /** Sans droit aux vocaux, le bouton reste une flèche d'envoi. */
   canSendVoice: boolean
   sentCount: number
@@ -425,6 +497,7 @@ function SendButton({
   canSend,
   disabled,
   isUploading,
+  isScheduled,
   canSendVoice,
   sentCount,
   onBackToVoice,
@@ -445,12 +518,14 @@ function SendButton({
           showMic
             ? "Revenir au message vocal"
             : isUploading
-              ? "Envoi des fichiers en cours…"
-              : "Envoyer le message"
+              ? "Envoi en cours…"
+              : isScheduled
+                ? "Programmer le message"
+                : "Envoyer le message"
         }
       >
         <SendIcon
-          mode={isUploading ? "uploading" : showMic ? "mic" : "send"}
+          mode={isUploading ? "uploading" : showMic ? "mic" : isScheduled ? "schedule" : "send"}
           sentCount={sentCount}
         />
       </Button>
@@ -483,7 +558,7 @@ function ComposerHint({
   hasFailures,
   notice,
 }: {
-  view: "voice" | "text"
+  view: ComposerView
   /** Vue unique armée : on rappelle ce qu'elle fera. */
   isViewOnce: boolean
   hasFailures: boolean
@@ -566,7 +641,7 @@ function ComposerHint({
 }
 
 interface SendIconProps {
-  mode: "send" | "mic" | "uploading"
+  mode: "send" | "schedule" | "mic" | "uploading"
   sentCount: number
 }
 
@@ -589,6 +664,7 @@ function SendIcon({ mode, sentCount }: SendIconProps) {
         >
           {mode === "uploading" && <Spinner size={18} />}
           {mode === "mic" && <Mic size={18} animateOnHover animateOnTap />}
+          {mode === "schedule" && <Clock01 size={18} animateOnHover animateOnTap />}
           {mode === "send" && (
             // Remonté à chaque envoi : l'animation « out » se rejoue.
             <ArrowUp02 key={sentCount} size={18} animate={sentCount > 0 ? "out" : false} />

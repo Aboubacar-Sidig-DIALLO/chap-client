@@ -11,6 +11,7 @@ import { GuestInviteDialog } from "@/features/call-guests/components/guest-invit
 import { LiveBanner } from "@/features/call/components/live-banner"
 import { LiveButton } from "@/features/call/components/live-button"
 import { GroupInfoDialog } from "@/features/social/components/group-info/group-info-dialog"
+import { ScheduleProvider } from "@/features/scheduled/components/schedule-provider"
 import { TalkieProvider } from "@/features/talkie/components/talkie-provider"
 import { clearNotifications } from "@/features/push/lib/push-store"
 import { conversationKey } from "@/features/social/types"
@@ -168,7 +169,7 @@ export function ChatRoom({
             <FileDropZone
               // Déposer un fichier, c'est écrire : sans ce droit, rien n'est ajouté.
               onDropFiles={restrictions.write ? () => {} : attachments.addFiles}
-              className="fixed inset-x-0 top-(--viewport-offset-top) flex h-(--viewport-height) w-full flex-col overflow-hidden bg-background md:relative md:inset-auto md:h-full md:flex-1"
+              className="group/room fixed inset-x-0 top-(--viewport-offset-top) flex h-(--viewport-height) w-full flex-col overflow-hidden bg-background md:relative md:inset-auto md:h-full md:flex-1"
             >
               <ChatHeader
                 {...audience}
@@ -218,13 +219,16 @@ export function ChatRoom({
                 <CallMini />
               </div>
 
-              <ChatComposer
-                onSend={sendMessage}
-                onTyping={notifyTyping}
-                onRecordingChange={setRecording}
-                attachments={attachments}
-                restrictions={restrictions}
-              />
+              {/* Envoi programmé : le serveur garde le message (en mémoire) jusqu'à son heure. */}
+              <ScheduleProvider socket={socket}>
+                <ChatComposer
+                  onSend={sendMessage}
+                  onTyping={notifyTyping}
+                  onRecordingChange={setRecording}
+                  attachments={attachments}
+                  restrictions={restrictions}
+                />
+              </ScheduleProvider>
 
               {/* La scène de l'appel recouvre toute la conversation quand elle est ouverte. */}
               <CallStage />

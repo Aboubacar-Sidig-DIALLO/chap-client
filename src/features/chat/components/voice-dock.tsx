@@ -4,6 +4,7 @@ import { useEffect, useEffectEvent, useRef, useState } from "react"
 import {
   ArrowLeft01Icon,
   ArrowUp01Icon,
+  Clock01Icon,
   KeyboardIcon,
   SquareLock02Icon,
   SquareUnlock02Icon,
@@ -41,7 +42,7 @@ import { MAX_VOICE_DURATION_MS, MIN_VOICE_DURATION_MS } from "../lib/config"
 import { formatDuration } from "../lib/format"
 import { createId } from "../lib/id"
 import type { VoiceRecording } from "../lib/voice-recording"
-import type { Attachment, SendOptions } from "../types"
+import type { SendHandler } from "../types"
 import { ViewOnceIcon } from "./view-once-icon"
 import { VoiceHalo, type VoiceHaloTone } from "./voice-halo"
 import { VoiceReviewCard } from "./voice-review-card"
@@ -66,18 +67,25 @@ interface Review {
 
 interface VoiceDockProps {
   /** `id` : celui du direct (talkie-walkie) que ce vocal prolonge. */
-  onSend: (content: string, attachments: Attachment[], options?: SendOptions) => void
+  onSend: SendHandler
   /** Prévient les autres participants qu'un vocal s'enregistre. */
   onRecordingChange?: (isRecording: boolean) => void
   /** Passe au clavier (message écrit) ; absent si l'écrit est interdit. */
   onOpenKeyboard?: () => void
   /** Boutons secondaires à gauche au repos (pièce jointe, selfie, vue unique). */
   leading: React.ReactNode
+  /** Boutons secondaires à droite au repos, avant le clavier (heure d'envoi). */
+  trailing?: React.ReactNode
   /**
    * Le prochain vocal sera à écoute unique : il ne part pas en direct (on
    * l'entendrait sans l'ouvrir) et l'orbe porte le symbole de la vue unique.
    */
   isViewOnce?: boolean
+  /**
+   * Le prochain vocal est programmé pour plus tard : il ne part pas en direct
+   * non plus, et l'orbe porte une horloge.
+   */
+  isScheduled?: boolean
   disabled?: boolean
 }
 
@@ -98,9 +106,13 @@ export function VoiceDock({
   onRecordingChange,
   onOpenKeyboard,
   leading,
+  trailing,
   isViewOnce = false,
+  isScheduled = false,
   disabled,
 }: VoiceDockProps) {
+  /** Ni vue unique ni envoi programmé : le vocal peut s'entendre en direct. */
+  const canGoLive = !isViewOnce && !isScheduled
   const playback = useVoicePlayback()
   const talkie = useTalkie()
   const { session: talkieSession } = talkie
@@ -184,7 +196,9 @@ export function VoiceDock({
         signal: controller.signal,
         voice: { durationMs: recording.durationMs, waveform: recording.waveform },
       })
-      onSend("", [attachment], { id })
+      if ((await onSend("", [attachment], { id })) === false) {
+        setProblem({ kind: "resend", message: "Le vocal n'a pas pu être programmé", recording, id })
+      }
     } catch (uploadError) {
       if (uploadError instanceof Error && uploadError.name !== "AbortError") {
         setProblem({ kind: "resend", message: uploadError.message, recording, id })
@@ -267,7 +281,7 @@ export function VoiceDock({
       // Le vocal reçoit son id dès maintenant : c'est aussi celui du direct.
       const id = createId()
       talkIdRef.current = id
-      if (!isViewOnce) talkieSession.begin(id)
+      if (canGoLive) talkieSession.begin(id)
       void recorder.start()
     },
     onLock: () => setMode("locked"),
@@ -294,7 +308,7 @@ export function VoiceDock({
   const isLive = isActive && outgoing?.status === "live"
   const isHearingLive = talkie.incoming !== null && !talkie.isMuted && !talkie.isSuppressed
   const canTalkLive =
-    talkie.audience.length > 0 && !talkie.isSuppressed && !disabled && !isViewOnce
+    talkie.audience.length > 0 && !talkie.isSuppressed && !disabled && canGoLive
 
   // Les ondes du bouton suivent la voix du moment : la vôtre, celle du direct reçu, ou celle du vocal lu.
   const isSpeaking = playback.nowPlaying?.isPlaying ?? false
@@ -337,6 +351,7 @@ export function VoiceDock({
         outgoing,
         canTalkLive,
         isViewOnce,
+        isScheduled,
       })
 
   const view = isSending
@@ -421,6 +436,7 @@ export function VoiceDock({
             isBreathing={view === "idle" && !isSpeaking && !isHearingLive}
             hasAudience={view === "idle" && canTalkLive}
             isViewOnce={isViewOnce}
+            isScheduled={isScheduled}
             isHolding={isHolding}
             lockProgress={pushToTalk.lockProgress}
             isCancelArmed={isCancelArmed}
@@ -446,18 +462,23 @@ export function VoiceDock({
           />
 
           <DockSide side="right" view={view}>
-            {view === "idle" && onOpenKeyboard && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                disabled={disabled}
-                aria-label="Écrire un message"
-                onClick={onOpenKeyboard}
-                className="size-10 text-muted-foreground"
-              >
-                <HugeiconsIcon icon={KeyboardIcon} size={18} strokeWidth={2} />
-              </Button>
+            {view === "idle" && (
+              <div className="flex items-center gap-0.5">
+                {trailing}
+                {onOpenKeyboard && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    disabled={disabled}
+                    aria-label="Écrire un message"
+                    onClick={onOpenKeyboard}
+                    className="size-10 text-muted-foreground"
+                  >
+                    <HugeiconsIcon icon={KeyboardIcon} size={18} strokeWidth={2} />
+                  </Button>
+                )}
+              </div>
             )}
             {view === "hold" && <CancelHint isArmed={isCancelArmed} />}
             {(view === "locked" || view === "sending" || view === "review") && (
@@ -505,6 +526,7 @@ interface CaptionState {
   /** Quelqu'un a la conversation ouverte : il vous entendrait en direct. */
   canTalkLive: boolean
   isViewOnce: boolean
+  isScheduled: boolean
 }
 
 /** La consigne sous le bouton micro : ce que fait le geste, et qui vous entend. */
@@ -527,8 +549,11 @@ function getCaption(state: CaptionState) {
   if (isActive && outgoing?.status === "busy" && outgoing.speaker) {
     return `${outgoing.speaker.name} parle · votre vocal suivra`
   }
+  if (isHolding && state.isScheduled) return "Relâchez pour programmer"
   if (isHolding) return state.isViewOnce ? "Relâchez pour envoyer · écoute unique" : "Relâchez pour envoyer"
+  if (isActive && state.isScheduled) return "Verrouillé · touchez pour programmer"
   if (isActive) return state.isViewOnce ? "Verrouillé · écoute unique" : "Verrouillé · touchez pour envoyer"
+  if (state.isScheduled) return "Envoi programmé · maintenir pour enregistrer"
   if (state.isViewOnce) return "Écoute unique · maintenir pour parler"
   return state.canTalkLive ? "Maintenir pour parler en direct" : "Maintenir pour parler"
 }
@@ -542,6 +567,8 @@ interface MicButtonProps {
   hasAudience: boolean
   /** Le vocal sera à écoute unique : son symbole sur l'orbe. */
   isViewOnce: boolean
+  /** Le vocal est programmé pour plus tard : une horloge sur l'orbe. */
+  isScheduled: boolean
   isHolding: boolean
   /** Avancée du glissement vers le haut (0 à 1), qui verrouille l'enregistrement. */
   lockProgress: MotionValue<number>
@@ -562,6 +589,7 @@ function MicButton({
   isBreathing,
   hasAudience,
   isViewOnce,
+  isScheduled,
   isHolding,
   lockProgress,
   isCancelArmed,
@@ -633,6 +661,12 @@ function MicButton({
               // Le vocal partira en écoute unique.
               <OrbBadge key="view-once" isSpinning className="size-6 bg-background text-read">
                 <ViewOnceIcon size={16} />
+              </OrbBadge>
+            )}
+            {isScheduled && !isViewOnce && (
+              // Le vocal partira à l'heure choisie.
+              <OrbBadge key="scheduled" className="size-6 bg-background text-voice">
+                <HugeiconsIcon icon={Clock01Icon} size={15} strokeWidth={2.2} aria-hidden />
               </OrbBadge>
             )}
           </AnimatePresence>

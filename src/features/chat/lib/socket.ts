@@ -1,6 +1,10 @@
 import { io, type Socket } from "socket.io-client"
 import type { CallClientEvents, CallServerEvents } from "@/features/call/lib/call-socket"
 import type {
+  ScheduledClientEvents,
+  ScheduledServerEvents,
+} from "@/features/scheduled/lib/scheduled-socket"
+import type {
   ChatUser,
   ConversationInfo,
   ConversationRef,
@@ -43,9 +47,10 @@ export type TalkStartAck =
 
 /**
  * Contrat Socket.io — à garder synchronisé avec le serveur (`sse/src/chat/chat.types.ts`).
- * L'appel y a ses événements, partagés avec la connexion des invités (`CallServerEvents`).
+ * L'appel y a ses événements, partagés avec la connexion des invités (`CallServerEvents`),
+ * et l'envoi programmé les siens.
  */
-interface ServerToClientEvents extends CallServerEvents {
+interface ServerToClientEvents extends CallServerEvents, ScheduledServerEvents {
   /** Conversation ouverte (accès vérifié), juste avant son historique. */
   "conversation:ready": (conversation: ConversationInfo) => void
   /** Le groupe a changé : nom, photo, ou vos droits. */
@@ -88,7 +93,7 @@ interface ServerToClientEvents extends CallServerEvents {
   "talkie:ended": (event: { id: string; user: ChatUser; cancelled: boolean }) => void
 }
 
-interface ClientToServerEvents extends CallClientEvents {
+interface ClientToServerEvents extends CallClientEvents, ScheduledClientEvents {
   "message:send": (
     payload: {
       id: string
