@@ -104,6 +104,17 @@ export class PeerLink {
     void this.transceiver(kind)?.sender.replaceTrack(track)
   }
 
+  /** Les mesures du navigateur pour cette liaison (son reçu, aller-retour…). */
+  getStats() {
+    return this.connection.getStats()
+  }
+
+  /** Le chemin réseau est momentanément perdu : on n'entend plus rien. */
+  get isInterrupted() {
+    const state = this.connection.iceConnectionState
+    return state === "disconnected" || state === "failed"
+  }
+
   close() {
     this.connection.close()
     for (const track of this.stream.getTracks()) track.stop()

@@ -9,6 +9,7 @@ import {
   MICROPHONE_CONSTRAINTS,
   REACTION_LIFETIME_MS,
 } from "./config"
+import { LinkQuality, QUALITY_INTERVAL_MS } from "./link-quality"
 import { PeerLink } from "./peer-link"
 
 const JOIN_TIMEOUT_MS = 8000
@@ -37,6 +38,13 @@ export interface CallSnapshot {
   /** Son et image de chaque autre participant. */
   remoteStreams: ReadonlyMap<string, MediaStream>
   reactions: FloatingReaction[]
+  /**
+   * Participants dont on reçoit mal la voix (« Réseau faible ») : elle peut
+   * hacher, de leur fait.
+   */
+  weakPeerIds: ReadonlySet<string>
+  /** Toutes vos liaisons faiblissent à la fois : c'est votre réseau (« Votre réseau est faible »). */
+  isOwnNetworkWeak: boolean
   /** Dernier problème à expliquer (micro refusé, direct complet…). */
   error: string | null
 }
@@ -50,6 +58,8 @@ const INITIAL_SNAPSHOT: CallSnapshot = {
   cameraStream: null,
   remoteStreams: new Map(),
   reactions: [],
+  weakPeerIds: new Set(),
+  isOwnNetworkWeak: false,
   error: null,
 }
 
@@ -86,6 +96,10 @@ export class CallSession {
   private readonly links = new Map<string, PeerLink>()
   private readonly meters = new Map<string, AudioMeter>()
   private readonly levelReaders = new Map<string, () => number>()
+  /** La qualité de chaque liaison, mesurée à intervalles réguliers. */
+  private readonly qualities = new Map<string, LinkQuality>()
+  private qualityTimer: ReturnType<typeof setInterval> | null = null
+  private isMeasuring = false
   private micTrack: MediaStreamTrack | null = null
   private cameraTrack: MediaStreamTrack | null = null
   private audioContext: AudioContext | null = null
@@ -176,6 +190,7 @@ export class CallSession {
       if (selfId) this.meter(selfId, new MediaStream([micTrack]))
       this.update({ status: "joined", selfId })
       for (const participant of ack.participants) this.connect(participant.peerId, true)
+      this.qualityTimer = setInterval(() => void this.measureLinks(), QUALITY_INTERVAL_MS)
     } catch {
       if (generation === this.generation) this.reset("Le direct ne répond pas, réessayez")
     }
@@ -293,6 +308,8 @@ export class CallSession {
   private disconnect(peerId: string) {
     this.links.get(peerId)?.close()
     this.links.delete(peerId)
+    this.qualities.delete(peerId)
+    this.updateNetwork()
     this.meters.get(peerId)?.disconnect()
     this.meters.delete(peerId)
     const remoteStreams = new Map(this.snapshot.remoteStreams)
@@ -319,9 +336,59 @@ export class CallSession {
     }
   }
 
+  // ── Qualité du réseau ───────────────────────────────────────────────────
+
+  /**
+   * Mesure chaque liaison (statistiques du navigateur) ; une liaison coupée
+   * compte d'emblée comme faible. L'affichage ne change que si l'état change.
+   */
+  private async measureLinks() {
+    if (this.isMeasuring) return
+    this.isMeasuring = true
+    const generation = this.generation
+    let hasChanged = false
+    try {
+      for (const [peerId, link] of this.links) {
+        let quality = this.qualities.get(peerId)
+        if (!quality) {
+          quality = new LinkQuality()
+          this.qualities.set(peerId, quality)
+        }
+        const report = await link.getStats()
+        if (generation !== this.generation || this.links.get(peerId) !== link) continue
+        if (link.isInterrupted ? quality.observe(true) : quality.record(report)) hasChanged = true
+      }
+    } catch {
+      // Liaison fermée pendant la mesure : la suivante fera mieux.
+    } finally {
+      this.isMeasuring = false
+    }
+    if (hasChanged && generation === this.generation) this.updateNetwork()
+  }
+
+  /**
+   * Qui afficher en « Réseau faible ». Si toutes vos liaisons (deux au moins)
+   * faiblissent ensemble, la cause est chez vous : on le dit une fois, sur
+   * votre orbe, plutôt que sur celui de chacun.
+   */
+  private updateNetwork() {
+    const weak = [...this.qualities].filter(([, quality]) => quality.isWeak).map(([peerId]) => peerId)
+    const isOwnNetworkWeak = this.links.size >= 2 && weak.length === this.links.size
+    const weakPeerIds = new Set(isOwnNetworkWeak ? [] : weak)
+
+    const { weakPeerIds: current } = this.snapshot
+    const isSame =
+      isOwnNetworkWeak === this.snapshot.isOwnNetworkWeak &&
+      weakPeerIds.size === current.size &&
+      [...weakPeerIds].every((peerId) => current.has(peerId))
+    if (!isSame) this.update({ weakPeerIds, isOwnNetworkWeak })
+  }
+
   /** Quitte le direct localement : liaisons fermées, micro et caméra libérés. */
   private reset(error: string | null) {
     this.generation++
+    if (this.qualityTimer) clearInterval(this.qualityTimer)
+    this.qualityTimer = null
     for (const peerId of [...this.links.keys()]) this.disconnect(peerId)
     for (const meter of this.meters.values()) meter.disconnect()
     this.meters.clear()
@@ -339,6 +406,8 @@ export class CallSession {
       cameraStream: null,
       remoteStreams: new Map(),
       reactions: [],
+      weakPeerIds: new Set(),
+      isOwnNetworkWeak: false,
       error,
     })
   }

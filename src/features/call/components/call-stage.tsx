@@ -166,6 +166,9 @@ function Participants() {
               getLevel={session.levelReader(participant.peerId)}
               reactions={call.reactions.filter((item) => item.peerId === participant.peerId)}
               size={size}
+              isNetworkWeak={
+                participant.peerId === call.selfId ? call.isOwnNetworkWeak : call.weakPeerIds.has(participant.peerId)
+              }
               onRemove={
                 guestControls && participant.user.isGuest
                   ? () => guestControls.onRemove(participant.peerId)

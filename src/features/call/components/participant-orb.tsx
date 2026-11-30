@@ -1,10 +1,16 @@
 "use client"
 
 import { useState } from "react"
-import { Cancel01Icon, MicOff01Icon, UserIcon } from "@hugeicons/core-free-icons"
+import { Cancel01Icon, MicOff01Icon, SignalLow01Icon, UserIcon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 import { AnimatePresence, motion } from "motion/react"
-import { ReducedMotionConfig, useShouldReduceMotion } from "@animate-ui/react/utils/motion"
+import {
+  blur,
+  ReducedMotionConfig,
+  transition,
+  useShouldReduceMotion,
+  useTempoTransition,
+} from "@animate-ui/react/utils/motion"
 import { ConfirmDialog } from "@/components/confirm-dialog"
 import { cn } from "@/lib/utils"
 import { Emoji } from "@/features/chat/components/emoji"
@@ -23,6 +29,11 @@ interface ParticipantOrbProps {
   getLevel: () => number
   reactions: FloatingReaction[]
   size: number
+  /**
+   * Sa connexion faiblit (« Réseau faible ») : sa voix peut hacher. Pour vous,
+   * c'est votre propre réseau.
+   */
+  isNetworkWeak?: boolean
   /** Invité, vu par un propriétaire ou administrateur : le retirer de l'appel (erreur renvoyée, ou `null`). */
   onRemove?: () => Promise<string | null>
 }
@@ -39,6 +50,7 @@ export function ParticipantOrb({
   getLevel,
   reactions,
   size,
+  isNetworkWeak = false,
   onRemove,
 }: ParticipantOrbProps) {
   const { user, audio, video } = participant
@@ -47,7 +59,7 @@ export function ParticipantOrb({
 
   return (
     <figure
-      aria-label={`${name}${user.isGuest ? ", invité" : ""}${isMuted ? ", micro coupé" : ""}${video ? ", caméra allumée" : ""}`}
+      aria-label={`${name}${user.isGuest ? ", invité" : ""}${isMuted ? ", micro coupé" : ""}${video ? ", caméra allumée" : ""}${isNetworkWeak ? ", réseau faible" : ""}`}
       className="relative flex flex-col items-center gap-3"
     >
       <div className="relative">
@@ -76,10 +88,43 @@ export function ParticipantOrb({
       <figcaption className="flex max-w-full flex-col items-center gap-1">
         <span className="max-w-full truncate text-sm font-medium">{name}</span>
         {user.isGuest && (onRemove ? <RemovableGuestBadge name={user.name} onRemove={onRemove} /> : <GuestBadge />)}
+        <WeakNetworkBadge isShown={isNetworkWeak} name={isSelf ? null : user.name} />
       </figcaption>
 
       <RisingReactions reactions={reactions} />
     </figure>
+  )
+}
+
+/**
+ * « Réseau faible », sous l'orbe : on comprend pourquoi sa voix hache, au
+ * lieu de demander « tu m'entends ? ». Il apparaît et s'efface en douceur.
+ * `name` : `null` pour vous (c'est alors votre propre réseau).
+ */
+function WeakNetworkBadge({ isShown, name }: { isShown: boolean; name: string | null }) {
+  const swap = useTempoTransition(transition.swap)
+  const explanation = name
+    ? `La connexion de ${name} faiblit : sa voix peut hacher ou arriver en retard.`
+    : "Votre connexion faiblit : les autres peuvent vous entendre hacher."
+
+  return (
+    <ReducedMotionConfig>
+      <AnimatePresence initial={false}>
+        {isShown && (
+          <motion.span
+            key="weak-network"
+            title={explanation}
+            initial={{ opacity: 0, y: -4, filter: blur.icon }}
+            animate={{ opacity: 1, y: 0, filter: "blur(0px)", transition: swap }}
+            exit={{ opacity: 0, y: -4, filter: blur.icon, transition: swap }}
+            className="flex items-center gap-1 rounded-full bg-orange-500/14 px-2 py-0.5 text-[11px] font-medium text-orange-700 dark:text-orange-300"
+          >
+            <HugeiconsIcon icon={SignalLow01Icon} size={12} strokeWidth={2.2} aria-hidden />
+            {name ? "Réseau faible" : "Votre réseau est faible"}
+          </motion.span>
+        )}
+      </AnimatePresence>
+    </ReducedMotionConfig>
   )
 }
 
