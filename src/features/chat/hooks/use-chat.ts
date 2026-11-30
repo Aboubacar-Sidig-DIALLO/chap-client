@@ -1,7 +1,8 @@
 "use client"
 
 import { useEffect, useEffectEvent, useRef, useState } from "react"
-import { MESSAGE_TTL_MS, type ReactionEmoji } from "../lib/config"
+import { type ReactionEmoji, UNSEEN_MESSAGE_TTL_MS } from "../lib/config"
+import { lifetimeFor } from "../lib/expiry"
 import { createId } from "../lib/id"
 import {
   countUnread,
@@ -27,6 +28,7 @@ import type {
   ConversationInfo,
   ConversationRef,
   ConversationUnavailableReason,
+  CountdownEvent,
   LiveListener,
   ReadReceipt,
   SendOptions,
@@ -37,7 +39,6 @@ import type {
 
 /** Délai d'inactivité après lequel on signale la fin de frappe. */
 const TYPING_IDLE_MS = 2500
-
 function toChatMessage(message: ServerMessage): ChatMessage {
   return { ...message, status: "sent" }
 }
@@ -54,10 +55,24 @@ function mergeHistory(history: ServerMessage[], local: ChatMessage[]) {
   return [...history.map(toChatMessage), ...pending]
 }
 
-/** Messages encore valides : un message expiré disparaît de l'écran. */
-function withoutExpired(messages: ChatMessage[], now: number) {
-  const kept = messages.filter((message) => Date.parse(message.expiresAt) > now)
+/** Quand le message quitte l'écran de `userId` (ms). */
+function endOf(message: ChatMessage, userId: string) {
+  return Date.parse(lifetimeFor(message, userId).endsAt)
+}
+
+/** Messages encore valides pour `userId` : celui dont l'heure est passée disparaît de l'écran. */
+function withoutExpired(messages: ChatMessage[], userId: string, now: number) {
+  const kept = messages.filter((message) => endOf(message, userId) > now)
   return kept.length === messages.length ? messages : kept
+}
+
+/** Applique les comptes à rebours qui viennent de démarrer ou de changer. */
+function withCountdowns(messages: ChatMessage[], events: CountdownEvent[]) {
+  const byId = new Map(events.map((event) => [event.messageId, event]))
+  return messages.map((message) => {
+    const event = byId.get(message.id)
+    return event ? { ...message, expiresAt: event.expiresAt, countdown: event.countdown } : message
+  })
 }
 
 interface UseChatOptions {
@@ -67,7 +82,8 @@ interface UseChatOptions {
 
 /**
  * Une conversation en temps réel, avec un ami ou dans un groupe.
- * Rien n'est conservé sur l'appareil : les messages vivent en mémoire, une heure au plus.
+ * Rien n'est conservé sur l'appareil : les messages vivent en mémoire, et
+ * disparaissent une heure après avoir été vus.
  */
 export function useChat(
   currentUser: ChatUser,
@@ -222,6 +238,8 @@ export function useChat(
         }),
       "receipts:update": (updates) =>
         setReceipts((current) => mergeReceipts(current, updates)),
+      "messages:countdown": (events) =>
+        setMessages((previous) => withCountdowns(previous, events)),
       "users:online": setOnlineUsers,
       "friend:presence": ({ userId: changedUserId, online, lastSeenAt }) => {
         if (changedUserId === friendId) setFriendPresence({ online, lastSeenAt })
@@ -242,18 +260,18 @@ export function useChat(
     }
   }, [socket, userId, friendId])
 
-  // Application de l'instant : chaque message disparaît une heure après son envoi,
+  // Application de l'instant : chaque message disparaît une heure après avoir été vu,
   // à la seconde près (son compte à rebours arrive à zéro sous les yeux de l'utilisateur).
   // Un seul minuteur, réglé sur le prochain à partir.
-  const nextExpiry = Math.min(...messages.map((message) => Date.parse(message.expiresAt)))
+  const nextExpiry = Math.min(...messages.map((message) => endOf(message, userId)))
   useEffect(() => {
     if (!Number.isFinite(nextExpiry)) return
     const timeout = setTimeout(
-      () => setMessages((current) => withoutExpired(current, Date.now())),
+      () => setMessages((current) => withoutExpired(current, userId, Date.now())),
       Math.max(0, nextExpiry - Date.now())
     )
     return () => clearTimeout(timeout)
-  }, [nextExpiry])
+  }, [nextExpiry, userId])
 
   /** Un destinataire a ouvert ce message à vue unique (une seule fois). */
   function addOpener(messageId: string, user: ChatUser) {
@@ -454,8 +472,10 @@ export function useChat(
       content,
       attachments,
       createdAt: new Date(now).toISOString(),
-      // Provisoire : le serveur fixe la date d'expiration définitive à la réception.
-      expiresAt: new Date(now + MESSAGE_TTL_MS).toISOString(),
+      // Provisoire : le serveur fixe son compte à rebours à la réception. D'ici
+      // là, il attend ses destinataires, comme tout message pas encore vu.
+      expiresAt: new Date(now + UNSEEN_MESSAGE_TTL_MS).toISOString(),
+      countdown: { waitingFor: [], endsAt: {} },
       listenedBy: [],
       listenProgress: [],
       reactions: [],

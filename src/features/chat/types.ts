@@ -63,8 +63,14 @@ export interface ServerMessage {
   attachments: Attachment[]
   /** Date ISO 8601, fixée par le serveur. */
   createdAt: string
-  /** Date ISO 8601 à laquelle le message disparaît, partout (une heure après l'envoi). */
+  /**
+   * Date ISO 8601 à laquelle le message disparaît pour tout le monde : une
+   * heure après que le dernier destinataire l'a vu, ou sa limite de garde tant
+   * que l'un d'eux ne l'a pas vu. Pour soi, voir `lifetimeFor` (`lib/expiry`).
+   */
   expiresAt: string
+  /** Le compte à rebours de chacun, qui ne part qu'à sa première vue. */
+  countdown: MessageCountdown
   /** Participants ayant écouté le message vocal (hors auteur). */
   listenedBy: ChatUser[]
   /** Jusqu'où chaque participant a écouté le vocal, même partiellement. */
@@ -84,6 +90,24 @@ export interface ServerMessage {
    * est vide), seulement annoncées ; chaque destinataire les ouvre une fois.
    */
   viewOnce?: ViewOnce
+}
+
+/**
+ * Le message attend ses destinataires : pour chacun, son heure ne commence
+ * qu'une fois le message vu à l'écran. Un absent ne rate donc rien.
+ */
+export interface MessageCountdown {
+  /** Destinataires (membres à l'envoi, hors auteur) qui ne l'ont pas encore vu. */
+  waitingFor: string[]
+  /** Pour ceux qui l'ont vu : la fin de leur heure (ISO 8601), par id. */
+  endsAt: Record<string, string>
+}
+
+/** Le compte à rebours d'un message a changé (quelqu'un l'a vu, ou a quitté le groupe). */
+export interface CountdownEvent {
+  messageId: string
+  expiresAt: string
+  countdown: MessageCountdown
 }
 
 /** Genre d'une pièce jointe à vue unique : tout ce qu'on en sait avant de l'ouvrir. */

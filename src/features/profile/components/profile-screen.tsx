@@ -108,8 +108,8 @@ export function ProfileScreen({ user }: { user: SessionUser }) {
             <DeleteAccountDialog email={user.email} />
           </div>
           <p className="px-1 text-sm text-muted-foreground">
-            Vos messages, photos et fichiers ne sont jamais conservés : ils disparaissent d&apos;eux-mêmes au
-            bout d&apos;une heure.
+            Vos messages, photos et fichiers ne sont jamais conservés : ils disparaissent d&apos;eux-mêmes une
+            heure après avoir été vus.
           </p>
         </Section>
       </Effect>

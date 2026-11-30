@@ -325,7 +325,7 @@ function EmptyState() {
         <p className="text-sm text-balance text-muted-foreground">
           Maintenez l&apos;orbe en bas pour envoyer le premier vocal.
           <br />
-          Les messages disparaissent une heure après leur envoi.
+          Les messages disparaissent une heure après avoir été vus.
         </p>
       </div>
     </Effect>

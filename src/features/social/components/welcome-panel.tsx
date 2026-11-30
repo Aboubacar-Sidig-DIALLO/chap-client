@@ -94,7 +94,7 @@ export function WelcomePanel() {
           </ul>
           <p className="flex items-center gap-1.5">
             <HugeiconsIcon icon={HourglassIcon} size={13} strokeWidth={2} aria-hidden />
-            Les messages disparaissent une heure après leur envoi.
+            Les messages disparaissent une heure après avoir été vus.
           </p>
         </footer>
       </Effect>

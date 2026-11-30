@@ -2,7 +2,49 @@
  * Le temps qu'il reste à un message avant de disparaître, et la façon de le
  * dire : calme d'abord (« 42 min »), plus pressant ensuite (« disparaît dans
  * 4 min »), à la seconde près pour finir (« disparaît dans 42 s »).
+ *
+ * Le compte à rebours attend son destinataire : il ne part, pour chacun,
+ * qu'une fois le message vu à l'écran.
  */
+
+import type { ChatMessage } from "../types"
+
+/**
+ * La vie d'un message, vue par l'un des participants :
+ * - `isWaiting` : son compte à rebours n'a pas commencé pour soi (pas encore
+ *   vu par soi, ou, pour son auteur, pas encore par tous ses destinataires) ;
+ * - `endsAt` : quand il disparaît de son écran ; en attente, c'est la limite
+ *   de garde, au-delà de laquelle il disparaît quand même.
+ */
+export interface MessageLifetime {
+  isWaiting: boolean
+  endsAt: string
+}
+
+export function lifetimeFor(message: ChatMessage, viewerId: string): MessageLifetime {
+  const { waitingFor, endsAt } = message.countdown
+  // Son heure a commencé : c'est la sienne qui compte, et elle ne bouge plus.
+  const own = endsAt[viewerId]
+  if (own) return { isWaiting: false, endsAt: own }
+
+  // Sans heure à soi (auteur, ou arrivé dans le groupe après l'envoi), on
+  // suit le message : il attend tant qu'un destinataire ne l'a pas vu. Un
+  // message pas encore envoyé n'a, lui, encore été vu par personne.
+  const isUnsent = message.author.id === viewerId && message.status !== "sent"
+  return { isWaiting: isUnsent || waitingFor.length > 0, endsAt: message.expiresAt }
+}
+
+/**
+ * Pour une suite de messages : celui qui partira le premier. Si aucun
+ * compte à rebours n'a commencé, la suite attend.
+ */
+export function earliestLifetime(lifetimes: MessageLifetime[]): MessageLifetime {
+  const running = lifetimes.filter((lifetime) => !lifetime.isWaiting)
+  if (running.length === 0) return lifetimes[0]
+  return running.reduce((earliest, lifetime) =>
+    Date.parse(lifetime.endsAt) < Date.parse(earliest.endsAt) ? lifetime : earliest
+  )
+}
 
 const SECOND_MS = 1000
 const MINUTE_MS = 60 * SECOND_MS

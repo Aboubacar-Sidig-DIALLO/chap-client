@@ -8,6 +8,7 @@ import type {
   ChatUser,
   ConversationInfo,
   ConversationRef,
+  CountdownEvent,
   ListenProgress,
   Reaction,
   ReadReceipt,
@@ -73,6 +74,8 @@ interface ServerToClientEvents extends CallServerEvents, ScheduledServerEvents {
   "friend:presence": (presence: PresenceChange) => void
   /** Tous les accusés à la connexion, puis uniquement ceux qui changent. */
   "receipts:update": (receipts: ReadReceipt[]) => void
+  /** Des comptes à rebours ont démarré ou changé (diffusé à tous). */
+  "messages:countdown": (events: CountdownEvent[]) => void
   /** Un participant écrit, enregistre un vocal, ou s'arrête (`null`). */
   activity: (event: { user: ChatUser; activity: UserActivity | null }) => void
   /** Un participant a écouté un message vocal. */

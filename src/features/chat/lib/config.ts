@@ -42,10 +42,15 @@ export const PREVIEWABLE_IMAGE_TYPES: ReadonlySet<string> = new Set([
 ])
 
 /**
- * Durée de vie d'un message (et de ses pièces jointes) : passé ce délai, il
- * disparaît de l'écran comme du serveur. À garder synchronisé avec le serveur
- * (`sse/src/chat/chat.constants.ts`).
+ * Ce qu'il reste à vivre à un message (et à ses pièces jointes) une fois vu :
+ * son compte à rebours ne part, pour chacun, qu'au moment où il le voit.
+ * À garder synchronisé avec le serveur (`sse/src/chat/chat.constants.ts`).
  */
 export const MESSAGE_TTL_MS = 60 * 60 * 1000
+/**
+ * Limite de garde d'un message qu'un destinataire n'a pas encore vu : il
+ * l'attend, mais pas indéfiniment. À garder synchronisé avec le serveur.
+ */
+export const UNSEEN_MESSAGE_TTL_MS = 7 * 24 * 60 * 60 * 1000
 /** Fréquence à laquelle les messages expirés sont retirés de l'écran. */
 export const EXPIRY_CHECK_INTERVAL_MS = 15 * 1000

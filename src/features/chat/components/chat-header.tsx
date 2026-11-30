@@ -119,14 +119,14 @@ export function ChatHeader(props: ChatHeaderProps) {
                 title
               )}
             </h1>
-            {/* Application de l'instant : rappel discret que les messages ne durent qu'une heure. */}
+            {/* Application de l'instant : rappel discret que les messages ne durent qu'une heure, une fois vus. */}
             <span
-              title="Les messages disparaissent une heure après leur envoi"
+              title="Les messages disparaissent une heure après avoir été vus"
               className="relative z-10 flex shrink-0 items-center gap-0.5 rounded-full bg-muted px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground"
             >
               <HugeiconsIcon icon={HourglassIcon} size={11} strokeWidth={2.5} aria-hidden />
               1 h
-              <span className="sr-only"> : les messages disparaissent une heure après leur envoi</span>
+              <span className="sr-only"> : les messages disparaissent une heure après avoir été vus</span>
             </span>
           </div>
           <StatusText status={status} />
