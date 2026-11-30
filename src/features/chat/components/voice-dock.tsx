@@ -3,6 +3,7 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react"
 import {
   ArrowLeft01Icon,
+  Add01Icon,
   ArrowUp01Icon,
   Clock01Icon,
   HeadphonesIcon,
@@ -41,8 +42,9 @@ import { uploadAttachment } from "../lib/attachments"
 import { MAX_VOICE_DURATION_MS, MIN_VOICE_DURATION_MS } from "../lib/config"
 import { formatDuration } from "../lib/format"
 import { createId } from "../lib/id"
+import { concatRecordings } from "../lib/voice-concat"
 import type { VoiceRecording } from "../lib/voice-recording"
-import type { SendHandler } from "../types"
+import type { Attachment, SendHandler } from "../types"
 import { ImportantMark } from "./important-flag"
 import { ViewOnceIcon } from "./view-once-icon"
 import { VoiceHalo, type VoiceHaloTone } from "./voice-halo"
@@ -59,6 +61,28 @@ type Problem =
   | { kind: "restart"; message: string }
   | { kind: "resend"; message: string; recording: VoiceRecording; id: string }
 
+/** Après l'envoi d'un vocal, le délai pendant lequel maintenir l'orbe le complète. */
+const EXTEND_WINDOW_MS = 10_000
+/** Le temps de lire un mot sous l'orbe (« Déjà écouté : envoyé à part »). */
+const NOTICE_MS = 3500
+
+/** Le dernier vocal envoyé, qu'on peut encore compléter (voir `EXTEND_WINDOW_MS`). */
+interface LastVoice {
+  id: string
+  recording: VoiceRecording
+  sentAt: number
+}
+
+/** Le vocal qui vient de partir : sa fenêtre pour être complété s'ouvre maintenant. */
+function justSent(id: string, recording: VoiceRecording): LastVoice {
+  return { id, recording, sentAt: Date.now() }
+}
+
+/** La fenêtre de ce vocal est encore ouverte. */
+function isStillExtendable(voice: LastVoice | null): voice is LastVoice {
+  return voice !== null && Date.now() - voice.sentAt < EXTEND_WINDOW_MS
+}
+
 /** Le vocal enregistré, mis de côté pour être réécouté avant de partir. */
 interface Review {
   recording: VoiceRecording
@@ -69,6 +93,13 @@ interface Review {
 interface VoiceDockProps {
   /** `id` : celui du direct (talkie-walkie) que ce vocal prolonge. */
   onSend: SendHandler
+  /**
+   * Complète un vocal déjà envoyé par sa version complète (déjà envoyée) ;
+   * renvoie l'erreur (déjà écouté…), ou `null`. Absent : jamais proposé.
+   */
+  onExtend?: (messageId: string, attachment: Attachment) => Promise<string | null>
+  /** Change quand un autre message part (écrit) : le dernier vocal n'est plus le dernier. */
+  extendWindowKey?: number
   /**
    * Préférence du profil « Toujours réécouter avant d'envoyer » : en mains
    * libres, toucher l'orbe (ou atteindre la durée maximale) mène à la
@@ -114,6 +145,8 @@ interface VoiceDockProps {
  */
 export function VoiceDock({
   onSend,
+  onExtend,
+  extendWindowKey,
   alwaysReview = false,
   onRecordingChange,
   onOpenKeyboard,
@@ -137,6 +170,37 @@ export function VoiceDock({
   const [problem, setProblem] = useState<Problem | null>(null)
   const [review, setReview] = useState<Review | null>(null)
   const uploadRef = useRef<AbortController | null>(null)
+  /** Le dernier vocal envoyé, qu'un nouvel appui sur l'orbe complète encore (quelques secondes). */
+  const [lastVoice, setLastVoice] = useState<LastVoice | null>(null)
+  /**
+   * Le vocal que l'enregistrement en cours complète, choisi au moment de
+   * maintenir l'orbe. Une référence : le relâchement de l'orbe la lit à jour.
+   */
+  const extendTargetRef = useRef<LastVoice | null>(null)
+  /** L'enregistrement en cours est la suite du dernier vocal (pour la consigne). */
+  const [isExtending, setIsExtending] = useState(false)
+  /** Un mot bref sous l'orbe (« Déjà écouté : envoyé à part »). */
+  const [notice, setNotice] = useState<string | null>(null)
+
+  // Un message écrit est parti entre-temps : la fenêtre se referme.
+  const [seenWindowKey, setSeenWindowKey] = useState(extendWindowKey)
+  if (seenWindowKey !== extendWindowKey) {
+    setSeenWindowKey(extendWindowKey)
+    setLastVoice(null)
+  }
+
+  // La fenêtre se referme d'elle-même au bout de quelques secondes.
+  useEffect(() => {
+    if (!lastVoice) return
+    const timeout = setTimeout(() => setLastVoice(null), lastVoice.sentAt + EXTEND_WINDOW_MS - Date.now())
+    return () => clearTimeout(timeout)
+  }, [lastVoice])
+
+  useEffect(() => {
+    if (!notice) return
+    const timeout = setTimeout(() => setNotice(null), NOTICE_MS)
+    return () => clearTimeout(timeout)
+  }, [notice])
 
   const recorder = useVoiceRecorder({
     maxDurationMs: MAX_VOICE_DURATION_MS,
@@ -199,19 +263,30 @@ export function VoiceDock({
     if (wasRecordingRef.current) reportRecording(false)
   }, [])
 
-  async function send(recording: VoiceRecording, id: string) {
+  /**
+   * Envoie le vocal ; `extending` : celui qu'il complète, si l'on a maintenu
+   * l'orbe juste après l'avoir envoyé. Déjà écouté (ou trop long ensemble),
+   * il part à part, sans rien perdre.
+   */
+  async function send(recording: VoiceRecording, id: string, extending: LastVoice | null = null) {
     const controller = new AbortController()
     uploadRef.current = controller
     setProblem(null)
     setIsSending(true)
 
     try {
+      if (extending && (await extend(extending, recording, controller.signal))) return
+
       const attachment = await uploadAttachment(recording.file, {
         signal: controller.signal,
         voice: { durationMs: recording.durationMs, waveform: recording.waveform },
       })
-      if ((await onSend("", [attachment], { id })) === false) {
+      const result = await onSend("", [attachment], { id })
+      if (result === false) {
         setProblem({ kind: "resend", message: "Le vocal n'a pas pu être programmé", recording, id })
+      } else if (onExtend && !isScheduled && !isViewOnce) {
+        // Parti à l'instant : maintenir l'orbe dans les secondes qui suivent le complète.
+        setLastVoice(justSent(id, recording))
       }
     } catch (uploadError) {
       if (uploadError instanceof Error && uploadError.name !== "AbortError") {
@@ -220,6 +295,46 @@ export function VoiceDock({
     } finally {
       if (uploadRef.current === controller) setIsSending(false)
     }
+  }
+
+  /**
+   * Complète `target` : les deux vocaux sont réunis en un seul fichier, qui
+   * remplace le premier dans le même message. `false` s'il faut l'envoyer à
+   * part (déjà écouté, trop long ensemble, assemblage impossible).
+   */
+  async function extend(target: LastVoice, recording: VoiceRecording, signal: AbortSignal) {
+    if (!onExtend) return false
+    if (target.recording.durationMs + recording.durationMs > MAX_VOICE_DURATION_MS) {
+      setNotice("Trop long ensemble : envoyé à part")
+      return false
+    }
+    try {
+      const combined = await concatRecordings(target.recording, recording)
+      const attachment = await uploadAttachment(combined.file, {
+        signal,
+        voice: { durationMs: combined.durationMs, waveform: combined.waveform },
+      })
+      if (await onExtend(target.id, attachment)) {
+        setNotice("Déjà écouté : envoyé à part")
+        return false
+      }
+      // Complété : on peut encore y ajouter une suite, quelques secondes.
+      setLastVoice(justSent(target.id, combined))
+      setNotice("Ajouté à votre vocal")
+      return true
+    } catch (extendError) {
+      // Envoi annulé : rien ne part. Sinon (assemblage impossible…), il part à part.
+      if (extendError instanceof Error && extendError.name === "AbortError") throw extendError
+      return false
+    }
+  }
+
+  /** Le vocal que complète l'enregistrement, oublié une fois utilisé. */
+  function takeExtendTarget() {
+    const target = extendTargetRef.current
+    extendTargetRef.current = null
+    setIsExtending(false)
+    return target
   }
 
   /** L'id du vocal en cours, oublié une fois utilisé (le suivant en aura un nouveau). */
@@ -239,11 +354,12 @@ export function VoiceDock({
     talkieSession.end({ cancelled: isTooShort })
     if (!recording) return
 
+    const extending = takeExtendTarget()
     if (isTooShort) {
       setProblem({ kind: "restart", message: "Message vocal trop court — maintenez un peu plus longtemps" })
       return
     }
-    await send(recording, id)
+    await send(recording, id, extending)
   }
 
   function cancel() {
@@ -252,6 +368,7 @@ export function VoiceDock({
     recorder.cancel()
     setIsCancelArmed(false)
     setMode("locked")
+    takeExtendTarget()
   }
 
   /**
@@ -277,25 +394,34 @@ export function VoiceDock({
   function discardReview() {
     preview.pause()
     setReview(null)
+    takeExtendTarget()
   }
 
-  /** Envoie le vocal réécouté. */
+  /** Envoie le vocal réécouté (en complétant le précédent, si c'était la suite). */
   async function sendReview() {
     if (!review) return
     preview.pause()
     const { recording } = review
+    const extending = takeExtendTarget()
     setReview(null)
-    await send(recording, createId())
+    await send(recording, createId(), extending)
   }
 
   const pushToTalk = usePushToTalk({
     onStart: () => {
       setMode("hold")
       setProblem(null)
+      setNotice(null)
+      // Juste après un vocal : celui-ci en sera la suite (la fenêtre est consommée).
+      const target = isStillExtendable(lastVoice) ? lastVoice : null
+      extendTargetRef.current = target
+      setIsExtending(target !== null)
+      setLastVoice(null)
       // Le vocal reçoit son id dès maintenant : c'est aussi celui du direct.
       const id = createId()
       talkIdRef.current = id
-      if (canGoLive) talkieSession.begin(id)
+      // Une suite rejoint un vocal déjà envoyé : elle ne part pas en direct.
+      if (canGoLive && !target) talkieSession.begin(id)
       void recorder.start()
     },
     onLock: () => setMode("locked"),
@@ -370,6 +496,9 @@ export function VoiceDock({
         isScheduled,
         isImportant,
         alwaysReview,
+        isExtending,
+        canExtend: lastVoice !== null,
+        notice,
       })
 
   const view = isSending
@@ -453,7 +582,8 @@ export function VoiceDock({
             icon={icon}
             getLevel={getLevel}
             isBreathing={view === "idle" && !isSpeaking && !isHearingLive}
-            hasAudience={view === "idle" && canTalkLive}
+            hasAudience={view === "idle" && canTalkLive && !lastVoice}
+            extendUntil={view === "idle" ? (lastVoice ? lastVoice.sentAt + EXTEND_WINDOW_MS : null) : null}
             isViewOnce={isViewOnce}
             isScheduled={isScheduled}
             isImportant={isImportant}
@@ -542,6 +672,12 @@ interface CaptionState {
   isImportant: boolean
   /** En mains libres, toucher l'orbe mène à la réécoute. */
   alwaysReview: boolean
+  /** L'enregistrement en cours est la suite du dernier vocal. */
+  isExtending: boolean
+  /** Le dernier vocal vient de partir : maintenir l'orbe le complète. */
+  canExtend: boolean
+  /** Un mot bref sur ce qui vient de se passer (« Ajouté à votre vocal »). */
+  notice: string | null
 }
 
 /** La consigne sous le bouton micro : ce que fait le geste, et qui vous entend. */
@@ -564,6 +700,10 @@ function getCaption(state: CaptionState) {
   if (isActive && outgoing?.status === "busy" && outgoing.speaker) {
     return `${outgoing.speaker.name} parle · votre vocal suivra`
   }
+  if (isHolding && state.isExtending) return "Relâchez pour compléter votre vocal"
+  if (isActive && state.isExtending) {
+    return state.alwaysReview ? "Suite du vocal · touchez pour réécouter" : "Suite du vocal · touchez pour l'ajouter"
+  }
   if (isHolding && state.isScheduled) return "Relâchez pour programmer"
   if (isHolding) return state.isViewOnce ? "Relâchez pour envoyer · écoute unique" : "Relâchez pour envoyer"
   if (isActive && state.alwaysReview) {
@@ -573,6 +713,8 @@ function getCaption(state: CaptionState) {
   if (isActive) {
     return state.isViewOnce ? "Écoute unique · écoutez ou envoyez" : "Verrouillé · écoutez ou envoyez"
   }
+  if (state.notice) return state.notice
+  if (state.canExtend) return "Maintenir pour compléter le vocal"
   if (state.isScheduled) return "Envoi programmé · maintenir pour enregistrer"
   if (state.isViewOnce) return "Écoute unique · maintenir pour parler"
   if (state.isImportant) return "Important · maintenir pour parler"
@@ -586,6 +728,8 @@ interface MicButtonProps {
   isBreathing: boolean
   /** Quelqu'un est là pour vous entendre en direct : un point « présent » sur l'orbe. */
   hasAudience: boolean
+  /** Le dernier vocal se complète encore jusqu'à cet instant (ms) : un « + » sur l'orbe, dont l'anneau se vide. */
+  extendUntil: number | null
   /** Le vocal sera à écoute unique : son symbole sur l'orbe. */
   isViewOnce: boolean
   /** Le vocal est programmé pour plus tard : une horloge sur l'orbe. */
@@ -611,6 +755,7 @@ function MicButton({
   getLevel,
   isBreathing,
   hasAudience,
+  extendUntil,
   isViewOnce,
   isScheduled,
   isImportant,
@@ -673,6 +818,12 @@ function MicButton({
 
           {/* Sur le bord de l'orbe, en haut à droite ; ils suivent l'orbe quand il grossit. */}
           <AnimatePresence>
+            {extendUntil !== null && (
+              // Le dernier vocal se complète encore : un « + », dont l'anneau se vide.
+              <OrbBadge key="extend" className="size-6 bg-background text-voice">
+                <ExtendCountdown until={extendUntil} />
+              </OrbBadge>
+            )}
             {hasAudience && (
               // Quelqu'un est là : maintenir, c'est lui parler en direct.
               <OrbBadge key="audience" className="size-4 bg-background">
@@ -723,6 +874,35 @@ function MicButton({
         </AnimatePresence>
       </span>
     </div>
+  )
+}
+
+/**
+ * « + » entouré d'un anneau qui se vide jusqu'à `until` : le temps qu'il
+ * reste pour compléter son dernier vocal. Animé une fois, sans re-rendu.
+ */
+function ExtendCountdown({ until }: { until: number }) {
+  // Calé une fois pour toutes, au montage : l'anneau se vide ensuite tout seul.
+  const [remaining] = useState(() => Math.max(0, until - Date.now()))
+
+  return (
+    <span className="relative grid size-full place-items-center">
+      <svg viewBox="0 0 24 24" className="absolute inset-0 size-full -rotate-90">
+        <motion.circle
+          cx="12"
+          cy="12"
+          r="10.5"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          initial={{ pathLength: remaining / EXTEND_WINDOW_MS }}
+          animate={{ pathLength: 0 }}
+          transition={{ duration: remaining / 1000, ease: "linear" }}
+        />
+      </svg>
+      <HugeiconsIcon icon={Add01Icon} size={12} strokeWidth={2.8} aria-hidden />
+    </span>
   )
 }
 

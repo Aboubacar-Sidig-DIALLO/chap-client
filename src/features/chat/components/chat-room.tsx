@@ -85,6 +85,7 @@ export function ChatRoom({
     editMessage,
     unsendMessage,
     removeAttachment,
+    extendVoice,
     openViewOnce,
     removeCallGuest,
   } = useChat(currentUser, conversation, { onUnauthorized: onSessionExpired })
@@ -226,6 +227,7 @@ export function ChatRoom({
                 <ScheduleProvider socket={socket}>
                   <ChatComposer
                     onSend={sendMessage}
+                    onExtendVoice={extendVoice}
                     onTyping={notifyTyping}
                     onRecordingChange={setRecording}
                     attachments={attachments}

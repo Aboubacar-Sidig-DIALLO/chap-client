@@ -431,6 +431,19 @@ export function useChat(
   }
 
   /**
+   * Complète son dernier vocal par sa version complète (`attachment`, déjà
+   * envoyée), tant que personne ne l'a écouté. Le serveur la diffuse à tous
+   * (`message:updated`). Renvoie l'erreur (déjà écouté…), ou `null`.
+   */
+  function extendVoice(messageId: string, attachment: Attachment): Promise<string | null> {
+    return new Promise((resolve) =>
+      socket
+        .timeout(ACK_TIMEOUT_MS)
+        .emit("message:extend-voice", { messageId, attachmentId: attachment.id }, settle(resolve))
+    )
+  }
+
+  /**
    * Retire un invité de l'appel du groupe (propriétaire et administrateurs) :
    * il ne pourra plus revenir. Renvoie l'erreur à afficher, ou `null`.
    */
@@ -548,6 +561,7 @@ export function useChat(
     editMessage,
     unsendMessage,
     removeAttachment,
+    extendVoice,
     openViewOnce,
     removeCallGuest,
   }

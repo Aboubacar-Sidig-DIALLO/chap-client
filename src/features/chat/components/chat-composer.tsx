@@ -56,6 +56,8 @@ interface OutgoingPart {
 
 interface ChatComposerProps {
   onSend: (content: string, attachments: Attachment[], options?: SendOptions) => void
+  /** Complète son dernier vocal (version complète déjà envoyée) ; renvoie l'erreur, ou `null`. */
+  onExtendVoice?: (messageId: string, attachment: Attachment) => Promise<string | null>
   onTyping?: () => void
   /** Prévient les autres participants qu'un vocal s'enregistre. */
   onRecordingChange?: (isRecording: boolean) => void
@@ -83,6 +85,7 @@ const NO_RESTRICTIONS = { write: null, voice: null }
  */
 export function ChatComposer({
   onSend,
+  onExtendVoice,
   onTyping,
   onRecordingChange,
   attachments,
@@ -393,6 +396,9 @@ export function ChatComposer({
                   >
                     <VoiceDock
                       onSend={send}
+                      onExtend={onExtendVoice}
+                      // Un message écrit entre-temps : le dernier vocal n'est plus « le dernier ».
+                      extendWindowKey={sentCount}
                       alwaysReview={alwaysReview}
                       onRecordingChange={onRecordingChange}
                       onOpenKeyboard={canWrite ? () => setIsKeyboardOpen(true) : undefined}

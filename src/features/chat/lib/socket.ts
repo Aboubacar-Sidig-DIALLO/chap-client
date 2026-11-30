@@ -121,6 +121,11 @@ interface ClientToServerEvents extends CallClientEvents, ScheduledClientEvents {
   /** L'auteur retire son message, tant que personne d'autre ne l'a vu. */
   "message:unsend": (messageId: string, ack: (response: MessageActionAck) => void) => void
   /** L'auteur retire une pièce jointe de son message, aux mêmes conditions. */
+  /** Complète son vocal (version complète déjà envoyée), tant que personne ne l'a écouté. */
+  "message:extend-voice": (
+    payload: { messageId: string; attachmentId: string },
+    ack: (response: MessageActionAck) => void
+  ) => void
   "message:remove-attachment": (
     payload: { messageId: string; attachmentId: string },
     ack: (response: MessageActionAck) => void
