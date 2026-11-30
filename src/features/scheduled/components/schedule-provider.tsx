@@ -71,6 +71,7 @@ export function ScheduleProvider({ socket, children }: { socket: ChatSocket; chi
       content,
       attachmentIds: attachments.map(({ id }) => id),
       viewOnce: options.viewOnce ?? false,
+      important: options.important ?? false,
       ...(options.replyTo && { replyTo: options.replyTo }),
       scheduledAt: armedAt.toISOString(),
     })

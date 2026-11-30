@@ -103,6 +103,8 @@ interface ClientToServerEvents extends CallClientEvents, ScheduledClientEvents {
       content: string
       attachmentIds: string[]
       viewOnce?: boolean
+      /** Vocal marqué important (vérifié par le serveur). */
+      important?: boolean
       replyTo?: ReplyRef
     },
     ack: (response: SendMessageAck) => void

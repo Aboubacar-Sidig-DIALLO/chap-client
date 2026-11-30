@@ -308,6 +308,7 @@ export function useChat(
           content: message.content,
           attachmentIds: message.attachments.map((attachment) => attachment.id),
           viewOnce: message.viewOnce !== undefined,
+          important: message.important,
           replyTo: message.replyTo,
         },
         (error, response) => {
@@ -457,13 +458,14 @@ export function useChat(
    * Les pièces jointes doivent déjà avoir été envoyées (`uploadAttachment`).
    * `id` : fixé à l'avance pour un vocal parlé en direct (talkie-walkie), qui
    * le relie à ce direct chez ceux qui l'ont entendu. `viewOnce` : chaque
-   * destinataire ne pourra ouvrir les pièces jointes qu'une fois. `replyTo` :
-   * le message (ou le moment d'un vocal) auquel il répond.
+   * destinataire ne pourra ouvrir les pièces jointes qu'une fois. `important` :
+   * un vocal qui passe en tête de l'écoute enchaînée. `replyTo` : le message
+   * (ou le moment d'un vocal) auquel il répond.
    */
   function sendMessage(
     content: string,
     attachments: Attachment[] = [],
-    { id = createId(), viewOnce = false, replyTo }: SendOptions = {}
+    { id = createId(), viewOnce = false, important = false, replyTo }: SendOptions = {}
   ) {
     const now = Date.now()
     const message: ChatMessage = {
@@ -482,6 +484,7 @@ export function useChat(
       // Les pièces jointes restent ici le temps de l'envoi ; le serveur ne les diffusera pas.
       ...(viewOnce && { viewOnce: { items: attachments.map(toViewOnceItem), openedBy: [] } }),
       ...(replyTo && { replyTo }),
+      ...(important && { important: true as const }),
       status: "sending",
     }
 

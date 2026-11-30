@@ -33,6 +33,8 @@
   --color-read: var(--read);
   --color-voice: var(--voice);
   --color-voice-foreground: var(--voice-foreground);
+  --color-priority: var(--priority);
+  --color-priority-foreground: var(--priority-foreground);
   /* Teinte de l'état d'écoute d'une carte vocale (`listen-card`). */
   --color-tone: var(--tone);
   --color-tone-ink: var(--tone-ink);
@@ -168,6 +170,9 @@
   --listen-pending: oklch(0.72 0.16 65);
   --listen-live: oklch(0.6 0.2 285);
   --listen-done: oklch(0.66 0.15 160);
+  /* Vocal marqué important (« priority » : `--important` serait écarté par le compilateur CSS). Toujours avec son « ! » et son libellé, jamais la couleur seule. */
+  --priority: oklch(0.6 0.21 18);
+  --priority-foreground: oklch(0.99 0 0);
   --border: oklch(0.922 0 0);
   --input: oklch(0.922 0 0);
   --ring: oklch(0.708 0 0);
@@ -210,6 +215,8 @@
   --listen-pending: oklch(0.8 0.14 70);
   --listen-live: oklch(0.72 0.16 285);
   --listen-done: oklch(0.76 0.14 160);
+  --priority: oklch(0.7 0.18 18);
+  --priority-foreground: oklch(0.99 0 0);
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 15%);
   --ring: oklch(0.556 0 0);

@@ -43,6 +43,7 @@ import { formatDuration } from "../lib/format"
 import { createId } from "../lib/id"
 import type { VoiceRecording } from "../lib/voice-recording"
 import type { SendHandler } from "../types"
+import { ImportantMark } from "./important-flag"
 import { ViewOnceIcon } from "./view-once-icon"
 import { VoiceHalo, type VoiceHaloTone } from "./voice-halo"
 import { VoiceReviewCard } from "./voice-review-card"
@@ -92,6 +93,8 @@ interface VoiceDockProps {
    * non plus, et l'orbe porte une horloge.
    */
   isScheduled?: boolean
+  /** Le prochain vocal est marqué important : un « ! » sur l'orbe. */
+  isImportant?: boolean
   disabled?: boolean
 }
 
@@ -118,6 +121,7 @@ export function VoiceDock({
   trailing,
   isViewOnce = false,
   isScheduled = false,
+  isImportant = false,
   disabled,
 }: VoiceDockProps) {
   /** Ni vue unique ni envoi programmé : le vocal peut s'entendre en direct. */
@@ -364,6 +368,7 @@ export function VoiceDock({
         canTalkLive,
         isViewOnce,
         isScheduled,
+        isImportant,
         alwaysReview,
       })
 
@@ -451,6 +456,7 @@ export function VoiceDock({
             hasAudience={view === "idle" && canTalkLive}
             isViewOnce={isViewOnce}
             isScheduled={isScheduled}
+            isImportant={isImportant}
             isHolding={isHolding}
             lockProgress={pushToTalk.lockProgress}
             isCancelArmed={isCancelArmed}
@@ -533,6 +539,7 @@ interface CaptionState {
   canTalkLive: boolean
   isViewOnce: boolean
   isScheduled: boolean
+  isImportant: boolean
   /** En mains libres, toucher l'orbe mène à la réécoute. */
   alwaysReview: boolean
 }
@@ -568,6 +575,7 @@ function getCaption(state: CaptionState) {
   }
   if (state.isScheduled) return "Envoi programmé · maintenir pour enregistrer"
   if (state.isViewOnce) return "Écoute unique · maintenir pour parler"
+  if (state.isImportant) return "Important · maintenir pour parler"
   return state.canTalkLive ? "Maintenir pour parler en direct" : "Maintenir pour parler"
 }
 
@@ -582,6 +590,8 @@ interface MicButtonProps {
   isViewOnce: boolean
   /** Le vocal est programmé pour plus tard : une horloge sur l'orbe. */
   isScheduled: boolean
+  /** Le vocal sera marqué important : un « ! » sur l'orbe. */
+  isImportant: boolean
   isHolding: boolean
   /** Avancée du glissement vers le haut (0 à 1), qui verrouille l'enregistrement. */
   lockProgress: MotionValue<number>
@@ -603,6 +613,7 @@ function MicButton({
   hasAudience,
   isViewOnce,
   isScheduled,
+  isImportant,
   isHolding,
   lockProgress,
   isCancelArmed,
@@ -681,6 +692,12 @@ function MicButton({
               // Le vocal partira à l'heure choisie.
               <OrbBadge key="scheduled" className="size-6 bg-background text-voice">
                 <HugeiconsIcon icon={Clock01Icon} size={15} strokeWidth={2.2} aria-hidden />
+              </OrbBadge>
+            )}
+            {isImportant && !isViewOnce && !isScheduled && (
+              // Le vocal partira marqué important.
+              <OrbBadge key="important" className="size-6 bg-priority text-priority-foreground">
+                <ImportantMark size={13} />
               </OrbBadge>
             )}
           </AnimatePresence>

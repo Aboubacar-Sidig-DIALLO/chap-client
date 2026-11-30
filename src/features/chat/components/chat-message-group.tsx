@@ -32,6 +32,7 @@ import { getMessageReceipt } from "../lib/receipts"
 import { messageElementId } from "../lib/replies"
 import type { ChatMessage, ChatUser, ReadReceipt } from "../types"
 import { Emoji } from "./emoji"
+import { ImportantBadge } from "./important-flag"
 import { useMessageActions } from "./message-actions"
 import { MessageAttachments } from "./message-attachments"
 import { MessageBubble } from "./message-bubble"
@@ -139,11 +140,13 @@ interface JumboEmojisProps {
   /** Le texte du message, lu par les lecteurs d'écran. */
   label: string
   isPending: boolean
+  /** Marqué important : sa pastille au-dessus, faute de bulle où la poser. */
+  isImportant?: boolean
 }
 
 /** Un message de un à trois emojis s'affiche en grand, animé, sans bulle. */
-function JumboEmojis({ emojis, label, isPending }: JumboEmojisProps) {
-  return (
+function JumboEmojis({ emojis, label, isPending, isImportant = false }: JumboEmojisProps) {
+  const jumbo = (
     <p
       aria-label={label}
       className={cn("flex gap-1 py-1 transition-opacity", isPending && "opacity-60")}
@@ -152,6 +155,14 @@ function JumboEmojis({ emojis, label, isPending }: JumboEmojisProps) {
         <Emoji key={index} emoji={emoji} size={48} animated />
       ))}
     </p>
+  )
+  if (!isImportant) return jumbo
+
+  return (
+    <div className="flex flex-col items-start gap-1 group-data-[align=end]/message:items-end">
+      <ImportantBadge />
+      {jumbo}
+    </div>
   )
 }
 
@@ -238,10 +249,20 @@ function MessageItem({
           onClose={() => setIsEditing(false)}
         />
       ) : jumboEmojis ? (
-        <JumboEmojis emojis={jumboEmojis} label={message.content} isPending={message.status !== "sent"} />
+        <JumboEmojis
+          emojis={jumboEmojis}
+          label={message.content}
+          isPending={message.status !== "sent"}
+          isImportant={message.important}
+        />
       ) : (
         message.content && (
-          <MessageBubble isOwn={isOwn} status={message.status} isFollowUp={isFollowUp}>
+          <MessageBubble
+            isOwn={isOwn}
+            status={message.status}
+            isFollowUp={isFollowUp}
+            isImportant={message.important}
+          >
             {message.content}
             {/* {message.editedAt && <EditedMark editedAt={message.editedAt} />} */}
           </MessageBubble>

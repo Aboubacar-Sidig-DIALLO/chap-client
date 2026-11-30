@@ -30,6 +30,7 @@ import { formatDayLabel } from "../lib/format"
 import { groupMessages } from "../lib/group-messages"
 import type { ActiveUser, ChatMessage, ReadReceipt } from "../types"
 import { ChatMessageGroup } from "./chat-message-group"
+import { ImportantMark } from "./important-flag"
 import { TypingIndicator } from "./typing-indicator"
 import { useVoicePlayback } from "./voice-playback"
 import { UnreadBadge } from "./unread-badge"
@@ -227,7 +228,11 @@ export function MessageList({
                 exit={{ opacity: 0, scale: scale.action, filter: blur.icon, transition: swap }}
                 className="pointer-events-auto"
               >
-                <ListenAllButton count={playback.unheardCount} onClick={playback.playUnheard} />
+                <ListenAllButton
+                  count={playback.unheardCount}
+                  importantCount={playback.unheardImportantCount}
+                  onClick={playback.playUnheard}
+                />
               </motion.div>
             )}
             {!isAtBottom && (
@@ -269,8 +274,21 @@ export function MessageList({
  * Une pastille en verre dépoli, sœur des bulles vocales (même rond de lecture),
  * qui ne rivalise pas avec l'orbe.
  */
-function ListenAllButton({ count, onClick }: { count: number; onClick: () => void }) {
+interface ListenAllButtonProps {
+  count: number
+  /** Parmi eux, les vocaux importants : ils passent en premier. */
+  importantCount: number
+  onClick: () => void
+}
+
+function ListenAllButton({ count, importantCount, onClick }: ListenAllButtonProps) {
   const label = count === 1 ? "Écouter le vocal" : `Écouter ${count} vocaux`
+  const importantNote =
+    importantCount === 0
+      ? ""
+      : importantCount === count
+        ? `, ${count === 1 ? "important" : "tous importants"}`
+        : `, dont ${importantCount} important${importantCount > 1 ? "s" : ""} en premier`
 
   return (
     <AnimateIcon animateOnHover animateOnTap asChild>
@@ -279,9 +297,9 @@ function ListenAllButton({ count, onClick }: { count: number; onClick: () => voi
         variant="outline"
         onClick={onClick}
         aria-label={
-          count === 1
+          (count === 1
             ? "Écouter le vocal non écouté"
-            : `Écouter les ${count} vocaux non écoutés à la suite`
+            : `Écouter les ${count} vocaux non écoutés à la suite`) + importantNote
         }
         className="h-10 gap-2 rounded-full border-read/25 bg-background/80 pr-4 pl-1.5 shadow-lg shadow-black/10 backdrop-blur-md hover:border-read/40 hover:bg-background/90 sm:h-9 dark:bg-background/70 dark:hover:bg-background/85"
       >
@@ -289,6 +307,15 @@ function ListenAllButton({ count, onClick }: { count: number; onClick: () => voi
           <Play size={12} fill="currentColor" className="translate-x-px" />
         </span>
         <span className="text-sm font-medium tabular-nums">{label}</span>
+        {importantCount > 0 && (
+          <span
+            aria-hidden
+            className="-mr-1.5 inline-flex items-center gap-0.5 rounded-full bg-priority py-0.5 pr-1.5 pl-1 text-[11px] leading-none font-semibold text-priority-foreground tabular-nums"
+          >
+            <ImportantMark size={10} />
+            {importantCount}
+          </span>
+        )}
       </Button>
     </AnimateIcon>
   )

@@ -9,6 +9,8 @@ export interface ScheduledMessage {
   content: string
   attachments: Attachment[]
   viewOnce: boolean
+  /** Vocal marqué important. */
+  important: boolean
   replyTo?: ReplyRef
   /** Dates ISO 8601. */
   scheduledAt: string
@@ -21,6 +23,8 @@ export interface SchedulePayload {
   content: string
   attachmentIds: string[]
   viewOnce: boolean
+  /** Vocal marqué important. */
+  important: boolean
   replyTo?: ReplyRef
   /** Date ISO 8601. */
   scheduledAt: string

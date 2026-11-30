@@ -22,6 +22,7 @@ import { WAVEFORM_BARS } from "../lib/config"
 import { formatDuration } from "../lib/format"
 import { formatMoment, voiceOf } from "../lib/replies"
 import type { Attachment, ChatMessage } from "../types"
+import { ImportantBadge } from "./important-flag"
 import { getListenState, LISTEN_TONE, ListenStatus } from "./listen-status"
 import { useReactions } from "./message-actions"
 import { PlaybackRateButton } from "./playback-rate-button"
@@ -176,12 +177,25 @@ export function VoiceMessage({ attachment, message, isOwn }: VoiceMessageProps) 
       data-variant={isOwn ? "own" : "other"}
       data-listen={tone}
       className={cn(
-        "flex w-64 max-w-full scroll-my-24 items-center gap-2.5 rounded-2xl py-2 pr-3 pl-2",
+        "relative flex w-64 max-w-full scroll-my-24 items-center gap-2.5 rounded-2xl py-2 pr-3 pl-2",
         isOwn ? "rounded-br-md" : "rounded-bl-md bg-muted",
         // En cours d'envoi ou en échec : la bulle neutre de l'expéditeur.
-        isOwn && (tone ? "listen-card" : "bg-primary text-primary-foreground")
+        isOwn && (tone ? "listen-card" : "bg-primary text-primary-foreground"),
+        // Important : une place pour sa pastille ; reçu, une teinte qui le détache des autres.
+        message.important && "mt-3",
+        message.important && !isOwn && "bg-priority/8 ring-1 ring-priority/25 ring-inset"
       )}
     >
+      {/* Sur le bord haut, du côté de son auteur ; elle s'efface à demi une fois écouté. */}
+      {message.important && (
+        <ImportantBadge
+          className={cn(
+            "absolute -top-2.5 transition-opacity duration-500",
+            isOwn ? "right-3" : "left-3",
+            !isOwn && !isUnheard && "opacity-70"
+          )}
+        />
+      )}
       <audio src={getAttachmentUrl(attachment)} {...audioProps} />
 
       <PlayButton

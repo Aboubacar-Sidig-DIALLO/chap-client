@@ -90,6 +90,12 @@ export interface ServerMessage {
    * est vide), seulement annoncées ; chaque destinataire les ouvre une fois.
    */
   viewOnce?: ViewOnce
+  /**
+   * Vocal marqué important par son auteur, à l'envoi : il se distingue dans
+   * la conversation et passe en tête de l'écoute enchaînée. Il ne traverse
+   * pas pour autant les heures calmes.
+   */
+  important?: true
 }
 
 /**
@@ -166,6 +172,8 @@ export interface SendOptions {
   id?: string
   /** Pièces jointes à vue unique : chaque destinataire ne les ouvre qu'une fois. */
   viewOnce?: boolean
+  /** Vocal marqué important (un vocal ordinaire seulement). */
+  important?: boolean
   /** Le message auquel on répond (et, pour un vocal, à quel moment). */
   replyTo?: ReplyRef
 }

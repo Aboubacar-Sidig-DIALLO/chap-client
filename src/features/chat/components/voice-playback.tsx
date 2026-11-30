@@ -43,7 +43,12 @@ interface VoicePlaybackContextValue {
   nowPlaying: NowPlaying | null
   /** Vocaux reçus pas encore écoutés, dans toute la conversation. */
   unheardCount: number
-  /** Écoute tous les vocaux non écoutés à la suite, du plus ancien au plus récent. */
+  /** Parmi eux, ceux marqués importants (écoutés en premier). */
+  unheardImportantCount: number
+  /**
+   * Écoute tous les vocaux non écoutés à la suite : les importants d'abord,
+   * puis les autres, du plus ancien au plus récent.
+   */
   playUnheard: () => void
   /** Lecture enchaînée en cours ; `null` sinon. */
   sequence: SequenceProgress | null
@@ -112,7 +117,8 @@ interface VoicePlaybackProviderProps {
  * « écouté », et l'enchaînement :
  * - un vocal fini passe au suivant s'il n'a pas été écouté (une suite de vocaux) ;
  * - « Écouter les vocaux » (`playUnheard`) joue tous les non écoutés à la
- *   suite, même séparés par d'autres messages, avec sa progression (`sequence`).
+ *   suite, même séparés par d'autres messages, avec sa progression (`sequence`) :
+ *   les vocaux marqués importants d'abord, puis les autres.
  */
 export function VoicePlaybackProvider({
   messages,
@@ -179,6 +185,13 @@ export function VoicePlaybackProvider({
       .map((attachment) => ({ attachmentId: attachment.id, message }))
   )
 
+  // L'ordre de l'écoute enchaînée (« Écouter les vocaux ») : les vocaux
+  // marqués importants d'abord, puis les autres, chacun dans l'ordre d'arrivée.
+  const sequenceQueue = [
+    ...queue.filter((item) => item.message.important),
+    ...queue.filter((item) => !item.message.important),
+  ]
+
   function findItem(attachmentId: string) {
     return queue.find((item) => item.attachmentId === attachmentId)
   }
@@ -233,20 +246,26 @@ export function VoicePlaybackProvider({
     )
   }
 
-  const unheardItems = queue.filter((item) => isUnheard(item.message))
-  const currentIndex = nowPlaying
-    ? queue.findIndex((item) => item.attachmentId === nowPlaying.attachmentId)
+  const unheardItems = sequenceQueue.filter((item) => isUnheard(item.message))
+  // En lecture enchaînée, on suit son ordre (importants en tête) ; sinon, l'affichage.
+  const order = sequence ? sequenceQueue : queue
+  const orderIndex = nowPlaying
+    ? order.findIndex((item) => item.attachmentId === nowPlaying.attachmentId)
     : -1
+  /** Les non écoutés qui suivent celui en cours, dans l'ordre d'écoute. */
+  const upcoming =
+    orderIndex === -1 ? [] : order.slice(orderIndex + 1).filter((item) => isUnheard(item.message))
 
   /**
-   * Le vocal qui suit celui d'indice `index` : en lecture enchaînée, le
-   * prochain non écouté où qu'il soit ; sinon, seulement le suivant immédiat
+   * Le vocal qui suit celui-ci : en lecture enchaînée, le prochain non écouté
+   * où qu'il soit (importants d'abord) ; sinon, seulement le suivant immédiat
    * s'il n'a pas été écouté (une suite de vocaux).
    */
-  function nextAfter(index: number) {
+  function nextAfter(attachmentId: string) {
+    const index = order.findIndex((item) => item.attachmentId === attachmentId)
     if (index === -1) return undefined
-    if (sequence) return queue.slice(index + 1).find((item) => isUnheard(item.message))
-    const next = queue[index + 1]
+    if (sequence) return order.slice(index + 1).find((item) => isUnheard(item.message))
+    const next = order[index + 1]
     return next && isUnheard(next.message) ? next : undefined
   }
 
@@ -257,8 +276,7 @@ export function VoicePlaybackProvider({
   }
 
   function handleEnded(attachmentId: string) {
-    const index = queue.findIndex((item) => item.attachmentId === attachmentId)
-    const current = queue[index]
+    const current = findItem(attachmentId)
 
     // « Écouté » seulement une fois le vocal entendu jusqu'au bout.
     if (current && isUnheard(current.message)) {
@@ -266,7 +284,7 @@ export function VoicePlaybackProvider({
       onListened(current.message)
     }
 
-    const next = nextAfter(index)
+    const next = nextAfter(attachmentId)
     if (next) {
       setSequence((current) => current && { done: current.done + 1 })
       playItem(next.attachmentId)
@@ -287,7 +305,7 @@ export function VoicePlaybackProvider({
   }
 
   function skipToNext() {
-    const next = queue.slice(currentIndex + 1).find((item) => isUnheard(item.message))
+    const next = upcoming[0]
     if (!nowPlaying || !next) return
     playersRef.current.get(nowPlaying.attachmentId)?.pause()
     setSequence((current) => ({ done: (current?.done ?? 0) + 1 }))
@@ -295,13 +313,9 @@ export function VoicePlaybackProvider({
   }
 
   // « Vocal 2 sur 5 » : ceux déjà passés, celui en cours, et les non écoutés qui suivent.
-  const remainingAfter =
-    currentIndex === -1
-      ? 0
-      : queue.slice(currentIndex + 1).filter((item) => isUnheard(item.message)).length
   const sequenceProgress =
     sequence && nowPlaying
-      ? { position: sequence.done + 1, total: sequence.done + 1 + remainingAfter }
+      ? { position: sequence.done + 1, total: sequence.done + 1 + upcoming.length }
       : null
 
   function handleProgress(attachmentId: string, ratio: number) {
@@ -362,7 +376,8 @@ export function VoicePlaybackProvider({
         playUnheard,
         sequence: sequenceProgress,
         skipToNext,
-        hasNext: remainingAfter > 0,
+        hasNext: upcoming.length > 0,
+        unheardImportantCount: unheardItems.filter((item) => item.message.important).length,
         isUnheard,
         getLiveListeners,
         register,

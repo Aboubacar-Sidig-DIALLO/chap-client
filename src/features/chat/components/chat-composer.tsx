@@ -37,6 +37,7 @@ import { EmojiPickerButton } from "./emoji-picker-button"
 import { useReply } from "./reply-provider"
 import { ReplyDraftBar } from "./reply-quote"
 import { SelfieDialog } from "./selfie-dialog"
+import { ImportantToggle } from "./important-flag"
 import { ViewOnceIcon, ViewOnceToggle } from "./view-once-icon"
 import { VoiceDock } from "./voice-dock"
 
@@ -97,6 +98,8 @@ export function ChatComposer({
   const [schedulePickerFrom, setSchedulePickerFrom] = useState<ComposerView | null>(null)
   /** Vue unique armée : le prochain vocal, photo, vidéo ou fichier ne s'ouvrira qu'une fois. */
   const [isViewOnce, setIsViewOnce] = useState(false)
+  /** Le prochain vocal est marqué important (désarmé une fois parti). */
+  const [isImportant, setIsImportant] = useState(false)
   /** Préférence du profil : en mains libres, toucher l'orbe mène à la réécoute. */
   const alwaysReview = useReviewBeforeSend()
 
@@ -193,12 +196,16 @@ export function ChatComposer({
         }
       : undefined
     const appliesViewOnce = isViewOnce && files.length > 0
+    // « Important » vaut pour un texte ou un vocal, jamais pour une vue unique.
+    const appliesImportant =
+      isImportant && (content !== "" || (!appliesViewOnce && files.some((file) => file.voice)))
+    const important = appliesImportant ? { important: true } : {}
     const parts: OutgoingPart[] = appliesViewOnce
       ? [
-          ...(content ? [{ content, files: [], options: { replyTo } }] : []),
+          ...(content ? [{ content, files: [], options: { replyTo, ...important } }] : []),
           { content: "", files, options: { ...options, viewOnce: true, ...(!content && { replyTo }) } },
         ]
-      : [{ content, files, options: { ...options, replyTo } }]
+      : [{ content, files, options: { ...options, replyTo, ...important } }]
 
     if (schedule.armedAt) {
       for (const part of parts) {
@@ -211,6 +218,7 @@ export function ChatComposer({
 
     if (replyDraft) cancelReply()
     if (appliesViewOnce) setIsViewOnce(false)
+    if (appliesImportant) setIsImportant(false)
     return true
   }
 
@@ -291,10 +299,27 @@ export function ChatComposer({
 
   // Vaut pour un vocal comme pour des fichiers : au repos, toujours là ;
   // en mode texte, seulement quand des fichiers attendent.
+  // Vue unique et « important » s'excluent : armer l'un désarme l'autre.
   const viewOnceToggle = (
     <ViewOnceToggle
       pressed={isViewOnce}
-      onPressedChange={setIsViewOnce}
+      onPressedChange={(pressed) => {
+        setIsViewOnce(pressed)
+        if (pressed) setIsImportant(false)
+      }}
+      disabled={disabled}
+      className={ICON_BUTTON_CLASS}
+    />
+  )
+
+  // Un texte ou un vocal : présent dans les deux modes, toujours au même endroit (avant l'horloge).
+  const importantToggle = (
+    <ImportantToggle
+      pressed={isImportant}
+      onPressedChange={(pressed) => {
+        setIsImportant(pressed)
+        if (pressed) setIsViewOnce(false)
+      }}
       disabled={disabled}
       className={ICON_BUTTON_CLASS}
     />
@@ -378,14 +403,18 @@ export function ChatComposer({
                         </>
                       }
                       trailing={
-                        <ScheduleButton
-                          open={schedulePickerFrom === "voice"}
-                          onOpenChange={(open) => handleSchedulePickerOpenChange("voice", open)}
-                          disabled={disabled}
-                          className={ICON_BUTTON_CLASS}
-                        />
+                        <>
+                          {importantToggle}
+                          <ScheduleButton
+                            open={schedulePickerFrom === "voice"}
+                            onOpenChange={(open) => handleSchedulePickerOpenChange("voice", open)}
+                            disabled={disabled}
+                            className={ICON_BUTTON_CLASS}
+                          />
+                        </>
                       }
                       isViewOnce={isViewOnce}
+                      isImportant={isImportant}
                       isScheduled={schedule.armedAt !== null}
                       disabled={disabled}
                     />
@@ -397,7 +426,11 @@ export function ChatComposer({
                     initial={{ opacity: 0, y: 8, filter: blur.icon }}
                     animate={{ opacity: 1, y: 0, filter: "blur(0px)", transition: { ...morph, opacity: swap, filter: swap } }}
                     exit={{ opacity: 0, filter: blur.icon, transition: swap }}
-                    className="flex flex-col rounded-3xl border bg-input/30 transition-[border-color,box-shadow] focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50"
+                    className={cn(
+                      "flex flex-col rounded-3xl border bg-input/30 transition-[border-color,box-shadow] focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50",
+                      // Message important armé : le champ en prend la couleur.
+                      isImportant && "border-priority/50 focus-within:border-priority/70 focus-within:ring-priority/20"
+                    )}
                   >
                     <AttachmentDraftList
                       drafts={attachments.drafts}
@@ -427,7 +460,7 @@ export function ChatComposer({
                           disabled={disabled}
                           autoFocus={isKeyboardOpen}
                           aria-label="Message"
-                          placeholder={disabled ? "Connexion perdue…" : "Message"}
+                          placeholder={disabled ? "Connexion perdue…" : isImportant ? "Message important" : "Message"}
                           enterKeyHint={isTouchDevice ? "enter" : "send"}
                           autoCapitalize="sentences"
                           onChange={(event) => {
@@ -446,6 +479,7 @@ export function ChatComposer({
                         />
                       </ScrollFade>
 
+                      {importantToggle}
                       <ScheduleButton
                         open={schedulePickerFrom === "text"}
                         onOpenChange={(open) => handleSchedulePickerOpenChange("text", open)}
