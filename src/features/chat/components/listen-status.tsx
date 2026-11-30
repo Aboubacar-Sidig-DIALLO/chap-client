@@ -1,7 +1,7 @@
 "use client"
 
-import { HeadphonesIcon } from "@hugeicons/core-free-icons"
-import { HugeiconsIcon } from "@hugeicons/react"
+import { HeadphonesIcon, HourglassIcon, Tick02Icon } from "@hugeicons/core-free-icons"
+import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react"
 import { AnimatePresence, motion } from "motion/react"
 import { SlidingNumber } from "@animate-ui/react/primitives/texts/sliding-number"
 import {
@@ -13,7 +13,6 @@ import {
 } from "@animate-ui/react/utils/motion"
 import { formatNameList } from "../lib/format"
 import type { ChatUser, ListenProgress } from "../types"
-import { VoiceBars } from "./voice-bars"
 
 export type ListenState =
   /** Quelqu'un écoute à l'instant ; `percent` absent s'il l'avait déjà écouté en entier. */
@@ -79,10 +78,11 @@ function describe(state: ListenState) {
 
 /**
  * Accusé d'écoute d'un vocal envoyé, qui suit le parcours de l'auditeur :
- * - « Non écouté » (anneau en pointillés) tant que personne ne l'a lancé ;
- * - « En écoute · 42 % » (barres qui battent) pendant que quelqu'un l'écoute ;
+ * - « Non écouté » (sablier) tant que personne ne l'a lancé ;
+ * - « En écoute · 42 % » (casque) pendant que quelqu'un l'écoute ;
  * - « Écouté à 42 % » (anneau de progression) s'il s'est arrêté en route ;
- * - « Écouté » une fois entendu jusqu'au bout.
+ * - « Écouté » (coche) une fois entendu jusqu'au bout.
+ * Chaque état a son icône et son libellé : la couleur n'est qu'un renfort.
  * Les états s'échangent sur place (Animate UI, `recipes/swap.md`) et le
  * pourcentage défile chiffre par chiffre (`SlidingNumber`). La couleur vient
  * de la carte qui l'entoure (`listen-card`).
@@ -112,13 +112,13 @@ export function ListenStatus({ state }: { state: ListenState }) {
           >
             {state.kind === "unheard" && (
               <>
-                <PendingRing />
+                <StatusIcon icon={HourglassIcon} />
                 Non écouté
               </>
             )}
             {state.kind === "live" && (
               <>
-                <VoiceBars className="h-2.5" />
+                <StatusIcon icon={HeadphonesIcon} />
                 En écoute
                 {state.percent !== undefined && (
                   <>
@@ -136,7 +136,7 @@ export function ListenStatus({ state }: { state: ListenState }) {
             )}
             {state.kind === "listened" && (
               <>
-                <HugeiconsIcon icon={HeadphonesIcon} size={12} strokeWidth={2} />
+                <StatusIcon icon={Tick02Icon} />
                 Écouté
               </>
             )}
@@ -156,21 +156,9 @@ function Percent({ value }: { value: number }) {
   )
 }
 
-/** Anneau en pointillés : le vocal attend son auditeur, avant que l'anneau ne se remplisse. */
-function PendingRing() {
-  return (
-    <svg viewBox="0 0 12 12" className="size-3">
-      <circle
-        cx="6"
-        cy="6"
-        r="4.5"
-        fill="none"
-        strokeWidth="1.5"
-        strokeDasharray="2.4 2.3"
-        className="stroke-current"
-      />
-    </svg>
-  )
+/** Icône d'état : sa forme (sablier, casque, coche) porte le sens sans dépendre de la couleur. */
+function StatusIcon({ icon }: { icon: IconSvgElement }) {
+  return <HugeiconsIcon icon={icon} size={12} strokeWidth={2} />
 }
 
 /** Petit anneau qui se remplit selon la part écoutée. */
