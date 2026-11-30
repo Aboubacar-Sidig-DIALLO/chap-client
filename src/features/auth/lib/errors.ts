@@ -21,6 +21,11 @@ const MESSAGES: Record<string, string> = {
   PASSWORD_TOO_SHORT: "Ce mot de passe est trop court (12 caractères au moins).",
   PASSWORD_TOO_LONG: "Ce mot de passe est trop long.",
   BANNED_USER: "Ce compte a été suspendu. Contactez un administrateur si vous pensez qu'il s'agit d'une erreur.",
+  /** Connexion par QR code. */
+  QR_LOGIN_EXPIRED: "Ce code a expiré ou a déjà servi. Affichez-en un nouveau sur l'ordinateur, puis scannez-le.",
+  QR_LOGIN_TAKEN: "Ce code est déjà en cours de confirmation sur un autre téléphone.",
+  QR_LOGIN_NOT_ALLOWED: "Ce compte ne peut pas connecter un autre appareil de cette façon.",
+  QR_LOGIN_BUSY: "Le service est très demandé. Réessayez dans un instant.",
 }
 
 export function getAuthErrorMessage(error: AuthError) {

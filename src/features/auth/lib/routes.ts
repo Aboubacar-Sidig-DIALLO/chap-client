@@ -16,6 +16,8 @@ export const ROUTES = {
   invite: (token: string) => `/invitation/${encodeURIComponent(token)}`,
   /** Invité d'un appel de groupe, sans compte : l'appel, et rien d'autre. */
   guestCall: (token: string) => `/appel/${encodeURIComponent(token)}`,
+  /** Ouvert en scannant le QR code d'un ordinateur : confirmer sa connexion depuis le téléphone. */
+  deviceLogin: (code: string) => `/connecter/${encodeURIComponent(code)}`,
 } as const
 
 /** Paramètre d'URL des pages de connexion : la page où revenir une fois connecté. */

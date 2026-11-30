@@ -10,6 +10,7 @@ import { authClient } from "@/lib/auth-client"
 import { authHref, NEXT_PARAM, ROUTES, safeNextPath } from "../lib/routes"
 import { AuthForm, type AuthMode } from "./auth-form"
 import { AuthShell } from "./auth-shell"
+import { QrLoginPanel } from "./qr-login-panel"
 
 const COPY = {
   "sign-up": {
@@ -39,6 +40,8 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
       <AuthShell
         title={title}
         description={description}
+        // Connexion seulement : un compte déjà ouvert sur le téléphone.
+        aside={mode === "sign-in" && <QrLoginPanel />}
         footer={
           <>
             {footer.text} <AuthSwitchLink href={footer.href}>{footer.link}</AuthSwitchLink>
