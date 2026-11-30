@@ -33,6 +33,9 @@ const MESSAGES: Record<string, string> = {
   CHALLENGE_NOT_FOUND: "La demande a expiré. Réessayez.",
   PREVIOUSLY_REGISTERED: "Cet appareil a déjà une clé d'accès pour votre compte.",
   FAILED_TO_VERIFY_REGISTRATION: "La clé d'accès n'a pas pu être enregistrée. Réessayez.",
+  /** Appareils connectés. */
+  DEVICES_NOT_ALLOWED: "Seul le titulaire du compte peut déconnecter ses appareils.",
+  DEVICE_IS_CURRENT: "C'est cet appareil : utilisez « Se déconnecter ».",
 }
 
 export function getAuthErrorMessage(error: AuthError) {

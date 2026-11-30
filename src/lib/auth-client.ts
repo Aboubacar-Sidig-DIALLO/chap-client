@@ -1,3 +1,4 @@
+import { devicesClient } from "@/features/auth/lib/devices-client"
 import { emailOnlyClient } from "@/features/auth/lib/email-only-client"
 import { qrLoginClient } from "@/features/auth/lib/qr-login-client"
 import { passkeyClient } from "@better-auth/passkey/client"
@@ -17,6 +18,8 @@ export const authClient = createAuthClient({
     qrLoginClient(),
     // Clés d'accès : empreinte ou visage, sans email ni mot de passe.
     passkeyClient(),
+    // Mes appareils connectés : la liste de ses sessions, et « Déconnecter ».
+    devicesClient(),
     adminClient(),
     // Préférences du compte, renvoyées avec la session. À garder synchronisé
     // avec le serveur (`sse/src/auth/auth.ts`, `user.additionalFields`).

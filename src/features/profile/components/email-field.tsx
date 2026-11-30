@@ -1,26 +1,47 @@
 "use client"
 
 import { useState } from "react"
+import { Mail01Icon } from "@hugeicons/core-free-icons"
+import { HugeiconsIcon } from "@hugeicons/react"
 import { ConfirmDialog } from "@/components/confirm-dialog"
-import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Spinner } from "@/components/ui/spinner"
-import { FormError } from "@/features/auth/components/form-error"
 import { type AuthError, getAuthErrorMessage } from "@/features/auth/lib/errors"
 import { ROUTES } from "@/features/auth/lib/routes"
 import { endSessionsThenGo } from "@/features/auth/lib/session-signal"
 import { isValidEmail, normalizeEmail } from "@/features/auth/lib/validation"
 import { authClient } from "@/lib/auth-client"
-import { FIELD_CLASS, FORM_CARD_CLASS } from "./profile-styles"
+import { ProfileField, ProfileFieldEditor } from "./profile-field"
+import { FIELD_CLASS } from "./profile-styles"
 
 const ERROR_ID = "email-error"
 const HINT_ID = "email-hint"
 
 /**
- * Adresse du compte. La changer ferme toutes les sessions : on se reconnecte
- * avec la nouvelle adresse, d'où une confirmation avant d'envoyer.
+ * Adresse du compte, jamais montrée aux amis. La changer ferme toutes les
+ * sessions : on se reconnecte avec la nouvelle adresse, d'où une confirmation
+ * avant d'envoyer.
  */
-export function EmailForm({ currentEmail }: { currentEmail: string }) {
+export function EmailField({ currentEmail }: { currentEmail: string }) {
+  const [isEditing, setIsEditing] = useState(false)
+
+  return (
+    <ProfileField
+      leading={
+        <span aria-hidden className="grid size-11 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground">
+          <HugeiconsIcon icon={Mail01Icon} size={20} strokeWidth={1.8} />
+        </span>
+      }
+      label="Adresse email"
+      caption="jamais visible de vos amis"
+      value={currentEmail}
+      isEditing={isEditing}
+      onEdit={() => setIsEditing(true)}
+      editor={<EmailEditor currentEmail={currentEmail} onCancel={() => setIsEditing(false)} />}
+    />
+  )
+}
+
+function EmailEditor({ currentEmail, onCancel }: { currentEmail: string; onCancel: () => void }) {
   const [email, setEmail] = useState(currentEmail)
   const [isConfirming, setIsConfirming] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -29,9 +50,7 @@ export function EmailForm({ currentEmail }: { currentEmail: string }) {
   const cleanEmail = normalizeEmail(email)
   const canSubmit = cleanEmail !== "" && cleanEmail !== currentEmail && !isSubmitting
 
-  function handleSubmit(event: React.SubmitEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (!canSubmit) return
+  function requestChange() {
     if (!isValidEmail(cleanEmail)) {
       setError({ code: "INVALID_EMAIL" })
       return
@@ -55,9 +74,25 @@ export function EmailForm({ currentEmail }: { currentEmail: string }) {
 
   return (
     <>
-      <form onSubmit={handleSubmit} noValidate className={FORM_CARD_CLASS}>
+      <ProfileFieldEditor
+        label="Adresse email"
+        errorId={ERROR_ID}
+        error={error && getAuthErrorMessage(error)}
+        hint={
+          <span id={HINT_ID}>
+            Vous serez ensuite déconnecté de tous vos appareils, pour vous reconnecter avec la nouvelle adresse.
+          </span>
+        }
+        submitLabel="Changer"
+        pendingLabel="Changement…"
+        isSubmitting={isSubmitting}
+        canSubmit={canSubmit}
+        onSubmit={requestChange}
+        onCancel={onCancel}
+      >
         <Input
-          aria-label="Adresse email"
+          autoFocus
+          aria-label="Nouvelle adresse email"
           type="email"
           inputMode="email"
           value={email}
@@ -65,6 +100,7 @@ export function EmailForm({ currentEmail }: { currentEmail: string }) {
             setEmail(event.target.value)
             setError(null)
           }}
+          onFocus={(event) => event.currentTarget.select()}
           autoComplete="email"
           autoCapitalize="none"
           autoCorrect="off"
@@ -74,24 +110,7 @@ export function EmailForm({ currentEmail }: { currentEmail: string }) {
           aria-describedby={error ? `${ERROR_ID} ${HINT_ID}` : HINT_ID}
           className={FIELD_CLASS}
         />
-        <FormError id={ERROR_ID} gap={12}>{error && getAuthErrorMessage(error)}</FormError>
-        <p id={HINT_ID} className="px-1 text-sm text-muted-foreground">
-          Après le changement, vous serez déconnecté de tous vos appareils et vous vous reconnecterez avec la
-          nouvelle adresse.
-        </p>
-
-        <div className="flex justify-end">
-          <Button type="submit" disabled={!canSubmit} className="h-10 rounded-full px-5">
-            {isSubmitting ? (
-              <>
-                <Spinner /> Changement…
-              </>
-            ) : (
-              "Changer d'adresse"
-            )}
-          </Button>
-        </div>
-      </form>
+      </ProfileFieldEditor>
 
       <ConfirmDialog
         open={isConfirming}
