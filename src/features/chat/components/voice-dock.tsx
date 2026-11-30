@@ -52,7 +52,7 @@ import { useVoicePlayback } from "./voice-playback"
 const MIC_SIZE = 68
 
 /** Ce que fait le bouton micro, et donc l'icône qu'il montre. */
-type MicIcon = "mic" | "cancel" | "send" | "sending" | "play" | "pause"
+type MicIcon = "mic" | "cancel" | "send" | "review" | "sending" | "play" | "pause"
 
 type Problem =
   | { kind: "restart"; message: string }
@@ -68,6 +68,12 @@ interface Review {
 interface VoiceDockProps {
   /** `id` : celui du direct (talkie-walkie) que ce vocal prolonge. */
   onSend: SendHandler
+  /**
+   * Préférence du profil « Toujours réécouter avant d'envoyer » : en mains
+   * libres, toucher l'orbe (ou atteindre la durée maximale) mène à la
+   * réécoute au lieu d'envoyer. Maintenir puis relâcher envoie toujours.
+   */
+  alwaysReview?: boolean
   /** Prévient les autres participants qu'un vocal s'enregistre. */
   onRecordingChange?: (isRecording: boolean) => void
   /** Passe au clavier (message écrit) ; absent si l'écrit est interdit. */
@@ -105,6 +111,7 @@ interface VoiceDockProps {
  */
 export function VoiceDock({
   onSend,
+  alwaysReview = false,
   onRecordingChange,
   onOpenKeyboard,
   leading,
@@ -129,8 +136,9 @@ export function VoiceDock({
 
   const recorder = useVoiceRecorder({
     maxDurationMs: MAX_VOICE_DURATION_MS,
-    // Durée maximale atteinte : le vocal part tout seul.
-    onMaxDuration: () => void finish(),
+    // Durée maximale atteinte : le vocal part tout seul (ou, en mains libres
+    // pour qui aime se réécouter, s'arrête pour la réécoute).
+    onMaxDuration: () => void (mode === "locked" && alwaysReview ? stopForReview() : finish()),
   })
   const microphoneLevel = useStreamLevel(recorder.stream)
 
@@ -336,7 +344,9 @@ export function VoiceDock({
       : isCancelArmed
         ? "cancel"
         : isActive && !isHolding
-          ? "send"
+          ? alwaysReview
+            ? "review"
+            : "send"
           : "mic"
 
   const caption = isReviewing
@@ -354,6 +364,7 @@ export function VoiceDock({
         canTalkLive,
         isViewOnce,
         isScheduled,
+        alwaysReview,
       })
 
   const view = isSending
@@ -365,8 +376,9 @@ export function VoiceDock({
         : isActive
           ? "locked"
           : "idle"
-  // En mains libres : un casque pour s'arrêter et se réécouter avant d'envoyer.
-  const canReview = view === "locked" && isRecording
+  // En mains libres : un casque pour s'arrêter et se réécouter avant d'envoyer
+  // (inutile si l'orbe y mène déjà).
+  const canReview = view === "locked" && isRecording && !alwaysReview
   const visibleProblem = recorder.error
     ? ({ kind: "restart", message: recorder.error } as const)
     : problem
@@ -453,7 +465,9 @@ export function VoiceDock({
                     "aria-label": preview.isPlaying ? "Mettre en pause la réécoute" : "Réécouter le vocal enregistré",
                   }
                 : isActive
-                ? { onClick: () => void finish(), "aria-label": "Envoyer le message vocal" }
+                ? alwaysReview
+                  ? { onClick: () => void stopForReview(), "aria-label": "Arrêter et réécouter le vocal" }
+                  : { onClick: () => void finish(), "aria-label": "Envoyer le message vocal" }
                 : {
                     ...pushToTalk.buttonProps,
                     "aria-label": canTalkLive
@@ -519,6 +533,8 @@ interface CaptionState {
   canTalkLive: boolean
   isViewOnce: boolean
   isScheduled: boolean
+  /** En mains libres, toucher l'orbe mène à la réécoute. */
+  alwaysReview: boolean
 }
 
 /** La consigne sous le bouton micro : ce que fait le geste, et qui vous entend. */
@@ -543,6 +559,9 @@ function getCaption(state: CaptionState) {
   }
   if (isHolding && state.isScheduled) return "Relâchez pour programmer"
   if (isHolding) return state.isViewOnce ? "Relâchez pour envoyer · écoute unique" : "Relâchez pour envoyer"
+  if (isActive && state.alwaysReview) {
+    return state.isViewOnce ? "Écoute unique · touchez pour réécouter" : "Verrouillé · touchez pour réécouter"
+  }
   if (isActive && state.isScheduled) return "Verrouillé · écoutez ou programmez"
   if (isActive) {
     return state.isViewOnce ? "Écoute unique · écoutez ou envoyez" : "Verrouillé · écoutez ou envoyez"
@@ -630,6 +649,7 @@ function MicButton({
                       {icon === "mic" && <Mic size={30} />}
                       {icon === "cancel" && <Delete02 size={26} />}
                       {icon === "send" && <ArrowUp02 size={28} />}
+                      {icon === "review" && <HugeiconsIcon icon={HeadphonesIcon} size={28} strokeWidth={2} />}
                       {icon === "sending" && <Spinner size={26} />}
                       {icon === "play" && <Play size={28} fill="currentColor" className="translate-x-0.5" />}
                       {icon === "pause" && <Pause size={28} fill="currentColor" />}

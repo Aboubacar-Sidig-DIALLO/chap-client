@@ -22,6 +22,7 @@ import { Button } from "@/components/ui/button"
 import { Spinner } from "@/components/ui/spinner"
 import { Textarea } from "@/components/ui/textarea"
 import { ScheduleButton } from "@/features/scheduled/components/schedule-button"
+import { useReviewBeforeSend } from "@/features/profile/hooks/use-review-before-send"
 import { useSchedule } from "@/features/scheduled/components/schedule-provider"
 import { ScheduleStack } from "@/features/scheduled/components/schedule-stack"
 import { cn } from "@/lib/utils"
@@ -96,6 +97,8 @@ export function ChatComposer({
   const [schedulePickerFrom, setSchedulePickerFrom] = useState<ComposerView | null>(null)
   /** Vue unique armée : le prochain vocal, photo, vidéo ou fichier ne s'ouvrira qu'une fois. */
   const [isViewOnce, setIsViewOnce] = useState(false)
+  /** Préférence du profil : en mains libres, toucher l'orbe mène à la réécoute. */
+  const alwaysReview = useReviewBeforeSend()
 
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
@@ -365,6 +368,7 @@ export function ChatComposer({
                   >
                     <VoiceDock
                       onSend={send}
+                      alwaysReview={alwaysReview}
                       onRecordingChange={onRecordingChange}
                       onOpenKeyboard={canWrite ? () => setIsKeyboardOpen(true) : undefined}
                       leading={

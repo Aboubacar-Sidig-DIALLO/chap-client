@@ -22,6 +22,7 @@ import { DeleteAccountDialog } from "./delete-account-dialog"
 import { EmailForm } from "./email-form"
 import { NameForm } from "./name-form"
 import { PasswordForm } from "./password-form"
+import { VoiceSettings } from "./voice-settings"
 
 /** Profil : son nom, son adresse email, la déconnexion et la suppression du compte. */
 export function ProfileScreen({ user }: { user: SessionUser }) {
@@ -69,6 +70,10 @@ export function ProfileScreen({ user }: { user: SessionUser }) {
             <PasswordForm />
           </Section>
         )}
+
+        <Section title="Messages vocaux">
+          <VoiceSettings />
+        </Section>
 
         <Section title="Apparence">
           <ThemeSettings />

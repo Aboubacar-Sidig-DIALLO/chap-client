@@ -1,5 +1,5 @@
 import { emailOnlyClient } from "@/features/auth/lib/email-only-client"
-import { adminClient } from "better-auth/client/plugins"
+import { adminClient, inferAdditionalFields } from "better-auth/client/plugins"
 import { createAuthClient } from "better-auth/react"
 import { API_URL } from "./config"
 
@@ -9,5 +9,15 @@ import { API_URL } from "./config"
  */
 export const authClient = createAuthClient({
   baseURL: API_URL,
-  plugins: [emailOnlyClient(), adminClient() ],
+  plugins: [
+    emailOnlyClient(),
+    adminClient(),
+    // Préférences du compte, renvoyées avec la session. À garder synchronisé
+    // avec le serveur (`sse/src/auth/auth.ts`, `user.additionalFields`).
+    inferAdditionalFields({
+      user: {
+        reviewBeforeSend: { type: "boolean", required: false, defaultValue: false, input: true },
+      },
+    }),
+  ],
 })
