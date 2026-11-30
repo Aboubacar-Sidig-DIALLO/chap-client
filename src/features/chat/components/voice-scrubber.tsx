@@ -1,5 +1,6 @@
 "use client"
 
+import { cn } from "@/lib/utils"
 import { formatDuration } from "../lib/format"
 import { Waveform } from "./waveform"
 
@@ -15,6 +16,10 @@ export interface VoiceScrubberProps {
   durationMs: number
   /** Se place à `ratio` (de 0 à 1) de la durée. */
   onSeek: (ratio: number) => void
+  /** La taille de l'onde (en grand dans l'écoute en plein écran). */
+  waveformClassName?: string
+  /** Ce que lit un lecteur d'écran sur le curseur. */
+  label?: string
 }
 
 /**
@@ -22,7 +27,15 @@ export interface VoiceScrubberProps {
  * se colore au fil de la lecture et qu'on parcourt au doigt, à la souris ou
  * au clavier, et le temps écoulé sur sa durée.
  */
-export function VoiceScrubber({ levels, progressRef, currentMs, durationMs, onSeek }: VoiceScrubberProps) {
+export function VoiceScrubber({
+  levels,
+  progressRef,
+  currentMs,
+  durationMs,
+  onSeek,
+  waveformClassName,
+  label = "Position dans le vocal enregistré",
+}: VoiceScrubberProps) {
   function seekFromPointer(event: React.PointerEvent<HTMLDivElement>) {
     const bounds = event.currentTarget.getBoundingClientRect()
     onSeek((event.clientX - bounds.left) / bounds.width)
@@ -52,7 +65,7 @@ export function VoiceScrubber({ levels, progressRef, currentMs, durationMs, onSe
         ref={progressRef}
         role="slider"
         tabIndex={0}
-        aria-label="Position dans le vocal enregistré"
+        aria-label={label}
         aria-valuemin={0}
         aria-valuemax={Math.round(durationMs / 1000)}
         aria-valuenow={Math.round(currentMs / 1000)}
@@ -67,10 +80,10 @@ export function VoiceScrubber({ levels, progressRef, currentMs, durationMs, onSe
         onKeyDown={handleKeyDown}
         className="relative cursor-pointer touch-none rounded-sm text-voice outline-none [--progress:0] focus-visible:ring-2 focus-visible:ring-ring/50"
       >
-        <Waveform levels={levels} className="opacity-30" />
+        <Waveform levels={levels} className={cn("opacity-30", waveformClassName)} />
         <Waveform
           levels={levels}
-          className="absolute inset-0"
+          className={cn("absolute inset-0", waveformClassName)}
           style={{ clipPath: "inset(0 calc((1 - var(--progress)) * 100%) 0 0)" }}
         />
       </div>

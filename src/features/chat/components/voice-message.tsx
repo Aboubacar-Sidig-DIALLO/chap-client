@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useId, useRef, useState } from "react"
-import { SmilePlusIcon } from "@hugeicons/core-free-icons"
+import { ArrowExpand01Icon, SmilePlusIcon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 import { AnimatePresence, motion } from "motion/react"
 import { AnimateIcon } from "@animate-ui/react/icons"
@@ -22,6 +22,7 @@ import { WAVEFORM_BARS } from "../lib/config"
 import { formatDuration } from "../lib/format"
 import { formatMoment, voiceOf } from "../lib/replies"
 import type { Attachment, ChatMessage } from "../types"
+import { useImmersivePlayer } from "./immersive-player"
 import { ImportantBadge } from "./important-flag"
 import { getListenState, LISTEN_TONE, ListenStatus } from "./listen-status"
 import { useReactions } from "./message-actions"
@@ -56,6 +57,7 @@ interface VoiceMessageProps {
 export function VoiceMessage({ attachment, message, isOwn }: VoiceMessageProps) {
   const playback = useVoicePlayback()
   const reactions = useReactions()
+  const immersive = useImmersivePlayer()
   const containerRef = useRef<HTMLDivElement>(null)
   const momentAnchorRef = useRef<HTMLSpanElement>(null)
   const momentHintId = useId()
@@ -313,6 +315,18 @@ export function VoiceMessage({ attachment, message, isOwn }: VoiceMessageProps) 
               tone ? "bg-tone/15" : isOwn ? "bg-primary-foreground/15" : "bg-foreground/10"
             )}
           />
+          {/* Écouter vraiment : la vue plein écran, sans le reste de la conversation. */}
+          {immersive && (
+            <button
+              type="button"
+              onClick={() => immersive.open(attachment.id)}
+              aria-label="Écouter en plein écran"
+              title="Écouter en plein écran"
+              className="-mr-1 grid size-6 shrink-0 place-items-center rounded-full opacity-70 outline-none transition-[opacity,background-color] hover:bg-current/10 hover:opacity-100 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-current/40"
+            >
+              <HugeiconsIcon icon={ArrowExpand01Icon} size={13} strokeWidth={2.2} aria-hidden />
+            </button>
+          )}
         </div>
       </div>
 

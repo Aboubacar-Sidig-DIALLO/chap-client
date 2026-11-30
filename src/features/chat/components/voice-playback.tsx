@@ -30,6 +30,12 @@ export interface NowPlaying {
   isPlaying: boolean
 }
 
+/** Un vocal de la conversation (une pièce jointe audio, et son message). */
+export interface VoiceItem {
+  attachmentId: string
+  message: ChatMessage
+}
+
 /** Où en est la lecture enchaînée : « vocal 2 sur 5 ». */
 export interface SequenceProgress {
   position: number
@@ -37,6 +43,10 @@ export interface SequenceProgress {
 }
 
 interface VoicePlaybackContextValue {
+  /** Les vocaux de la conversation, dans l'ordre d'affichage (vue unique exceptée). */
+  voices: VoiceItem[]
+  /** Le lecteur d'un vocal, s'il est à l'écran (écoute en plein écran). */
+  getPlayer: (attachmentId: string) => PlayerControls | undefined
   /** Vitesse de lecture, retenue par l'appareil. */
   rate: PlaybackRate
   cycleRate: () => void
@@ -179,7 +189,7 @@ export function VoicePlaybackProvider({
 
   // Les vocaux de la conversation, dans l'ordre d'affichage. Ceux à écoute
   // unique n'en font pas partie : ils s'ouvrent à part, une fois.
-  const queue = messages.flatMap((message) =>
+  const queue: VoiceItem[] = messages.flatMap((message) =>
     (message.viewOnce ? [] : message.attachments)
       .filter((attachment) => isPlayableAudio(attachment.mimeType))
       .map((attachment) => ({ attachmentId: attachment.id, message }))
@@ -369,6 +379,8 @@ export function VoicePlaybackProvider({
   return (
     <VoicePlaybackContext
       value={{
+        voices: queue,
+        getPlayer: (attachmentId) => playersRef.current.get(attachmentId),
         rate,
         cycleRate,
         nowPlaying,
