@@ -1,7 +1,7 @@
 "use client"
 
-import { useState } from "react"
-import { CheckmarkCircle02Icon, Megaphone01Icon } from "@hugeicons/core-free-icons"
+import { useEffect, useState } from "react"
+import { CheckmarkCircle02Icon, KeyboardIcon, Megaphone01Icon, Mic01Icon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 import { Dialog } from "@animate-ui/react/primitives/base-ui/dialog"
 import { AutoHeight } from "@/components/motion/auto-height"
@@ -10,29 +10,32 @@ import { Swap } from "@/components/motion/swap"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Spinner } from "@/components/ui/spinner"
 import { formatNameList } from "@/features/chat/lib/format"
-import type { VoiceRecording } from "@/features/chat/lib/voice-recording"
 import { FriendPicker, toggleId } from "@/features/social/components/friend-picker"
 import type { PublicUser } from "@/features/social/types"
 import { cn } from "@/lib/utils"
-import { useVoiceBroadcast } from "../hooks/use-voice-broadcast"
+import { useBroadcast } from "../hooks/use-broadcast"
 import { BROADCAST_MAX_RECIPIENTS } from "../lib/config"
-import type { VoiceBroadcastResult } from "../types"
-import { BroadcastRecorder } from "./broadcast-recorder"
+import type { Announcement, BroadcastResult } from "../types"
+import { BroadcastRecorder, type Take } from "./broadcast-recorder"
+import { BroadcastTextDraft } from "./broadcast-text-draft"
+
+type Mode = "voice" | "text"
 
 /**
- * « J'ai déménagé », « Bonne année à tous ! » : un vocal enregistré une
- * fois, envoyé à plusieurs amis cochés. Chacun le reçoit dans sa
+ * « J'ai déménagé », « Bonne année à tous ! » : une annonce envoyée à
+ * plusieurs amis cochés, sans créer de groupe. Un vocal d'abord (l'âme de
+ * l'application), un message écrit si on préfère. Chacun la reçoit dans sa
  * conversation privée et y répond en privé ; personne ne voit qui d'autre
- * l'a reçu, et aucun groupe n'est créé.
+ * l'a reçue.
  * Feuille ancrée en bas sur mobile, fenêtre centrée sur grand écran.
  */
-export function VoiceBroadcastDialog({ friends }: { friends: PublicUser[] }) {
+export function BroadcastDialog({ friends }: { friends: PublicUser[] }) {
   const [open, setOpen] = useState(false)
 
   return (
     <Dialog.Root open={open} onOpenChange={(next) => setOpen(next)}>
       <Dialog.Trigger
-        title="Envoyer un vocal à plusieurs amis"
+        title="Envoyer une annonce à plusieurs amis"
         className={buttonVariants({ variant: "ghost", size: "sm", className: "h-9 text-voice md:h-8" })}
       >
         <HugeiconsIcon icon={Megaphone01Icon} strokeWidth={2} data-icon="inline-start" />
@@ -50,10 +53,10 @@ export function VoiceBroadcastDialog({ friends }: { friends: PublicUser[] }) {
         >
           <div aria-hidden className="mx-auto -mt-2 h-1 w-10 shrink-0 rounded-full bg-muted sm:hidden" />
           <div className="space-y-1">
-            <Dialog.Title className="text-lg font-semibold">Un vocal à plusieurs amis</Dialog.Title>
+            <Dialog.Title className="text-lg font-semibold">Annoncer à plusieurs amis</Dialog.Title>
             <Dialog.Description className="text-sm text-muted-foreground">
-              Chacun le reçoit dans votre conversation privée et vous y répond. Personne ne voit qui
-              d&apos;autre l&apos;a reçu.
+              Chacun la reçoit dans votre conversation privée et vous y répond. Personne ne voit qui
+              d&apos;autre l&apos;a reçue.
             </Dialog.Description>
           </div>
 
@@ -66,13 +69,27 @@ export function VoiceBroadcastDialog({ friends }: { friends: PublicUser[] }) {
 }
 
 function BroadcastForm({ friends, onDone }: { friends: PublicUser[]; onDone: () => void }) {
-  const [recording, setRecording] = useState<VoiceRecording | null>(null)
+  const [mode, setMode] = useState<Mode>("voice")
+  // Les deux brouillons sont gardés : passer de l'un à l'autre ne perd rien.
+  const [take, setTake] = useState<Take | null>(null)
+  const [text, setText] = useState("")
   const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(new Set())
-  const { isSending, result, error, send, clearError } = useVoiceBroadcast()
+  const { isSending, result, error, send, clearError } = useBroadcast()
 
+  // Le vocal réécouté ne reste en mémoire que le temps de la fenêtre.
+  useEffect(() => {
+    if (take) return () => URL.revokeObjectURL(take.url)
+  }, [take])
+
+  const announcement: Announcement | null =
+    mode === "voice"
+      ? take && { kind: "voice", recording: take.recording }
+      : text.trim()
+        ? { kind: "text", content: text.trim() }
+        : null
   const sortedFriends = [...friends].sort((a, b) => a.name.localeCompare(b.name, "fr"))
   const nameOf = (userId: string) => friends.find((friend) => friend.id === userId)?.name ?? "Un ami"
-  const canSend = recording !== null && selectedIds.size > 0 && !isSending
+  const canSend = announcement !== null && selectedIds.size > 0 && !isSending
 
   function toggle(userId: string) {
     clearError()
@@ -83,20 +100,25 @@ function BroadcastForm({ friends, onDone }: { friends: PublicUser[]; onDone: () 
     setSelectedIds(new Set(sortedFriends.slice(0, BROADCAST_MAX_RECIPIENTS).map((friend) => friend.id)))
   }
 
-  function handleSubmit(event: React.SubmitEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (canSend) void send(recording, [...selectedIds])
+  function switchMode(next: Mode) {
+    clearError()
+    setMode(next)
   }
 
-  // Parti (même en partie) : place au bilan, d'où l'on réessaie pour les autres.
-  if (result && recording) {
+  function handleSubmit(event: React.SubmitEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (canSend) void send(announcement, [...selectedIds])
+  }
+
+  // Partie (même en partie) : place au bilan, d'où l'on réessaie pour les autres.
+  if (result && announcement) {
     return (
       <BroadcastOutcome
         result={result}
         nameOf={nameOf}
         isRetrying={isSending}
         error={error}
-        onRetry={() => void send(recording, result.failed.map((item) => item.userId))}
+        onRetry={() => void send(announcement, result.failed.map((item) => item.userId))}
         onClose={onDone}
       />
     )
@@ -104,13 +126,47 @@ function BroadcastForm({ friends, onDone }: { friends: PublicUser[]; onDone: () 
 
   return (
     <form onSubmit={handleSubmit} className="flex min-h-0 flex-col gap-4">
-      <BroadcastRecorder
-        disabled={isSending}
-        onChange={(next) => {
-          clearError()
-          setRecording(next)
-        }}
-      />
+      <div className="flex flex-col gap-1.5">
+        <div className="flex items-center justify-between gap-2 px-1">
+          <span className="text-sm font-medium">Votre annonce</span>
+          {/* Le vocal d'abord ; l'écrit reste à portée, comme le clavier du dock. */}
+          <Button
+            type="button"
+            variant="ghost"
+            size="xs"
+            disabled={isSending}
+            onClick={() => switchMode(mode === "voice" ? "text" : "voice")}
+            className="-mr-1.5 text-muted-foreground"
+          >
+            <HugeiconsIcon icon={mode === "voice" ? KeyboardIcon : Mic01Icon} strokeWidth={2} data-icon="inline-start" />
+            {mode === "voice" ? "Écrire plutôt" : "Un vocal plutôt"}
+          </Button>
+        </div>
+
+        <AutoHeight>
+          <Swap swapKey={mode}>
+            {mode === "voice" ? (
+              <BroadcastRecorder
+                take={take}
+                disabled={isSending}
+                onTakeChange={(next) => {
+                  clearError()
+                  setTake(next)
+                }}
+              />
+            ) : (
+              <BroadcastTextDraft
+                value={text}
+                disabled={isSending}
+                onChange={(next) => {
+                  clearError()
+                  setText(next)
+                }}
+              />
+            )}
+          </Swap>
+        </AutoHeight>
+      </div>
 
       <FriendPicker
         label="Destinataires"
@@ -145,9 +201,9 @@ function BroadcastForm({ friends, onDone }: { friends: PublicUser[]; onDone: () 
 }
 
 interface BroadcastOutcomeProps {
-  result: VoiceBroadcastResult
+  result: BroadcastResult
   nameOf: (userId: string) => string
-  /** Nouvel essai en cours, pour ceux chez qui il n'est pas parti. */
+  /** Nouvel essai en cours, pour ceux chez qui elle n'est pas partie. */
   isRetrying: boolean
   /** Le nouvel essai n'a pas abouti (réseau). */
   error: string | null
@@ -155,7 +211,7 @@ interface BroadcastOutcomeProps {
   onClose: () => void
 }
 
-/** Ce qu'est devenu le vocal : chez qui il est parti, et chez qui pas (avec la raison). */
+/** Ce qu'est devenue l'annonce : chez qui elle est partie, et chez qui pas (avec la raison). */
 function BroadcastOutcome({ result, nameOf, isRetrying, error, onRetry, onClose }: BroadcastOutcomeProps) {
   const sentNames = result.sentTo.map(nameOf)
   const hasFailures = result.failed.length > 0
@@ -170,10 +226,10 @@ function BroadcastOutcome({ result, nameOf, isRetrying, error, onRetry, onClose 
             </span>
           )}
           <div className="space-y-1">
-            <p className="font-semibold">{sentNames.length > 0 ? "C'est parti !" : "Le vocal n'est pas parti"}</p>
+            <p className="font-semibold">{sentNames.length > 0 ? "C'est parti !" : "L'annonce n'est pas partie"}</p>
             {sentNames.length > 0 && (
               <p className="text-sm text-balance text-muted-foreground">
-                {formatNameList(sentNames)} {sentNames.length > 1 ? "l'ont reçu" : "l'a reçu"}, chacun dans
+                {formatNameList(sentNames)} {sentNames.length > 1 ? "l'ont reçue" : "l'a reçue"}, chacun dans
                 votre conversation privée.
               </p>
             )}
@@ -182,10 +238,10 @@ function BroadcastOutcome({ result, nameOf, isRetrying, error, onRetry, onClose 
 
         {hasFailures && (
           <ul className="flex flex-col gap-1 rounded-2xl bg-destructive/10 px-4 py-3 text-sm">
-            {result.failed.map(({ userId, error }) => (
+            {result.failed.map(({ userId, error: reason }) => (
               <li key={userId}>
                 <span className="font-medium">{nameOf(userId)}</span>
-                <span className="text-destructive"> · {error}</span>
+                <span className="text-destructive"> · {reason}</span>
               </li>
             ))}
           </ul>

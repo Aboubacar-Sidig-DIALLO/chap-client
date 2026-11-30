@@ -37,12 +37,15 @@ interface EmojiPickerButtonProps {
   /** Reçoit le focus à la fermeture (le champ de saisie). */
   finalFocus: React.RefObject<HTMLElement | null>
   disabled?: boolean
+  /** Bord du bouton sur lequel le panneau s'aligne. */
+  align?: "start" | "end"
   className?: string
 }
 
 /**
- * Bouton emoji du compositeur : un panneau avec recherche en français, par
- * catégories. Il reste ouvert pour en choisir plusieurs d'affilée.
+ * Bouton emoji d'un champ de saisie (compositeur, annonce écrite) : un
+ * panneau avec recherche en français, par catégories. Il reste ouvert pour
+ * en choisir plusieurs d'affilée.
  */
 export function EmojiPickerButton({
   onSelect,
@@ -50,6 +53,7 @@ export function EmojiPickerButton({
   onOpenChange,
   finalFocus,
   disabled,
+  align = "start",
   className,
 }: EmojiPickerButtonProps) {
   return (
@@ -67,7 +71,7 @@ export function EmojiPickerButton({
         <HugeiconsIcon icon={SmileIcon} size={18} strokeWidth={1.8} />
       </PopoverTrigger>
 
-      <PopoverContent side="top" align="start" finalFocus={finalFocus} className="w-auto p-0">
+      <PopoverContent side="top" align={align} finalFocus={finalFocus} className="w-auto p-0">
         <EmojiPicker.Root
           locale="fr"
           columns={8}

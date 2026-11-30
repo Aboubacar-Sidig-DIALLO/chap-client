@@ -29,6 +29,7 @@ import type { AttachmentDrafts } from "../hooks/use-attachment-drafts"
 import { useElementHeight } from "@/hooks/use-element-height"
 import { useIsTouchDevice } from "../hooks/use-media-query"
 import { COMPOSER_LAYOUT_IDS } from "../lib/composer-layout"
+import { insertAtCursor } from "../lib/text-insert"
 import type { Attachment, SendOptions } from "../types"
 import { AttachmentDraftList } from "./attachment-draft-list"
 import { EmojiPickerButton } from "./emoji-picker-button"
@@ -139,13 +140,12 @@ export function ChatComposer({
   /** Insère l'emoji à la place du curseur (ou de la sélection), et place le curseur après. */
   function insertEmoji(emoji: string) {
     const textarea = textareaRef.current
-    const start = textarea?.selectionStart ?? value.length
-    const end = textarea?.selectionEnd ?? value.length
-    const caret = start + emoji.length
+    const inserted = insertAtCursor(value, emoji, textarea)
+    if (!inserted) return
 
-    setValue(value.slice(0, start) + emoji + value.slice(end))
+    setValue(inserted.value)
     onTyping?.()
-    requestAnimationFrame(() => textarea?.setSelectionRange(caret, caret))
+    requestAnimationFrame(() => textarea?.setSelectionRange(inserted.caret, inserted.caret))
   }
 
   function handleEmojiPickerOpenChange(open: boolean) {

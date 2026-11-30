@@ -1,13 +1,23 @@
 import { apiFetch } from "@/lib/api"
-import type { VoiceBroadcastResult } from "../types"
+import type { BroadcastResult } from "../types"
 
-/** Appels à l'API des envois à plusieurs (`sse/src/broadcast`). */
+/** Qui reçoit l'annonce. `id`, fixé par l'appelant, reste le même pour un nouvel essai. */
+interface BroadcastTarget {
+  id: string
+  friendIds: string[]
+}
+
+/**
+ * Appels à l'API des annonces (`sse/src/broadcast`) : chaque ami reçoit
+ * l'annonce dans sa conversation privée. Un nouvel essai avec le même `id`
+ * ne la fait pas partir deux fois chez ceux qui l'ont déjà.
+ */
 export const broadcastApi = {
-  /**
-   * Un vocal déjà envoyé (`uploadAttachment`) part chez chacun de ces amis,
-   * dans sa conversation privée. `id`, fixé par l'appelant, reste le même
-   * pour un nouvel essai : ceux qui l'ont déjà reçu ne le reçoivent pas deux fois.
-   */
-  sendVoice: (input: { id: string; attachmentId: string; friendIds: string[] }) =>
-    apiFetch<VoiceBroadcastResult>("/broadcasts/voice", { method: "POST", body: input }),
+  /** Un vocal déjà envoyé (`uploadAttachment`). */
+  sendVoice: (input: BroadcastTarget & { attachmentId: string }) =>
+    apiFetch<BroadcastResult>("/broadcasts/voice", { method: "POST", body: input }),
+
+  /** Un message écrit. */
+  sendText: (input: BroadcastTarget & { content: string }) =>
+    apiFetch<BroadcastResult>("/broadcasts/text", { method: "POST", body: input }),
 }

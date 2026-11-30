@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useState } from "react"
 import { Cancel01Icon, StopIcon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 import { AnimateIcon } from "@animate-ui/react/icons"
@@ -23,15 +23,20 @@ import type { VoiceRecording } from "@/features/chat/lib/voice-recording"
 
 const ORB_SIZE = 52
 
-/** Le vocal enregistré, et son adresse locale (`blob:`) pour la réécoute. */
-interface Take {
+/**
+ * Le vocal enregistré, et son adresse locale (`blob:`) pour la réécoute.
+ * Celui qui le garde libère l'adresse quand il s'en défait (`URL.revokeObjectURL`).
+ */
+export interface Take {
   recording: VoiceRecording
   url: string
 }
 
 interface BroadcastRecorderProps {
-  /** Un vocal est prêt (`recording`), ou a été jeté (`null`). */
-  onChange: (recording: VoiceRecording | null) => void
+  /** Le vocal prêt à partir, gardé par le parent (il survit au passage à l'écrit). */
+  take: Take | null
+  /** Un vocal vient d'être enregistré, ou a été jeté (`null`). */
+  onTakeChange: (take: Take | null) => void
   /** Pendant l'envoi : on n'y touche plus. */
   disabled?: boolean
 }
@@ -41,8 +46,7 @@ interface BroadcastRecorderProps {
  * envoyer à plusieurs. Un toucher pour commencer, un autre pour terminer
  * (les mains libres, le temps de dire ce qu'on a à dire).
  */
-export function BroadcastRecorder({ onChange, disabled = false }: BroadcastRecorderProps) {
-  const [take, setTake] = useState<Take | null>(null)
+export function BroadcastRecorder({ take, onTakeChange, disabled = false }: BroadcastRecorderProps) {
   const [problem, setProblem] = useState<string | null>(null)
 
   const recorder = useVoiceRecorder({
@@ -57,11 +61,6 @@ export function BroadcastRecorder({ onChange, disabled = false }: BroadcastRecor
     rate: 1,
   })
 
-  // Le fichier réécouté ne reste en mémoire que le temps de la réécoute.
-  useEffect(() => {
-    if (take) return () => URL.revokeObjectURL(take.url)
-  }, [take])
-
   async function start() {
     setProblem(null)
     await recorder.start()
@@ -74,14 +73,12 @@ export function BroadcastRecorder({ onChange, disabled = false }: BroadcastRecor
       setProblem("Trop court — enregistrez un peu plus longtemps")
       return
     }
-    setTake({ recording, url: URL.createObjectURL(recording.file) })
-    onChange(recording)
+    onTakeChange({ recording, url: URL.createObjectURL(recording.file) })
   }
 
   function discard() {
     player.pause()
-    setTake(null)
-    onChange(null)
+    onTakeChange(null)
   }
 
   const isActive = recorder.status !== "idle"
