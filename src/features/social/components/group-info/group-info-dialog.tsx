@@ -14,7 +14,9 @@ import { canAddMembers, roleIn } from "../../lib/group-rights"
 import { PhotoError } from "../../lib/group-photo"
 import type { GroupSummary } from "../../types"
 import { GroupIdentity } from "./group-identity"
-import { AddMembers, MemberList } from "./group-members"
+import { MemberList } from "./group-members"
+import { InviteFriends } from "./invite-friends"
+import { PendingInvitations } from "./pending-invitations"
 import { GroupPermissionsView, MemberSettingsView, PermissionsRow } from "./group-permissions"
 import { ChooseSuccessorView, LeaveGroupButton } from "./leave-group"
 import { ActionError, type RunAction, ViewHeader } from "./shared"
@@ -186,12 +188,12 @@ function GroupInfoView({ view, group, details, currentUserId, error, run, go, ba
   switch (view.name) {
     case "add":
       return (
-        <AddMembers
+        <InviteFriends
           group={group}
           friends={details.friends}
           run={run}
           error={errorNotice}
-          onAdd={details.addMembers}
+          onInvite={details.invite}
           onBack={back}
         />
       )
@@ -263,6 +265,12 @@ function GroupInfoView({ view, group, details, currentUserId, error, run, go, ba
             onAddClick={() => go({ name: "add" })}
             onInviteClick={() => go({ name: "invite" })}
             onMemberClick={(clicked) => go({ name: "member", memberId: clicked.id })}
+          />
+          <PendingInvitations
+            invitations={group.pendingInvitations}
+            canCancel={canAddMembers(role)}
+            run={run}
+            onCancel={details.cancelInvitation}
           />
           <LeaveGroupButton
             group={group}

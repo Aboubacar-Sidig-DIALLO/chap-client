@@ -19,6 +19,8 @@ interface ListRowProps {
   description?: React.ReactNode
   /** Rend la ligne cliquable (ex. ouvrir la conversation). */
   href?: string
+  /** Rend la ligne cliquable sans quitter la page (ex. ouvrir une fiche) ; ignoré avec `href`. */
+  onClick?: () => void
   /** Conversation actuellement ouverte : la ligne est mise en avant. */
   isActive?: boolean
   /** Messages reçus pas encore lus. */
@@ -32,14 +34,26 @@ interface ListRowProps {
  * de barre latérale sur grand écran, où la conversation ouverte se détache
  * comme une carte posée sur le fond.
  */
-export function ListRow({ leading, title, description, href, isActive = false, unreadCount = 0, actions }: ListRowProps) {
+const INTERACTIVE_CLASS =
+  "flex min-w-0 flex-1 items-center gap-3 self-stretch py-2 pl-4 text-left outline-none transition-colors hover:bg-muted/50 focus-visible:bg-muted md:rounded-xl md:pl-2 md:hover:bg-transparent md:focus-visible:bg-transparent md:focus-visible:ring-[3px] md:focus-visible:ring-ring/50"
+
+export function ListRow({
+  leading,
+  title,
+  description,
+  href,
+  onClick,
+  isActive = false,
+  unreadCount = 0,
+  actions,
+}: ListRowProps) {
   const identity = (
     <>
       {leading}
-      <div className="min-w-0 flex-1">
-        <p className={cn("truncate font-medium", unreadCount > 0 && "font-semibold")}>{title}</p>
-        {description && <div className="truncate text-sm text-muted-foreground">{description}</div>}
-      </div>
+      <span className="block min-w-0 flex-1">
+        <span className={cn("block truncate font-medium", unreadCount > 0 && "font-semibold")}>{title}</span>
+        {description && <span className="block truncate text-sm text-muted-foreground">{description}</span>}
+      </span>
       <UnreadBadge count={unreadCount} />
     </>
   )
@@ -51,13 +65,13 @@ export function ListRow({ leading, title, description, href, isActive = false, u
       className="group/row flex border-t first:border-t-0 md:border-t-0 min-h-16 items-center gap-1 pr-2 md:min-h-14 md:rounded-xl md:transition-[background-color,box-shadow] md:hover:bg-foreground/4 md:data-active:bg-card md:data-active:shadow-xs md:data-active:ring-1 md:data-active:ring-border md:dark:data-active:bg-muted"
     >
       {href ? (
-        <Link
-          href={href}
-          aria-current={isActive ? "page" : undefined}
-          className="flex min-w-0 flex-1 items-center gap-3 self-stretch py-2 pl-4 outline-none transition-colors hover:bg-muted/50 focus-visible:bg-muted md:rounded-xl md:pl-2 md:hover:bg-transparent md:focus-visible:bg-transparent md:focus-visible:ring-[3px] md:focus-visible:ring-ring/50"
-        >
+        <Link href={href} aria-current={isActive ? "page" : undefined} className={INTERACTIVE_CLASS}>
           {identity}
         </Link>
+      ) : onClick ? (
+        <button type="button" onClick={onClick} className={INTERACTIVE_CLASS}>
+          {identity}
+        </button>
       ) : (
         <div className="flex min-w-0 flex-1 items-center gap-3 py-2 pl-4 md:pl-2">{identity}</div>
       )}

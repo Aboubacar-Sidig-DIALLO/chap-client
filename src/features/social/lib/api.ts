@@ -1,5 +1,12 @@
 import { apiFetch } from "@/lib/api"
-import type { FriendsOverview, GroupPermissions, GroupSummary, Relation, SearchResult } from "../types"
+import type {
+  FriendsOverview,
+  GroupInvitation,
+  GroupPermissions,
+  GroupSummary,
+  Relation,
+  SearchResult,
+} from "../types"
 
 /** Appels à l'API sociale (`sse/src/social`). */
 export const socialApi = {
@@ -40,9 +47,22 @@ export const socialApi = {
   setGroupPermissions: (groupId: string, permissions: GroupPermissions) =>
     apiFetch<GroupSummary>(`${groupPath(groupId)}/permissions`, { method: "PUT", body: permissions }),
 
+  /** Propriétaire ou administrateur : les amis invités rejoindront le groupe en acceptant. */
+  inviteToGroup: (groupId: string, memberIds: string[]) =>
+    apiFetch<GroupSummary>(`${groupPath(groupId)}/invitations`, { method: "POST", body: { memberIds } }),
+
   /** Propriétaire ou administrateur. */
-  addGroupMembers: (groupId: string, memberIds: string[]) =>
-    apiFetch<GroupSummary>(`${groupPath(groupId)}/members`, { method: "POST", body: { memberIds } }),
+  cancelGroupInvitation: (groupId: string, userId: string) =>
+    apiFetch<void>(`${groupPath(groupId)}/invitations/${encodeURIComponent(userId)}`, { method: "DELETE" }),
+
+  /** Mes invitations à rejoindre un groupe, en attente de ma réponse. */
+  getGroupInvitations: () => apiFetch<GroupInvitation[]>("/group-invitations"),
+
+  acceptGroupInvitation: (invitationId: string) =>
+    apiFetch<GroupSummary>(`${invitationPath(invitationId)}/accept`, { method: "POST" }),
+
+  declineGroupInvitation: (invitationId: string) =>
+    apiFetch<void>(`${invitationPath(invitationId)}/decline`, { method: "POST" }),
 
   removeGroupMember: (groupId: string, userId: string) =>
     apiFetch<void>(`${groupPath(groupId)}/members/${encodeURIComponent(userId)}`, { method: "DELETE" }),
@@ -65,4 +85,8 @@ export const socialApi = {
 
 function groupPath(groupId: string) {
   return `/groups/${encodeURIComponent(groupId)}`
+}
+
+function invitationPath(invitationId: string) {
+  return `/group-invitations/${encodeURIComponent(invitationId)}`
 }

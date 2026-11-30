@@ -17,6 +17,7 @@ import {
 import {
   conversationKey,
   type FriendsOverview,
+  type GroupInvitation,
   type GroupSummary,
   type MessageNotice,
   type Relation,
@@ -26,10 +27,14 @@ import { useSocialEvents } from "./use-social-events"
 
 const CONNECTION_ERROR = "Connexion au serveur impossible. Nouvel essai en cours…"
 
-/** Amis et groupes, chargés en parallèle. */
+/** Amis, groupes et invitations de groupe reçues, chargés en parallèle. */
 async function fetchSocial() {
-  const [overview, groups] = await Promise.all([socialApi.getFriends(), socialApi.getGroups()])
-  return { overview, groups }
+  const [overview, groups, invitations] = await Promise.all([
+    socialApi.getFriends(),
+    socialApi.getGroups(),
+    socialApi.getGroupInvitations(),
+  ])
+  return { overview, groups, invitations }
 }
 
 /** Ce qui peut être annoncé sur l'accueil : un événement social ou un nouveau message. */
@@ -52,6 +57,7 @@ export interface AnnouncedNotice {
 export function useSocial(activeKey: string | null = null) {
   const [overview, setOverview] = useState<FriendsOverview | null>(null)
   const [groups, setGroups] = useState<GroupSummary[] | null>(null)
+  const [invitations, setInvitations] = useState<GroupInvitation[]>([])
   const [error, setError] = useState<string | null>(null)
   const [announced, setAnnounced] = useState<AnnouncedNotice | null>(null)
   /** Messages reçus depuis l'arrivée sur l'accueil, par conversation (voir `conversationKey`). */
@@ -82,6 +88,7 @@ export function useSocial(activeKey: string | null = null) {
       if (load !== latestLoadRef.current) return
       setOverview(data.overview)
       setGroups(data.groups)
+      setInvitations(data.invitations)
       setError(null)
     } catch (loadError) {
       if (load === latestLoadRef.current) setError(getErrorMessage(loadError))
@@ -181,12 +188,30 @@ export function useSocial(activeKey: string | null = null) {
     return group
   }
 
+  /**
+   * Rejoint le groupe de l'invitation. Renvoie le groupe rejoint ; en cas
+   * d'échec (invitation devenue caduque…), l'erreur s'affiche et la liste se met à jour.
+   */
+  async function acceptInvitation(invitationId: string): Promise<GroupSummary | undefined> {
+    const group = await run(() => socialApi.acceptGroupInvitation(invitationId))
+    await reload()
+    return group
+  }
+
+  /** Refuse l'invitation : on ne rejoint pas le groupe. */
+  async function declineInvitation(invitationId: string) {
+    await run(() => socialApi.declineGroupInvitation(invitationId))
+    await reload()
+  }
+
   return {
     overview,
     groups,
+    /** Invitations à rejoindre un groupe, en attente de réponse (la plus récente d'abord). */
+    invitations,
     error,
     dismissError: () => setError(null),
-    /** Dernier événement à annoncer (demande reçue, acceptée, ajout à un groupe). */
+    /** Dernier événement à annoncer (demande reçue, acceptée, invitation à un groupe). */
     announced,
     dismissAnnounced: () => setAnnounced(null),
     /** Nombre de messages non lus d'une conversation reçus sur l'accueil. */
@@ -195,5 +220,7 @@ export function useSocial(activeKey: string | null = null) {
     addFriend,
     removeFriend,
     createGroup,
+    acceptInvitation,
+    declineInvitation,
   }
 }

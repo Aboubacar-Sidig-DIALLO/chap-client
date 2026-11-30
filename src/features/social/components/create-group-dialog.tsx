@@ -123,6 +123,11 @@ function CreateGroupForm({
       </label>
 
       <FriendPicker friends={friends} selectedIds={selectedIds} onToggle={toggle} isFull={isFull} />
+      <Reveal show={selectedIds.size > 0} gap={16}>
+        <p className="px-1 text-xs text-muted-foreground">
+          Vos amis recevront une invitation et rejoindront le groupe s&apos;ils l&apos;acceptent.
+        </p>
+      </Reveal>
 
       <Reveal show={error !== null} gap={16}>
         <p role="alert" className="text-sm text-destructive">
@@ -135,6 +140,8 @@ function CreateGroupForm({
           <>
             <Spinner /> Création…
           </>
+        ) : selectedIds.size > 0 ? (
+          "Créer et inviter"
         ) : (
           "Créer le groupe"
         )}

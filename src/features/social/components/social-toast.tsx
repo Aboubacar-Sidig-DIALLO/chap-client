@@ -35,10 +35,10 @@ function NoticeText({ notice }: { notice: HomeNotice }) {
       return <>{name} vous a envoyé une demande d&apos;ami</>
     case "friend-accepted":
       return <>{name} a accepté votre demande : vous êtes amis !</>
-    case "group-added":
+    case "group-invitation":
       return (
         <>
-          {name} vous a ajouté au groupe « {notice.groupName} »
+          {name} vous invite à rejoindre « {notice.group.name} »
         </>
       )
     case "invite-accepted":
@@ -69,13 +69,15 @@ interface SocialToastProps {
   onDismiss: () => void
   /** Accepter directement une demande reçue, depuis l'annonce. */
   onAccept: (userId: string) => Promise<unknown>
+  /** Afficher le détail d'une invitation de groupe reçue. */
+  onOpenInvitation: (groupId: string) => void
 }
 
 /**
  * Annonce en haut d'écran d'un événement social (demande reçue, acceptée,
- * ajout à un groupe). Lue par les lecteurs d'écran ; disparaît d'elle-même.
+ * invitation dans un groupe). Lue par les lecteurs d'écran ; disparaît d'elle-même.
  */
-export function SocialToast({ announced, onDismiss, onAccept }: SocialToastProps) {
+export function SocialToast({ announced, onDismiss, onAccept, onOpenInvitation }: SocialToastProps) {
   const reduceMotion = useReducedMotion()
   const dismiss = useEffectEvent(onDismiss)
 
@@ -132,6 +134,18 @@ export function SocialToast({ announced, onDismiss, onAccept }: SocialToastProps
                 }}
               >
                 Accepter
+              </Button>
+            )}
+            {announced.notice.type === "group-invitation" && (
+              <Button
+                size="sm"
+                className="h-8 shrink-0"
+                onClick={() => {
+                  if (announced.notice.type === "group-invitation") onOpenInvitation(announced.notice.group.id)
+                  onDismiss()
+                }}
+              >
+                Voir
               </Button>
             )}
             <Button

@@ -15,9 +15,15 @@ import { ListRow, REVEAL_ON_HOVER } from "./list-row"
 import { JoinCallLink, OngoingCallLabel } from "./ongoing-call"
 import { Section, SectionEmpty, SectionList } from "./section"
 
-/** « Vous et Léa », « Vous, Léa et Tom », « Vous, Léa, Tom et 3 autres ». */
-function membersLabel(others: PublicUser[]) {
+/**
+ * « Vous et Léa », « Vous, Léa et Tom », « Vous, Léa, Tom et 3 autres ».
+ * Seul·e dans le groupe, on rappelle les invitations qui attendent une réponse.
+ */
+function membersLabel(others: PublicUser[], pendingCount: number) {
   const names = others.map((member) => member.name.split(" ")[0])
+  if (names.length === 0 && pendingCount > 0) {
+    return `Vous seul·e · ${pendingCount} invitation${pendingCount > 1 ? "s" : ""} en attente`
+  }
   if (names.length === 0) return "Vous seul·e"
   if (names.length === 1) return `Vous et ${names[0]}`
   if (names.length === 2) return `Vous, ${names[0]} et ${names[1]}`
@@ -81,7 +87,7 @@ export function GroupsSection({
                 isActive={key === activeKey}
                 title={group.name}
                 leading={<GroupAvatar group={group} />}
-                description={group.call ? <OngoingCallLabel call={group.call} /> : membersLabel(others)}
+                description={group.call ? <OngoingCallLabel call={group.call} /> : membersLabel(others, group.pendingInvitations.length)}
                 unreadCount={unreadCount(key)}
                 actions={
                   <>

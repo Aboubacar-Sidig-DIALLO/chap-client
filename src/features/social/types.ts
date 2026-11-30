@@ -87,6 +87,14 @@ export interface GroupMember extends PublicUser {
   permissions: GroupPermissions
 }
 
+/** Quelqu'un invité dans un groupe, qui n'a pas encore répondu. */
+export interface PendingGroupInvitation {
+  user: PublicUser
+  invitedBy: PublicUser
+  /** Date ISO 8601. */
+  createdAt: string
+}
+
 export interface GroupSummary {
   id: string
   name: string
@@ -98,18 +106,41 @@ export interface GroupSummary {
   createdAt: string
   /** Par ordre d'arrivée. */
   members: GroupMember[]
+  /** Invités qui n'ont pas encore répondu, du plus ancien au plus récent. */
+  pendingInvitations: PendingGroupInvitation[]
   /** Ce que tous les simples membres peuvent faire. */
   permissions: GroupPermissions
   /** Appel en cours dans le groupe. */
   call: OngoingCall | null
 }
 
+/** Membre d'un groupe tel que le voit un invité : qui il rejoindrait. */
+export interface InvitationGroupMember extends PublicUser {
+  role: GroupRole
+}
+
+/** Invitation reçue à rejoindre un groupe : le groupe, ses membres, qui invite. */
+export interface GroupInvitation {
+  id: string
+  group: {
+    id: string
+    name: string
+    photoUrl: string | null
+    /** Par ordre d'arrivée. */
+    members: InvitationGroupMember[]
+  }
+  invitedBy: PublicUser
+  /** Date ISO 8601. */
+  createdAt: string
+}
+
 /** Événement annoncé à l'utilisateur, en plus de la mise à jour de ses listes. */
 export type SocialNotice =
   | { type: "friend-request"; user: PublicUser }
   | { type: "friend-accepted"; user: PublicUser }
-  | { type: "group-added"; user: PublicUser; groupName: string }
-  /** `user` a accepté votre invitation (lien ou QR code) : vous êtes amis, ou il a rejoint ce groupe. */
+  /** `user` vous invite à rejoindre ce groupe : à accepter ou refuser. */
+  | { type: "group-invitation"; user: PublicUser; group: { id: string; name: string } }
+  /** `user` a accepté votre invitation : vous êtes amis, ou il a rejoint ce groupe. */
   | { type: "invite-accepted"; user: PublicUser; group: { id: string; name: string } | null }
 
 /** Événements Socket.io de l'espace `/social` (serveur → client). */

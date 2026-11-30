@@ -1,17 +1,13 @@
 "use client"
 
-import { useState } from "react"
 import { ArrowRight01Icon, LockIcon, QrCodeIcon, UserAdd01Icon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 import { AnimatedItem, AnimatedItems } from "@/components/motion/animated-list"
-import { Button } from "@/components/ui/button"
-import { Spinner } from "@/components/ui/spinner"
 import { UserAvatar } from "@/features/chat/components/user-avatar"
 import { GROUP_MAX_MEMBERS } from "../../lib/config"
 import { GROUP_ACTIONS } from "../../lib/group-rights"
-import type { GroupMember, GroupSummary, PublicUser } from "../../types"
-import { FriendPicker, toggleId } from "../friend-picker"
-import { RoleBadge, toAvatarUser, ViewHeader, type RunAction } from "./shared"
+import type { GroupMember, GroupSummary } from "../../types"
+import { RoleBadge, toAvatarUser } from "./shared"
 
 const ROW_CLASS = "flex min-h-14 w-full items-center gap-3 rounded-2xl px-2 text-left"
 const ACTIONABLE_ROW_CLASS =
@@ -25,7 +21,7 @@ interface MemberListProps {
   /** Propriétaire ou administrateur. */
   canAdd: boolean
   onAddClick: () => void
-  /** Inviter par un lien ou un QR code éphémère (mêmes droits qu'ajouter). */
+  /** Inviter par un lien ou un QR code éphémère (mêmes droits qu'inviter des amis). */
   onInviteClick: () => void
   onMemberClick: (member: GroupMember) => void
 }
@@ -40,7 +36,8 @@ export function MemberList({
   onInviteClick,
   onMemberClick,
 }: MemberListProps) {
-  const isFull = group.members.length >= GROUP_MAX_MEMBERS
+  // Les invitations en attente réservent leur place.
+  const isFull = group.members.length + group.pendingInvitations.length >= GROUP_MAX_MEMBERS
 
   return (
     <section aria-labelledby="group-members" className="flex flex-col gap-1.5">
@@ -59,7 +56,7 @@ export function MemberList({
               <span className="grid size-8 place-items-center rounded-full bg-voice/12">
                 <HugeiconsIcon icon={UserAdd01Icon} size={16} strokeWidth={2} />
               </span>
-              <span className="font-medium">{isFull ? "Groupe complet" : "Ajouter des membres"}</span>
+              <span className="font-medium">{isFull ? "Groupe complet" : "Inviter des amis"}</span>
             </button>
           </li>
         )}
@@ -138,58 +135,6 @@ function MemberSummary({ member, isSelf, showRestrictions }: MemberSummaryProps)
           <HugeiconsIcon icon={LockIcon} size={12} strokeWidth={2} aria-hidden />
           Restreint
         </span>
-      )}
-    </>
-  )
-}
-
-interface AddMembersProps {
-  group: GroupSummary
-  friends: PublicUser[]
-  run: RunAction
-  error: React.ReactNode
-  onAdd: (memberIds: string[]) => Promise<void>
-  onBack: () => void
-}
-
-/** Cocher des amis qui ne sont pas encore dans le groupe. */
-export function AddMembers({ group, friends, run, error, onAdd, onBack }: AddMembersProps) {
-  const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(new Set())
-  const [isSaving, setIsSaving] = useState(false)
-  const memberIds = new Set(group.members.map((member) => member.id))
-  const candidates = friends.filter((friend) => !memberIds.has(friend.id))
-  const isFull = group.members.length + selectedIds.size >= GROUP_MAX_MEMBERS
-
-  async function handleSubmit(event: React.SubmitEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (selectedIds.size === 0 || isSaving) return
-    setIsSaving(true)
-    if (await run(() => onAdd([...selectedIds]))) onBack()
-    else setIsSaving(false)
-  }
-
-  return (
-    <>
-      <ViewHeader title="Ajouter des membres" description={`à « ${group.name} »`} onBack={onBack} />
-
-      {candidates.length === 0 ? (
-        <p className="rounded-2xl bg-muted px-4 py-6 text-center text-sm text-muted-foreground">
-          Tous vos amis font déjà partie du groupe. Ajoutez de nouveaux amis grâce à la recherche.
-        </p>
-      ) : (
-        <form onSubmit={handleSubmit} className="flex min-h-0 flex-col gap-4">
-          <FriendPicker
-            friends={candidates}
-            selectedIds={selectedIds}
-            onToggle={(userId) => setSelectedIds((current) => toggleId(current, userId))}
-            isFull={isFull}
-          />
-          {error}
-          <Button type="submit" size="lg" disabled={selectedIds.size === 0 || isSaving} className="h-12 shrink-0 text-base sm:h-11">
-            {isSaving && <Spinner />}
-            {selectedIds.size > 1 ? `Ajouter ${selectedIds.size} personnes` : "Ajouter"}
-          </Button>
-        </form>
       )}
     </>
   )

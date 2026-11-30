@@ -55,7 +55,17 @@ export function useGroupDetails(groupId: string) {
     setPhoto: (photo: Blob) => apply(socialApi.setGroupPhoto(groupId, photo)),
     removePhoto: () => apply(socialApi.removeGroupPhoto(groupId)),
     setPermissions: (permissions: GroupPermissions) => apply(socialApi.setGroupPermissions(groupId, permissions)),
-    addMembers: (memberIds: string[]) => apply(socialApi.addGroupMembers(groupId, memberIds)),
+    invite: (memberIds: string[]) => apply(socialApi.inviteToGroup(groupId, memberIds)),
+    cancelInvitation: async (userId: string) => {
+      await socialApi.cancelGroupInvitation(groupId, userId)
+      setGroup(
+        (current) =>
+          current && {
+            ...current,
+            pendingInvitations: current.pendingInvitations.filter((invitation) => invitation.user.id !== userId),
+          }
+      )
+    },
     setMemberRole: (userId: string, role: "admin" | "member") =>
       apply(socialApi.updateGroupMember(groupId, userId, { role })),
     setMemberPermissions: (userId: string, permissions: GroupPermissions) =>

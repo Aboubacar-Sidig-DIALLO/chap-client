@@ -10,6 +10,7 @@ import type { useSocial } from "../hooks/use-social"
 import type { useUserSearch } from "../hooks/use-user-search"
 import type { DialogState } from "./create-group-dialog"
 import { FriendsSection } from "./friends-section"
+import { GroupInvitationsSection } from "./group-invitations/group-invitations-section"
 import { GroupsSection } from "./groups-section"
 import { LoadError, SectionsSkeleton } from "./load-states"
 import { SearchResults } from "./search-results"
@@ -25,6 +26,8 @@ interface HomeContentProps {
   onFindFriends: () => void
   /** Fenêtre « Nouveau groupe », ouvrable aussi depuis le panneau de bienvenue. */
   createGroupDialog: DialogState
+  /** Invitation de groupe affichée en détail, ouvrable aussi depuis l'annonce. */
+  openInvitation: { groupId: string | null; onChange: (groupId: string | null) => void }
 }
 
 /**
@@ -61,6 +64,7 @@ function HomeContentView({
   onRemove,
   onFindFriends,
   createGroupDialog,
+  openInvitation,
 }: HomeContentProps) {
   if (search.isActive) {
     return (
@@ -99,6 +103,13 @@ function HomeContentView({
           </Button>
         </div>
       </Reveal>
+      <GroupInvitationsSection
+        invitations={social.invitations}
+        openGroupId={openInvitation.groupId}
+        onOpenGroupIdChange={openInvitation.onChange}
+        onAccept={social.acceptInvitation}
+        onDecline={social.declineInvitation}
+      />
       <FriendsSection
         currentUserId={user.id}
         overview={social.overview}

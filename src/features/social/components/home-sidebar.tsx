@@ -33,6 +33,7 @@ export function HomeSidebar({ user, activeKey, className }: HomeSidebarProps) {
   const searchInputRef = useRef<HTMLInputElement>(null)
   const [searchInput, setSearchInput] = useState("")
   const [isCreatingGroup, setIsCreatingGroup] = useState(false)
+  const [invitationGroupId, setInvitationGroupId] = useState<string | null>(null)
   const search = useUserSearch(searchInput)
   const social = useSocial(activeKey)
 
@@ -65,7 +66,16 @@ export function HomeSidebar({ user, activeKey, className }: HomeSidebarProps) {
 
   return (
     <>
-      <SocialToast announced={social.announced} onDismiss={social.dismissAnnounced} onAccept={addFriend} />
+      <SocialToast
+        announced={social.announced}
+        onDismiss={social.dismissAnnounced}
+        onAccept={addFriend}
+        onOpenInvitation={(groupId) => {
+          // Les invitations ne s'affichent qu'en dehors d'une recherche.
+          setSearchInput("")
+          setInvitationGroupId(groupId)
+        }}
+      />
 
       <aside aria-label="Amis et groupes" className={cn(SIDEBAR_FRAME, "flex flex-col", className)}>
         <SidebarBrand />
@@ -97,6 +107,7 @@ export function HomeSidebar({ user, activeKey, className }: HomeSidebarProps) {
               onRemove={removeFriend}
               onFindFriends={() => searchInputRef.current?.focus()}
               createGroupDialog={{ open: isCreatingGroup, onOpenChange: setIsCreatingGroup }}
+              openInvitation={{ groupId: invitationGroupId, onChange: setInvitationGroupId }}
             />
           </div>
         </div>
