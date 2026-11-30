@@ -4,13 +4,14 @@ import { useEffect, useEffectEvent, useState } from "react"
 import Link from "next/link"
 import { useParams, useRouter } from "next/navigation"
 import { Effect } from "@animate-ui/react/primitives/effects/effect"
-import { HourglassIcon, UserAdd01Icon, UserGroupIcon } from "@hugeicons/core-free-icons"
+import { HourglassIcon, Mic01Icon, UserAdd01Icon, UserGroupIcon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Spinner } from "@/components/ui/spinner"
 import { SessionGate } from "@/features/auth/components/session-gate"
 import { ROUTES } from "@/features/auth/lib/routes"
 import { UserAvatar } from "@/features/chat/components/user-avatar"
+import { VoiceNotePlayer } from "@/features/chat/components/voice-note-player"
 import { formatDuration } from "@/features/chat/lib/format"
 import { GroupAvatar } from "@/features/social/components/group-avatar"
 import { useNow } from "@/features/social/hooks/use-now"
@@ -184,6 +185,17 @@ function InviteDetails({ preview, remainingMs, isAccepting, error, onAccept }: I
               : copy.description}
         </p>
       </div>
+
+      {/* Sa voix, avant d'accepter : on accepte plus volontiers une voix qu'on reconnaît. */}
+      {preview.voice && (
+        <div className="flex w-full flex-col gap-2 rounded-3xl border bg-card p-3 text-left shadow-sm">
+          <p className="flex items-center gap-1.5 px-1 text-xs font-medium text-muted-foreground">
+            <HugeiconsIcon icon={Mic01Icon} size={14} strokeWidth={2} aria-hidden className="text-voice" />
+            Un mot de {inviter.name}
+          </p>
+          <VoiceNotePlayer note={preview.voice} label={`Mot vocal de ${inviter.name}`} />
+        </div>
+      )}
 
       {status === "pending" && (
         <div className="flex w-full flex-col items-center gap-3">

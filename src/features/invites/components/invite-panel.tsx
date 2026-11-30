@@ -19,6 +19,7 @@ import { useInviteLink } from "../hooks/use-invite-link"
 import { useShareLink } from "../hooks/use-share-link"
 import { INVITE_ENDING_MS, INVITE_TTL_MS } from "../lib/config"
 import type { InviteTarget } from "../types"
+import { InviteVoiceNote } from "./invite-voice-note"
 import { QrCode } from "./qr-code"
 
 interface InvitePanelProps {
@@ -81,6 +82,11 @@ export function InvitePanel({ target, shareText }: InvitePanelProps) {
       </div>
 
       <Countdown remainingMs={url ? remainingMs : 0} isActive={url !== null} />
+
+      {/* Un mot de sa voix : il accompagne aussi les liens renouvelés. */}
+      {(state.status === "ready" || state.status === "revoked") && (
+        <InviteVoiceNote voice={link.voice} onChange={link.setVoice} />
+      )}
 
       <div className="flex w-full flex-col gap-2">
         <div className="flex items-center gap-2">

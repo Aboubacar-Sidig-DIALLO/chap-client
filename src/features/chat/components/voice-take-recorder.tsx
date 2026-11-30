@@ -23,6 +23,11 @@ import type { VoiceRecording } from "@/features/chat/lib/voice-recording"
 
 const ORB_SIZE = 52
 
+/** « 15 s », « 5 min » : la durée maximale, dite simplement. */
+function formatMaximum(ms: number) {
+  return ms < 60_000 ? `${Math.round(ms / 1000)} s` : `${Math.round(ms / 60_000)} min`
+}
+
 /**
  * Le vocal enregistré, et son adresse locale (`blob:`) pour la réécoute.
  * Celui qui le garde libère l'adresse quand il s'en défait (`URL.revokeObjectURL`).
@@ -32,25 +37,36 @@ export interface Take {
   url: string
 }
 
-interface BroadcastRecorderProps {
-  /** Le vocal prêt à partir, gardé par le parent (il survit au passage à l'écrit). */
+interface VoiceTakeRecorderProps {
+  /** Le vocal enregistré, gardé par le parent (il survit, par exemple, au passage à l'écrit). */
   take: Take | null
   /** Un vocal vient d'être enregistré, ou a été jeté (`null`). */
   onTakeChange: (take: Take | null) => void
   /** Pendant l'envoi : on n'y touche plus. */
   disabled?: boolean
+  /** Durée maximale : l'enregistrement s'arrête de lui-même à ce terme. */
+  maxDurationMs?: number
+  /** L'invitation à enregistrer (« Enregistrez votre message »). */
+  prompt?: string
 }
 
 /**
- * Enregistrer une fois, réécouter, recommencer si besoin : le vocal à
- * envoyer à plusieurs. Un toucher pour commencer, un autre pour terminer
- * (les mains libres, le temps de dire ce qu'on a à dire).
+ * Enregistrer une fois, réécouter, recommencer si besoin : un vocal à
+ * préparer avant de l'envoyer (annonce à plusieurs, mot d'une invitation…).
+ * Un toucher pour commencer, un autre pour terminer (les mains libres, le
+ * temps de dire ce qu'on a à dire).
  */
-export function BroadcastRecorder({ take, onTakeChange, disabled = false }: BroadcastRecorderProps) {
+export function VoiceTakeRecorder({
+  take,
+  onTakeChange,
+  disabled = false,
+  maxDurationMs = MAX_VOICE_DURATION_MS,
+  prompt = "Enregistrez votre message",
+}: VoiceTakeRecorderProps) {
   const [problem, setProblem] = useState<string | null>(null)
 
   const recorder = useVoiceRecorder({
-    maxDurationMs: MAX_VOICE_DURATION_MS,
+    maxDurationMs,
     // Durée maximale atteinte : l'enregistrement s'arrête de lui-même.
     onMaxDuration: () => void finish(),
   })
@@ -95,9 +111,9 @@ export function BroadcastRecorder({ take, onTakeChange, disabled = false }: Broa
                 <Mic size={24} />
               </OrbButton>
               <div className="min-w-0">
-                <p className="text-sm font-medium">Enregistrez votre message</p>
+                <p className="text-sm font-medium">{prompt}</p>
                 <p className="text-xs text-muted-foreground">
-                  Touchez le micro · {MAX_VOICE_DURATION_MS / 60_000} min au plus
+                  Touchez le micro · {formatMaximum(maxDurationMs)} au plus
                 </p>
               </div>
             </>

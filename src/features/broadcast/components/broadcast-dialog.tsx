@@ -16,7 +16,7 @@ import { cn } from "@/lib/utils"
 import { useBroadcast } from "../hooks/use-broadcast"
 import { BROADCAST_MAX_RECIPIENTS } from "../lib/config"
 import type { Announcement, BroadcastResult } from "../types"
-import { BroadcastRecorder, type Take } from "./broadcast-recorder"
+import { type Take, VoiceTakeRecorder } from "@/features/chat/components/voice-take-recorder"
 import { BroadcastTextDraft } from "./broadcast-text-draft"
 
 type Mode = "voice" | "text"
@@ -146,7 +146,7 @@ function BroadcastForm({ friends, onDone }: { friends: PublicUser[]; onDone: () 
         <AutoHeight>
           <Swap swapKey={mode}>
             {mode === "voice" ? (
-              <BroadcastRecorder
+              <VoiceTakeRecorder
                 take={take}
                 disabled={isSending}
                 onTakeChange={(next) => {

@@ -4,7 +4,7 @@ import { useEffect, useEffectEvent, useState } from "react"
 import { useNow } from "@/features/social/hooks/use-now"
 import { getErrorMessage } from "@/lib/api"
 import { invitesApi, inviteUrl } from "../lib/api"
-import type { CreatedInvite, InviteTarget } from "../types"
+import type { CreatedInvite, InviteTarget, InviteVoice } from "../types"
 
 /** Où en est le lien affiché. */
 export type InviteLinkState =
@@ -23,6 +23,8 @@ export type InviteLinkState =
 export function useInviteLink(target: InviteTarget) {
   const [state, setState] = useState<InviteLinkState>({ status: "loading" })
   const [isBusy, setIsBusy] = useState(false)
+  /** Le mot vocal changé ici ; `undefined` : celui que donne le serveur avec le lien. */
+  const [changedVoice, setChangedVoice] = useState<InviteVoice | null | undefined>(undefined)
   const now = useNow(1000)
 
   /** Demande l'invitation (`renew` : une nouvelle, l'ancien lien cesse de marcher). */
@@ -57,6 +59,7 @@ export function useInviteLink(target: InviteTarget) {
 
   const invite = state.status === "ready" ? state.invite : null
   const remainingMs = invite ? Math.max(0, Date.parse(invite.expiresAt) - now) : 0
+  const voice = changedVoice !== undefined ? changedVoice : (invite?.voice ?? null)
 
   return {
     state,
@@ -67,6 +70,13 @@ export function useInviteLink(target: InviteTarget) {
     isExpired: invite !== null && remainingMs === 0,
     /** Une demande (nouveau lien, désactivation) est en cours. */
     isBusy,
+    /** Le mot vocal de l'invitation (le même pour les liens renouvelés). */
+    voice,
+    /** Attache (`attachmentId`) ou retire (`null`) le mot vocal ; lève une erreur en cas d'échec. */
+    setVoice: async (attachmentId: string | null) => {
+      const result = await invitesApi.setVoice(target, attachmentId)
+      setChangedVoice(result.voice)
+    },
     renew: () => run(() => request(true)),
     revoke: () =>
       run(async () => {

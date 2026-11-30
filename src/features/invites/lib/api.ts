@@ -1,6 +1,6 @@
 import { ROUTES } from "@/features/auth/lib/routes"
 import { apiFetch } from "@/lib/api"
-import type { CreatedInvite, InviteAcceptance, InvitePreview, InviteTarget } from "../types"
+import type { CreatedInvite, InviteAcceptance, InvitePreview, InviteTarget, InviteVoice } from "../types"
 
 const invitePath = (token: string) => `/invites/${encodeURIComponent(token)}`
 
@@ -13,6 +13,13 @@ export const invitesApi = {
   get: (token: string) => apiFetch<InvitePreview>(invitePath(token)),
 
   accept: (token: string) => apiFetch<InviteAcceptance>(`${invitePath(token)}/accept`, { method: "POST" }),
+
+  /**
+   * Le mot vocal de ses invitations vers `target` : un vocal déjà envoyé
+   * (`uploadAttachment`), ou `null` pour le retirer.
+   */
+  setVoice: (target: InviteTarget, attachmentId: string | null) =>
+    apiFetch<{ voice: InviteVoice | null }>("/invites/voice", { method: "PUT", body: { target, attachmentId } }),
 
   /** Désactive son invitation avant l'heure. */
   revoke: (token: string) => apiFetch<void>(invitePath(token), { method: "DELETE" }),
