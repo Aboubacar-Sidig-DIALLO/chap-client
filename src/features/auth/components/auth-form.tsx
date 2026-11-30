@@ -141,7 +141,8 @@ export function AuthForm({ mode, initialEmail = "", next = null }: AuthFormProps
             setPassword("")
           }}
           placeholder="vous@exemple.fr"
-          autoComplete="email"
+          // Connexion : les clés d'accès de l'appareil s'invitent aussi dans les suggestions.
+          autoComplete={isSignUp ? "email" : "email webauthn"}
           autoCapitalize="none"
           autoCorrect="off"
           spellCheck={false}

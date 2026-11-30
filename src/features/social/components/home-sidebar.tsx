@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react"
 import type { SessionUser } from "@/features/auth/components/session-gate"
+import { PasskeyInvite } from "@/features/auth/components/passkey-invite"
 import { PushInvite } from "@/features/push/components/push-invite"
 import { cn } from "@/lib/utils"
 import { useHomeCommands } from "../hooks/use-home-commands"
@@ -86,6 +87,8 @@ export function HomeSidebar({ user, activeKey, className }: HomeSidebarProps) {
 
             {/* Recevoir messages et appels application fermée (proposé, jamais imposé). */}
             <PushInvite />
+            {/* Se connecter d'un regard la prochaine fois (proposé tant qu'aucune clé n'existe). */}
+            <PasskeyInvite user={user} />
 
             {/* La recherche reste visible en défilant. */}
             <div className="sticky top-0 z-10 -mx-4 bg-background/85 px-4 py-2 backdrop-blur-lg md:-mx-3 md:bg-sidebar/85 md:px-3 md:pt-3">

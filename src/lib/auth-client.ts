@@ -1,5 +1,6 @@
 import { emailOnlyClient } from "@/features/auth/lib/email-only-client"
 import { qrLoginClient } from "@/features/auth/lib/qr-login-client"
+import { passkeyClient } from "@better-auth/passkey/client"
 import { adminClient, inferAdditionalFields } from "better-auth/client/plugins"
 import { createAuthClient } from "better-auth/react"
 import { API_URL } from "./config"
@@ -14,6 +15,8 @@ export const authClient = createAuthClient({
     emailOnlyClient(),
     // Connexion d'un ordinateur par QR code, confirmée sur le téléphone.
     qrLoginClient(),
+    // Clés d'accès : empreinte ou visage, sans email ni mot de passe.
+    passkeyClient(),
     adminClient(),
     // Préférences du compte, renvoyées avec la session. À garder synchronisé
     // avec le serveur (`sse/src/auth/auth.ts`, `user.additionalFields`).

@@ -10,6 +10,7 @@ import { authClient } from "@/lib/auth-client"
 import { authHref, NEXT_PARAM, ROUTES, safeNextPath } from "../lib/routes"
 import { AuthForm, type AuthMode } from "./auth-form"
 import { AuthShell } from "./auth-shell"
+import { PasskeySignIn } from "./passkey-sign-in"
 import { QrLoginPanel } from "./qr-login-panel"
 
 const COPY = {
@@ -86,6 +87,8 @@ function AuthContent({ mode }: { mode: AuthMode }) {
             : "Connectez-vous pour accepter l'invitation : on vous y ramène aussitôt."}
         </p>
       )}
+      {/* Connexion : la clé d'accès d'abord, l'email ensuite. */}
+      {mode === "sign-in" && <PasskeySignIn />}
       {/* `key` : le formulaire repart de zéro en passant d'une page à l'autre. */}
       <AuthForm key={mode} mode={mode} initialEmail={searchParams.get("email") ?? ""} next={next} />
     </div>

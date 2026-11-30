@@ -26,6 +26,13 @@ const MESSAGES: Record<string, string> = {
   QR_LOGIN_TAKEN: "Ce code est déjà en cours de confirmation sur un autre téléphone.",
   QR_LOGIN_NOT_ALLOWED: "Ce compte ne peut pas connecter un autre appareil de cette façon.",
   QR_LOGIN_BUSY: "Le service est très demandé. Réessayez dans un instant.",
+  /** Clés d'accès (plugin passkey de Better Auth). */
+  PASSKEY_NOT_ALLOWED: "Les clés d'accès ne sont pas disponibles pour ce compte.",
+  PASSKEY_NOT_FOUND: "Cette clé d'accès n'est plus liée à un compte. Connectez-vous par email, puis créez-en une nouvelle.",
+  AUTHENTICATION_FAILED: "La clé d'accès n'a pas pu être vérifiée. Réessayez.",
+  CHALLENGE_NOT_FOUND: "La demande a expiré. Réessayez.",
+  PREVIOUSLY_REGISTERED: "Cet appareil a déjà une clé d'accès pour votre compte.",
+  FAILED_TO_VERIFY_REGISTRATION: "La clé d'accès n'a pas pu être enregistrée. Réessayez.",
 }
 
 export function getAuthErrorMessage(error: AuthError) {

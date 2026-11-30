@@ -21,6 +21,7 @@ import { PAGE_ENTRANCE } from "@/lib/motion"
 import { DeleteAccountDialog } from "./delete-account-dialog"
 import { EmailForm } from "./email-form"
 import { NameForm } from "./name-form"
+import { PasskeySettings } from "./passkey-settings"
 import { PasswordForm } from "./password-form"
 import { VoiceSettings } from "./voice-settings"
 
@@ -70,6 +71,10 @@ export function ProfileScreen({ user }: { user: SessionUser }) {
             <PasswordForm />
           </Section>
         )}
+
+        <Section title="Clés d'accès">
+          <PasskeySettings user={user} />
+        </Section>
 
         <Section title="Messages vocaux">
           <VoiceSettings />
