@@ -9,19 +9,42 @@ interface FriendPickerProps {
   onToggle: (userId: string) => void
   /** Plus aucune case ne peut être cochée (groupe complet). */
   isFull?: boolean
+  /** Titre de la liste. */
+  label?: string
+  /** Proposé tant qu'il reste des amis à cocher : les cocher tous d'un geste. */
+  onSelectAll?: () => void
 }
 
 /**
- * Amis à cocher, pour créer un groupe ou y ajouter des membres. Cases à
- * cocher natives (clavier, lecteurs d'écran), habillées en lignes tactiles.
+ * Amis à cocher, pour créer un groupe, y ajouter des membres ou leur envoyer
+ * un vocal. Cases à cocher natives (clavier, lecteurs d'écran), habillées en
+ * lignes tactiles.
  */
-export function FriendPicker({ friends, selectedIds, onToggle, isFull = false }: FriendPickerProps) {
+export function FriendPicker({
+  friends,
+  selectedIds,
+  onToggle,
+  isFull = false,
+  label = "Membres",
+  onSelectAll,
+}: FriendPickerProps) {
+  const canSelectAll = onSelectAll && !isFull && selectedIds.size < friends.length
+
   return (
     <fieldset className="flex min-h-0 flex-col gap-1.5">
-      <legend className="mb-1.5 flex w-full justify-between px-1 text-sm font-medium">
-        Membres
-        <span className="font-normal text-muted-foreground tabular-nums">
+      <legend className="mb-1.5 flex w-full items-center justify-between gap-2 px-1 text-sm font-medium">
+        {label}
+        <span className="flex items-center gap-2 font-normal text-muted-foreground tabular-nums">
           {selectedIds.size > 0 && `${selectedIds.size} sélectionné${selectedIds.size > 1 ? "s" : ""}`}
+          {canSelectAll && (
+            <button
+              type="button"
+              onClick={onSelectAll}
+              className="rounded-md font-medium text-voice outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50"
+            >
+              Tout cocher
+            </button>
+          )}
         </span>
       </legend>
       <ul className="-mx-2 min-h-0 overflow-y-auto overscroll-contain">

@@ -6,6 +6,7 @@ import { AutoHeight } from "@/components/motion/auto-height"
 import { Reveal } from "@/components/motion/reveal"
 import { Swap } from "@/components/motion/swap"
 import { Button } from "@/components/ui/button"
+import { VoiceBroadcastDialog } from "@/features/broadcast/components/voice-broadcast-dialog"
 import { useNow } from "../hooks/use-now"
 import { byPresenceThenName } from "../lib/presence"
 import { conversationKey, type FriendsOverview } from "../types"
@@ -72,7 +73,13 @@ export function FriendsSection({
         title="Amis"
         icon={UserMultipleIcon}
         count={friends.length}
-        action={<InviteButton variant="ghost" size="sm" label="Inviter" className="h-9 text-voice md:h-8" />}
+        action={
+          <div className="flex items-center">
+            {/* Un même vocal à plusieurs amis : utile dès qu'on en a deux. */}
+            {friends.length >= 2 && <VoiceBroadcastDialog friends={friends} />}
+            <InviteButton variant="ghost" size="sm" label="Inviter" className="h-9 text-voice md:h-8" />
+          </div>
+        }
       >
         {/* Premier ami, dernier ami parti : la liste et l'invitation se fondent l'une dans l'autre. */}
         <AutoHeight>
