@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect } from "react"
-import { Alert02Icon, Cancel01Icon, CallEnd01Icon, HeadsetIcon } from "@hugeicons/core-free-icons"
+import { Alert02Icon, Cancel01Icon, CallEnd01Icon, HeadsetIcon, UserRemove01Icon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 import { AnimatePresence, motion } from "motion/react"
 import {
@@ -21,7 +21,7 @@ const MAX_ORBS = 3
 /** Un message d'erreur s'efface de lui-même. */
 const ERROR_DURATION_MS = 6000
 
-type BannerContent = "error" | "incoming" | "invite"
+type BannerContent = "error" | "incoming" | "invite" | "removed"
 
 /**
  * Bandeau sous l'en-tête : l'appel d'un ami (répondre ou refuser),
@@ -43,7 +43,9 @@ export function LiveBanner() {
     : hasOngoingCall
       ? isDirect
         ? "incoming"
-        : "invite"
+        : call.removedBy
+          ? "removed"
+          : "invite"
       : null
 
   return (
@@ -57,7 +59,11 @@ export function LiveBanner() {
             exit={{ height: 0, opacity: 0, transition: { height, opacity: fade } }}
             className="overflow-hidden border-b"
           >
-            {content === "error" ? <ErrorNotice /> : content === "incoming" && caller ? (
+            {content === "error" ? (
+              <ErrorNotice />
+            ) : content === "removed" && call.removedBy ? (
+              <RemovedNotice by={call.removedBy} />
+            ) : content === "incoming" && caller ? (
               <IncomingCall caller={caller} />
             ) : (
               <Invite />
@@ -113,10 +119,40 @@ function IncomingCall({ caller }: { caller: ChatUser }) {
   )
 }
 
+/**
+ * Retiré du direct de groupe en cours : on n'en fait plus partie, et rien
+ * n'invite à y revenir. Le propriétaire ou un administrateur peut vous y
+ * rajouter : le bandeau redevient alors une invitation.
+ */
+function RemovedNotice({ by }: { by: ChatUser }) {
+  const { call } = useCall()
+  const count = call.participants.length
+
+  return (
+    <div role="status" className="flex items-center gap-3 bg-muted/60 px-3 py-2 sm:px-4">
+      <span className="grid size-7 shrink-0 place-items-center rounded-full bg-background text-muted-foreground shadow-xs">
+        <HugeiconsIcon icon={UserRemove01Icon} size={14} strokeWidth={2} aria-hidden />
+      </span>
+      <p className="min-w-0 flex-1 text-sm">
+        {/* Le direct continue sans vous : on le voit, sans pouvoir y entrer. */}
+        <span className="flex items-center gap-1.5 font-medium">
+          <LiveDot /> Direct en cours
+          <span className="font-normal text-muted-foreground">
+            · {count} {count > 1 ? "personnes" : "personne"}
+          </span>
+        </span>
+        <span className="block truncate text-xs text-muted-foreground">
+          {by.name} vous en a retiré · le propriétaire ou un admin peut vous y rajouter
+        </span>
+      </p>
+    </div>
+  )
+}
+
 /** Direct de groupe en cours : on le rejoint quand on veut (pas de sonnerie). */
 function Invite() {
   const { call, join } = useCall()
-  const { participants } = call
+  const { participants, readmittedBy } = call
   const names = formatNameList(participants.map((participant) => participant.user.name))
   const verb = participants.length > 1 ? "sont" : "est"
 
@@ -141,7 +177,8 @@ function Invite() {
           <LiveDot /> En direct
         </span>
         <span className="block truncate text-xs text-muted-foreground">
-          {names} {verb} en train de parler
+          {/* Rajouté après un retrait : on sait qui vous fait revenir. */}
+          {readmittedBy ? `${readmittedBy.name} vous rajoute au direct` : `${names} ${verb} en train de parler`}
         </span>
       </p>
       <Button

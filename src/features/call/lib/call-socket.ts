@@ -29,8 +29,13 @@ export interface CallServerEvents {
   "call:muted": (event: CallModeration) => void
   /** `by` a réactivé votre micro : il se rouvre, et redevient le vôtre. */
   "call:unmuted": (event: CallModeration) => void
-  /** `by` vous a retiré de l'appel : pas de retour tant qu'il dure. */
+  /**
+   * `by` vous a retiré de l'appel : vous n'y revenez pas de vous-même tant
+   * qu'il dure. Reçu par chacun de vos onglets ouverts sur la conversation.
+   */
   "call:removed": (event: CallModeration) => void
+  /** `by` vous a rajouté au direct dont vous aviez été retiré : vous pouvez le rejoindre. */
+  "call:readmitted": (event: CallModeration) => void
 }
 
 export interface CallClientEvents {

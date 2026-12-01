@@ -77,8 +77,12 @@ export function GroupsSection({
         <SectionList>
           {groups.map((group) => {
             const others = group.members.filter((member) => member.id !== currentUserId)
-            // Un appel en cours se voit (et se rejoint) d'ici, sans entrer dans le groupe.
-            const canJoinCall = group.call && !group.call.participants.some((user) => user.id === currentUserId)
+            // Un appel en cours se voit (et se rejoint) d'ici, sans entrer dans le groupe ;
+            // pas par qui en a été retiré : seuls le propriétaire ou un admin peuvent l'y rajouter.
+            const canJoinCall =
+              group.call &&
+              !group.call.removedBy &&
+              !group.call.participants.some((user) => user.id === currentUserId)
             const key = conversationKey({ type: "group", groupId: group.id })
             return (
               <ListRow

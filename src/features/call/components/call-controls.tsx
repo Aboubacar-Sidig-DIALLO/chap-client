@@ -1,23 +1,33 @@
 "use client"
 
-import { CallEnd01Icon, LockIcon, Mic01Icon, MicOff01Icon, SmilePlusIcon } from "@hugeicons/core-free-icons"
+import { useEffect, useState } from "react"
+import {
+  CallEnd01Icon,
+  LockIcon,
+  Mic01Icon,
+  MicOff01Icon,
+  SmilePlusIcon,
+  Video01Icon,
+  VideoOffIcon,
+} from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
-import { CameraKey } from "@/components/camera-key"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { Spinner } from "@/components/ui/spinner"
 import { cn } from "@/lib/utils"
 import { ReactionBar } from "@/features/chat/components/message-reactions"
 import { lockedMicExplanation } from "../lib/participants"
 import { useCall } from "./call-provider"
 
-const KEY_SIZE = 56
+/** Le temps de lire pourquoi la caméra n'a pas pu s'ouvrir. */
+const CAMERA_ERROR_MS = 4000
 
 /** Bouton rond du direct, toujours accompagné de son libellé. */
 const ROUND_KEY =
   "press grid size-14 place-items-center rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50"
 
 /**
- * Commandes du direct : micro, caméra (une vraie lentille qui s'ouvre sur vous),
- * réactions, et sortie. Un micro coupé par le propriétaire ou un
+ * Commandes du direct : micro, caméra, réactions, et sortie — des touches
+ * rondes, chacune avec son icône d'usage courant et son libellé. Un micro coupé par le propriétaire ou un
  * administrateur reste bloqué : la touche le dit, et ne le rallume pas.
  */
 export function CallControls() {
@@ -58,20 +68,10 @@ export function CallControls() {
         </button>
       </ControlItem>
 
-      {/* La touche affiche elle-même son état sous la lentille. */}
-      <CameraKey
-        size={KEY_SIZE}
-        stream={call.cameraStream}
-        defaultOn={call.cameraStream !== null}
-        onToggle={session.setCamera}
+      <CameraToggle
+        isOn={call.cameraStream !== null}
         disabled={!isJoined}
-        labels={{
-          off: "Caméra",
-          starting: "Ouverture…",
-          on: "Caméra",
-          blocked: "Caméra bloquée",
-        }}
-        className="text-xs"
+        onToggle={session.setCamera}
       />
 
       <ControlItem label="Réagir">
@@ -101,6 +101,81 @@ export function CallControls() {
         </button>
       </ControlItem>
     </div>
+  )
+}
+
+interface CameraToggleProps {
+  isOn: boolean
+  disabled: boolean
+  /** Allume ou éteint la caméra ; rejette une `Error` lisible si elle est inaccessible. */
+  onToggle: (on: boolean) => Promise<void>
+}
+
+/**
+ * La caméra, comme partout ailleurs : une caméra vidéo, barrée quand elle
+ * est éteinte. Allumée, la touche prend la couleur de la voix : on se sait
+ * visible d'un coup d'œil. Pendant l'ouverture, elle patiente ; refusée, elle
+ * dit pourquoi le temps de le lire.
+ */
+function CameraToggle({ isOn, disabled, onToggle }: CameraToggleProps) {
+  const [isStarting, setIsStarting] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!error) return
+    const timer = setTimeout(() => setError(null), CAMERA_ERROR_MS)
+    return () => clearTimeout(timer)
+  }, [error])
+
+  async function toggle() {
+    if (isStarting) return
+    setError(null)
+    setIsStarting(!isOn)
+    try {
+      await onToggle(!isOn)
+    } catch (cameraError) {
+      setError(cameraError instanceof Error ? cameraError.message : "Impossible d'accéder à la caméra")
+    } finally {
+      setIsStarting(false)
+    }
+  }
+
+  const label = isStarting ? "Ouverture…" : error ? "Caméra bloquée" : "Caméra"
+
+  return (
+    <ControlItem label={label}>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={isOn}
+        aria-label={error ? `Caméra : ${error}` : "Caméra"}
+        aria-busy={isStarting}
+        title={error ?? (isOn ? "Éteindre la caméra" : "Allumer la caméra")}
+        disabled={disabled || isStarting}
+        onClick={() => void toggle()}
+        className={cn(
+          ROUND_KEY,
+          "transition-colors",
+          isOn
+            ? "bg-voice text-voice-foreground shadow-md shadow-voice/30"
+            : error
+              ? "bg-destructive/12 text-destructive"
+              : "border bg-background text-foreground shadow-sm",
+          // Pendant l'ouverture, la touche reste lisible : elle patiente.
+          isStarting && "disabled:opacity-100"
+        )}
+      >
+        {isStarting ? (
+          <Spinner size={20} />
+        ) : (
+          <HugeiconsIcon icon={isOn ? Video01Icon : VideoOffIcon} size={22} strokeWidth={1.8} />
+        )}
+      </button>
+      {/* Lu par les lecteurs d'écran au moment où la caméra est refusée. */}
+      <span role="alert" className="sr-only">
+        {error}
+      </span>
+    </ControlItem>
   )
 }
 

@@ -47,6 +47,13 @@ export interface CallSnapshot {
    * seuls eux peuvent le réactiver. `null` : il est à vous.
    */
   micLockedBy: ChatUser | null
+  /**
+   * Vous avez été retiré du direct en cours (par qui) : vous en êtes sorti,
+   * et n'y revenez pas de vous-même. `null` : rien ne vous en empêche.
+   */
+  removedBy: ChatUser | null
+  /** Retiré, puis rajouté (par qui) : le direct vous attend de nouveau. */
+  readmittedBy: ChatUser | null
   /** Votre caméra, quand elle est allumée. */
   cameraStream: MediaStream | null
   /** Son et image de chaque autre participant. */
@@ -75,6 +82,8 @@ const INITIAL_SNAPSHOT: CallSnapshot = {
   selfId: null,
   isMuted: false,
   micLockedBy: null,
+  removedBy: null,
+  readmittedBy: null,
   cameraStream: null,
   remoteStreams: new Map(),
   reactions: [],
@@ -164,8 +173,8 @@ export class CallSession {
       "call:reaction": this.handleReaction,
       "call:muted": this.handleMuted,
       "call:unmuted": this.handleUnmuted,
-      // Un propriétaire ou administrateur nous a retiré : on libère micro et caméra.
-      "call:removed": ({ by }: CallModeration) => this.reset(`${by.name} vous a retiré du direct`),
+      "call:removed": this.handleRemoved,
+      "call:readmitted": ({ by }: CallModeration) => this.update({ removedBy: null, readmittedBy: by }),
       // Entre amis, l'autre a raccroché ou refusé, ou personne n'a répondu.
       "call:ended": () => this.reset(null),
       // Le serveur nous a retiré du direct : on libère micro et caméra.
@@ -185,7 +194,9 @@ export class CallSession {
 
   /** Entre dans le direct, micro ouvert et caméra éteinte : la voix d'abord. */
   join = async () => {
-    if (this.snapshot.status !== "idle") return
+    // Retiré du direct : on n'y entre pas de soi-même (le bandeau l'explique) ;
+    // seuls le propriétaire ou un administrateur peuvent nous y rajouter.
+    if (this.snapshot.status !== "idle" || this.snapshot.removedBy) return
     const generation = ++this.generation
     this.update({ status: "joining", error: null })
 
@@ -213,7 +224,7 @@ export class CallSession {
 
       const selfId = this.socket.id ?? null
       if (selfId) this.meter(selfId, new MediaStream([micTrack]))
-      this.update({ status: "joined", selfId })
+      this.update({ status: "joined", selfId, readmittedBy: null })
       for (const participant of ack.participants) this.connect(participant.peerId, true)
       this.qualityTimer = setInterval(() => void this.measureLinks(), QUALITY_INTERVAL_MS)
     } catch {
@@ -348,6 +359,10 @@ export class CallSession {
 
   private handleParticipants = (participants: CallParticipant[]) => {
     this.update({ participants, isSynced: true })
+    // Appel terminé : un prochain repart de zéro, pour tout le monde.
+    if (participants.length === 0 && (this.snapshot.removedBy || this.snapshot.readmittedBy)) {
+      this.update({ removedBy: null, readmittedBy: null })
+    }
     if (this.snapshot.status !== "joined") return
 
     // Micro bloqué (en revenant, ou depuis un autre onglet) : il reste coupé ici aussi.
@@ -370,6 +385,15 @@ export class CallSession {
     link.handleSignal(data).catch((error: unknown) => {
       console.error("Signal WebRTC rejeté", error)
     })
+  }
+
+  /**
+   * Un propriétaire ou administrateur nous a retiré : on sort du direct (micro
+   * et caméra libérés), et l'interface cesse de nous proposer d'y revenir.
+   */
+  private handleRemoved = ({ by }: CallModeration) => {
+    if (this.snapshot.status !== "idle") this.reset(null)
+    this.update({ removedBy: by, readmittedBy: null })
   }
 
   /** Un propriétaire ou administrateur a coupé notre micro : il l'est aussitôt, et le reste. */
