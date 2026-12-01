@@ -93,6 +93,8 @@ export function VoiceMessage({ attachment, message, isOwn }: VoiceMessageProps) 
     skip,
   } = useAudioPlayer({
     knownDurationMs: attachment.voice?.durationMs,
+    // Entamé lors d'une visite précédente : la lecture reprend là où elle s'était arrêtée.
+    initialPositionMs: playback.getResumePositionMs(message, attachment.voice?.durationMs ?? 0),
     rate: playback.rate,
     onPlay: (element) => playback.handlePlay(attachment.id, element),
     onPause: () => {
@@ -260,6 +262,7 @@ export function VoiceMessage({ attachment, message, isOwn }: VoiceMessageProps) 
 
       <PlayButton
         isPlaying={isPlaying}
+        resumeAtMs={currentMs}
         isOwn={isOwn}
         isUnheard={isUnheard}
         isToned={tone !== undefined}
@@ -428,6 +431,8 @@ export function VoiceMessage({ attachment, message, isOwn }: VoiceMessageProps) 
 
 interface PlayButtonProps {
   isPlaying: boolean
+  /** Position d'où repartira la lecture (ms) : au-delà de 0, le bouton annonce une reprise. */
+  resumeAtMs: number
   isOwn: boolean
   /** Vocal reçu pas encore écouté : le bouton prend la couleur d'accent. */
   isUnheard: boolean
@@ -437,15 +442,21 @@ interface PlayButtonProps {
 }
 
 /** Lecture ↔ pause, échangés sur place (Animate UI, `recipes/swap.md`). */
-function PlayButton({ isPlaying, isOwn, isUnheard, isToned, onToggle }: PlayButtonProps) {
+function PlayButton({ isPlaying, resumeAtMs, isOwn, isUnheard, isToned, onToggle }: PlayButtonProps) {
   const swap = useTempoTransition(transition.swap)
+  const label = isPlaying
+    ? "Mettre en pause"
+    : resumeAtMs > 0
+      ? `Reprendre l'écoute à ${formatDuration(resumeAtMs)}`
+      : "Écouter le message vocal"
 
   return (
     <AnimateIcon animateOnHover animateOnTap asChild>
       <button
         type="button"
         onClick={onToggle}
-        aria-label={isPlaying ? "Mettre en pause" : "Écouter le message vocal"}
+        aria-label={label}
+        title={label}
         className={cn(
           "press grid size-10 shrink-0 place-items-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
           isToned

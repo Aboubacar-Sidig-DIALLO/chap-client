@@ -39,6 +39,12 @@ interface UseAudioPlayerOptions {
   /** Position atteinte pendant la lecture (de 0 à 1), quelques fois par seconde. */
   onProgress?: (ratio: number) => void
   /**
+   * Où se placer une fois le fichier prêt (ms), pour reprendre une écoute
+   * entamée lors d'une visite précédente. Lu une seule fois : sans effet si
+   * l'on s'est déjà déplacé entre-temps (moment cité, clic sur l'onde).
+   */
+  initialPositionMs?: number
+  /**
    * Adresse du fichier, quand le même lecteur en lit plusieurs à la suite
    * (ex. les vocaux qu'on réécoute avant de les envoyer) : à chaque nouveau
    * fichier, la lecture repart de zéro.
@@ -58,11 +64,14 @@ export function useAudioPlayer({
   onPause,
   onEnded,
   onProgress,
+  initialPositionMs = 0,
   source = null,
 }: UseAudioPlayerOptions) {
   const audioRef = useRef<HTMLAudioElement>(null)
   const progressRef = useRef<HTMLDivElement>(null)
   const isPreparingRef = useRef(false)
+  /** La position de reprise, en attente que le fichier soit prêt ; oubliée dès qu'on se déplace. */
+  const pendingStartMsRef = useRef(initialPositionMs)
 
   const [isPlaying, setIsPlaying] = useState(false)
   const [currentMs, setCurrentMs] = useState(0)
@@ -124,6 +133,7 @@ export function useAudioPlayer({
     if (!audio || durationMs <= 0) return
 
     const ms = Math.min(Math.max(ratio, 0), 1) * durationMs
+    pendingStartMsRef.current = 0
     audio.currentTime = ms / 1000
     setCurrentMs(ms)
     renderProgress(ms)
@@ -160,7 +170,16 @@ export function useAudioPlayer({
       isPreparingRef.current = true
       ensureKnownDuration(audio, () => {
         isPreparingRef.current = false
-        setFileDurationMs(audio.duration * 1000)
+        const fileMs = audio.duration * 1000
+        setFileDurationMs(fileMs)
+        // Écoute entamée lors d'une visite précédente : on reprend là où elle s'était arrêtée.
+        const startMs = Math.min(pendingStartMsRef.current, fileMs)
+        pendingStartMsRef.current = 0
+        if (startMs > 0) {
+          audio.currentTime = startMs / 1000
+          setCurrentMs(startMs)
+          progressRef.current?.style.setProperty("--progress", String(startMs / fileMs))
+        }
         // Refusée par le navigateur (pas de geste récent) : le bouton lecture reste là.
         if (autoPlay) audio.play().catch(() => {})
       })

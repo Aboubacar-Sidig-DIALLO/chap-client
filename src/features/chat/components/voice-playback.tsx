@@ -4,6 +4,7 @@ import { createContext, use, useEffect, useEffectEvent, useRef, useState } from 
 import { createAudioMeter, elementSource, type AudioMeter } from "@/components/voice-audio"
 import { closeAudioContext } from "@/lib/audio-context"
 import { isPlayableAudio } from "../lib/attachments"
+import { getResumePositionMs } from "../lib/listen-resume"
 import {
   nextPlaybackRate,
   readPlaybackRate,
@@ -87,6 +88,11 @@ interface VoicePlaybackContextValue {
    * cours ou en pause) ; `null` s'il est au début. Lu à la demande.
    */
   getPosition: (messageId: string) => number | null
+  /**
+   * Où reprendre un vocal reçu entamé lors d'une visite précédente (ms) ;
+   * `0` : depuis le début. Voir `getResumePositionMs`.
+   */
+  getResumePositionMs: (message: ChatMessage, durationMs: number) => number
   /** Met en pause ou relance le vocal en cours (mini-lecteur). */
   toggleNowPlaying: () => void
   /** Arrête le vocal en cours et ferme le mini-lecteur. */
@@ -399,6 +405,8 @@ export function VoicePlaybackProvider({
         handleProgress,
         playFrom,
         getPosition,
+        getResumePositionMs: (message, durationMs) =>
+          getResumePositionMs(message, currentUserId, durationMs),
         toggleNowPlaying,
         stop,
         getLevel: readers.getLevel,
