@@ -20,7 +20,7 @@ import { GroupVisibilityRow } from "./group-visibility"
 import { InviteFriends } from "./invite-friends"
 import { JoinRequests } from "./join-requests"
 import { PendingInvitations } from "./pending-invitations"
-import { GroupPermissionsView, MemberSettingsView, PermissionsRow } from "./group-permissions"
+import { GroupPermissionsView, MemberSettingsView, PermissionsRow, SettingsCard } from "./group-permissions"
 import { DeleteGroupButton, DeleteGroupView } from "./delete-group"
 import { ChooseSuccessorView, LeaveGroupButton } from "./leave-group"
 import { ActionError, type RunAction, ViewHeader } from "./shared"
@@ -288,11 +288,20 @@ function GroupInfoView({ view, group, details, currentUserId, error, run, go, ba
             onDecline={details.declineJoinRequest}
           />
           {/* Les réglages du groupe, réunis : qui le trouve, s'il vit, qui peut quoi. */}
-          <div className="flex flex-col gap-1.5">
-            <GroupVisibilityRow group={group} isOwner={isOwner} run={run} onChange={details.setVisibility} />
-            {isOwner && <GroupLockRow group={group} run={run} onChange={details.setLocked} />}
-            {isOwner && <PermissionsRow group={group} onClick={() => go({ name: "permissions" })} />}
-          </div>
+          {isOwner ? (
+            <section aria-labelledby="group-settings" className="flex flex-col gap-1.5">
+              <h3 id="group-settings" className="px-1 text-sm font-medium">
+                Réglages
+              </h3>
+              <SettingsCard label="Réglages du groupe">
+                <GroupVisibilityRow group={group} isOwner run={run} onChange={details.setVisibility} />
+                <GroupLockRow group={group} run={run} onChange={details.setLocked} />
+                <PermissionsRow group={group} onClick={() => go({ name: "permissions" })} />
+              </SettingsCard>
+            </section>
+          ) : (
+            <GroupVisibilityRow group={group} isOwner={false} run={run} onChange={details.setVisibility} />
+          )}
           <MemberList
             group={group}
             currentUserId={currentUserId}

@@ -42,13 +42,10 @@ export function GroupLockRow({ group, run, onChange }: GroupLockRowProps) {
       <SettingRow
         icon={isLocked ? LockIcon : SquareUnlock02Icon}
         label="Verrouiller le groupe"
-        hint={
-          isLocked
-            ? "Verrouillé : rien n'y passe. Désactivez pour tout rouvrir"
-            : "Tout s'arrête pour tous, le temps qu'il faut"
-        }
+        hint={isLocked ? "En pause : rien n'y passe" : "Tout mettre en pause, pour tous"}
         checked={isLocked}
         disabled={isSaving}
+        tone={isLocked ? "warning" : "default"}
         onCheckedChange={(next) => (next ? setIsConfirmOpen(true) : void save(false))}
       />
       <ConfirmDialog
@@ -84,9 +81,9 @@ export function GroupLockedBanner({ group, isOwner }: { group: GroupSummary; isO
             transition={unfold}
             className="overflow-hidden"
           >
-            <div className="flex items-start gap-3 rounded-2xl bg-muted px-3 py-2.5 text-sm">
-              <span className="grid size-8 shrink-0 place-items-center rounded-full bg-background text-foreground/70">
-                <HugeiconsIcon icon={LockIcon} size={16} strokeWidth={2} aria-hidden />
+            <div className="flex items-start gap-3 rounded-2xl bg-amber-500/10 px-3.5 py-3 text-sm">
+              <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-amber-500/14 text-amber-700 dark:text-amber-300">
+                <HugeiconsIcon icon={LockIcon} size={18} strokeWidth={2} aria-hidden />
               </span>
               <span className="min-w-0 flex-1">
                 <span className="block font-medium">Groupe verrouillé</span>

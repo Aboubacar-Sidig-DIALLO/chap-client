@@ -28,20 +28,62 @@ function describePermissions(permissions: GroupPermissions) {
 /** Propriétaire : accès aux autorisations de tous les membres, avec leur résumé. */
 export function PermissionsRow({ group, onClick }: { group: GroupSummary; onClick: () => void }) {
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="flex min-h-14 items-center gap-3 rounded-2xl border bg-card px-3 py-2.5 text-left transition-colors outline-none hover:bg-muted/50 focus-visible:ring-[3px] focus-visible:ring-ring/50"
-    >
-      <span className="grid size-8 shrink-0 place-items-center rounded-full bg-muted text-foreground/70">
-        <HugeiconsIcon icon={SlidersHorizontalIcon} size={16} strokeWidth={2} />
-      </span>
-      <span className="flex min-w-0 flex-1 flex-col">
-        <span className="font-medium">Autorisations des membres</span>
-        <span className="truncate text-sm text-muted-foreground">{describePermissions(group.permissions)}</span>
-      </span>
+    <button type="button" onClick={onClick} className={cn(SETTING_ROW_CLASS, "w-full text-left")}>
+      <SettingIcon icon={SlidersHorizontalIcon} />
+      <SettingText label="Autorisations des membres" hint={describePermissions(group.permissions)} />
       <HugeiconsIcon icon={ArrowRight01Icon} size={16} strokeWidth={2} aria-hidden className="shrink-0 text-muted-foreground" />
     </button>
+  )
+}
+
+/**
+ * Réglages réunis dans une même carte, séparés d'un filet : une liste
+ * calme, à la manière des réglages du téléphone.
+ */
+export function SettingsCard({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div role="group" aria-label={label} className="divide-y overflow-hidden rounded-2xl border bg-card">
+      {children}
+    </div>
+  )
+}
+
+/** Couleur de l'icône d'un réglage, selon ce qu'il dit de l'état du groupe. */
+export type SettingTone = "default" | "voice" | "warning"
+
+const SETTING_TONES: Record<SettingTone, string> = {
+  default: "bg-muted text-foreground/70",
+  voice: "bg-voice/12 text-voice",
+  warning: "bg-amber-500/14 text-amber-700 dark:text-amber-300",
+}
+
+/** Une ligne de réglage, dans une `SettingsCard` : cible tactile large, survol discret. */
+const SETTING_ROW_CLASS =
+  "flex min-h-15 items-center gap-3 px-3.5 py-3 outline-none transition-colors hover:bg-muted/40 focus-visible:bg-muted/60"
+
+function SettingIcon({ icon, tone = "default" }: { icon: IconSvgElement; tone?: SettingTone }) {
+  return (
+    <span
+      aria-hidden
+      className={cn("grid size-9 shrink-0 place-items-center rounded-xl transition-colors", SETTING_TONES[tone])}
+    >
+      <HugeiconsIcon icon={icon} size={18} strokeWidth={2} />
+    </span>
+  )
+}
+
+function SettingText({ label, hint, labelId, hintId }: { label: string; hint: string | null; labelId?: string; hintId?: string }) {
+  return (
+    <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+      <span id={labelId} className="truncate font-medium">
+        {label}
+      </span>
+      {hint && (
+        <span id={hintId} className="truncate text-[13px] text-muted-foreground">
+          {hint}
+        </span>
+      )}
+    </span>
   )
 }
 
@@ -111,17 +153,17 @@ export function MemberSettingsView({
         <UserAvatar user={toAvatarUser(member)} className="size-20 text-2xl" />
       </div>
 
-      <section aria-label="Rôle" className="flex flex-col gap-1.5">
+      <SettingsCard label="Rôle">
         <SettingRow
           icon={UserShield01Icon}
           label="Administrateur"
-          hint="Ajoute des membres et supprime des messages"
+          hint="Ajoute des membres, supprime des messages"
           checked={isAdmin}
           disabled={isSavingRole}
           onCheckedChange={(next) => void toggleAdmin(next)}
-          tone="voice"
+          tone={isAdmin ? "voice" : "default"}
         />
-      </section>
+      </SettingsCard>
 
       <section aria-labelledby="member-permissions" className="flex flex-col gap-1.5">
         <h3 id="member-permissions" className="px-1 text-sm font-medium">
@@ -189,23 +231,22 @@ function PermissionSwitches({ values, run, onSave, hint, lockedHint }: Permissio
   }
 
   return (
-    <ul className="flex flex-col gap-1.5">
+    <SettingsCard label="Autorisations">
       {GROUP_ACTIONS.map(({ action, label, icon }) => {
         const locked = lockedHint?.(action) ?? null
         return (
-          <li key={action}>
-            <SettingRow
-              icon={icon}
-              label={label}
-              hint={locked ?? hint?.(action) ?? null}
-              checked={locked ? false : values[action]}
-              disabled={locked !== null || savingAction !== null}
-              onCheckedChange={(next) => void toggle(action, next)}
-            />
-          </li>
+          <SettingRow
+            key={action}
+            icon={icon}
+            label={label}
+            hint={locked ?? hint?.(action) ?? null}
+            checked={locked ? false : values[action]}
+            disabled={locked !== null || savingAction !== null}
+            onCheckedChange={(next) => void toggle(action, next)}
+          />
         )
       })}
-    </ul>
+    </SettingsCard>
   )
 }
 
@@ -216,40 +257,21 @@ interface SettingRowProps {
   checked: boolean
   disabled: boolean
   onCheckedChange: (checked: boolean) => void
-  tone?: "default" | "voice"
+  tone?: SettingTone
 }
 
-/** Une ligne de réglage : toute la ligne bascule l'interrupteur (cible tactile large). */
+/**
+ * Un réglage à bascule, dans une `SettingsCard` : toute la ligne bascule
+ * l'interrupteur (cible tactile large).
+ */
 export function SettingRow({ icon, label, hint, checked, disabled, onCheckedChange, tone = "default" }: SettingRowProps) {
   const labelId = useId()
   const hintId = useId()
 
   return (
-    <label
-      className={cn(
-        "flex min-h-14 cursor-pointer items-center gap-3 rounded-2xl border bg-card px-3 py-2.5 transition-colors hover:bg-muted/50",
-        disabled && "cursor-not-allowed"
-      )}
-    >
-      <span
-        aria-hidden
-        className={cn(
-          "grid size-8 shrink-0 place-items-center rounded-full",
-          tone === "voice" ? "bg-voice/12 text-voice" : "bg-muted text-foreground/70"
-        )}
-      >
-        <HugeiconsIcon icon={icon} size={16} strokeWidth={2} />
-      </span>
-      <span className="flex min-w-0 flex-1 flex-col">
-        <span id={labelId} className="font-medium">
-          {label}
-        </span>
-        {hint && (
-          <span id={hintId} className="text-sm text-muted-foreground">
-            {hint}
-          </span>
-        )}
-      </span>
+    <label className={cn(SETTING_ROW_CLASS, "cursor-pointer", disabled && "cursor-not-allowed hover:bg-transparent")}>
+      <SettingIcon icon={icon} tone={tone} />
+      <SettingText label={label} hint={hint} labelId={labelId} hintId={hintId} />
       <Switch
         checked={checked}
         disabled={disabled}
