@@ -1,6 +1,13 @@
 "use client"
 
-import { Cancel01Icon, CheckmarkCircle02Icon, HandIcon, Mic01Icon, UserMultipleIcon } from "@hugeicons/core-free-icons"
+import {
+  Cancel01Icon,
+  CheckmarkCircle02Icon,
+  HandIcon,
+  Mic01Icon,
+  MicOff01Icon,
+  UserMultipleIcon,
+} from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 import { AnimatePresence, motion } from "motion/react"
 import {
@@ -24,7 +31,7 @@ import { useCall } from "./call-provider"
  * Le tour de parole, juste au-dessus des commandes : qui a la parole, combien
  * attendent, et ce que vous pouvez faire — la demander (main levée), retirer
  * votre demande, ou la rendre. Le propriétaire et les administrateurs y
- * gèrent aussi la parole : la donner à quelqu'un, mettre fin à un tour.
+ * gèrent aussi la parole : la donner à quelqu'un, la retirer à qui la monopolise.
  */
 export function FloorBar() {
   const { call } = useCall()
@@ -57,6 +64,9 @@ function FloorCard({ floor }: { floor: CallFloor }) {
   const myRole = byUserId.get(currentUserId)?.role
   const isManager = myRole === "owner" || myRole === "admin"
   const waiting = floor.queue.length
+  // Quelqu'un d'autre parle, et l'on a la main sur lui : on peut lui retirer la parole.
+  const canRevoke =
+    speaker !== undefined && speaker.user.id !== currentUserId && canModerateCall(myRole, speaker.role)
 
   return (
     <section
@@ -76,7 +86,8 @@ function FloorCard({ floor }: { floor: CallFloor }) {
               : "Demandez la parole pour parler"}
         </span>
       </p>
-      {isManager && <ManageFloor floor={floor} speaker={speaker} />}
+      {canRevoke && <RevokeFloorButton name={speaker.user.name} />}
+      {isManager && <ManageFloor floor={floor} speaker={speaker} canRevoke={canRevoke} />}
       <MyFloorAction />
     </section>
   )
@@ -113,6 +124,27 @@ function SpeakerAvatar({ speaker }: { speaker: CallParticipant | undefined }) {
         </motion.span>
       </AnimatePresence>
     </span>
+  )
+}
+
+/**
+ * Propriétaire ou administrateur : retirer la parole à qui la monopolise,
+ * d'un geste, sans ouvrir de panneau. Elle passe au premier de la file.
+ */
+function RevokeFloorButton({ name }: { name: string }) {
+  const { session } = useCall()
+  const label = `Retirer la parole à ${name}`
+
+  return (
+    <button
+      type="button"
+      onClick={() => void session.revokeFloor()}
+      aria-label={label}
+      title={label}
+      className="press grid size-9 shrink-0 place-items-center rounded-full bg-destructive/10 text-destructive outline-none transition-colors hover:bg-destructive/20 focus-visible:ring-[3px] focus-visible:ring-destructive/40"
+    >
+      <HugeiconsIcon icon={MicOff01Icon} size={17} strokeWidth={2} />
+    </button>
   )
 }
 
@@ -185,23 +217,22 @@ function MyFloorAction() {
 interface ManageFloorProps {
   floor: CallFloor
   speaker: CallParticipant | undefined
+  /** On a la main sur l'orateur : on peut lui retirer la parole. */
+  canRevoke: boolean
 }
 
 /**
  * Propriétaire et administrateurs : la file dans l'ordre, puis les autres ;
- * donner la parole à qui l'on veut, ou mettre fin au tour en cours (pas à
- * plus haut que soi : le serveur le revérifie).
+ * donner la parole à qui l'on veut, ou la retirer à l'orateur (pas à plus
+ * haut que soi : le serveur le revérifie).
  */
-function ManageFloor({ floor, speaker }: ManageFloorProps) {
+function ManageFloor({ floor, speaker, canRevoke }: ManageFloorProps) {
   const { call, session, currentUserId } = useCall()
-  const myRole = call.participants.find((participant) => participant.user.id === currentUserId)?.role
   const byUserId = new Map(call.participants.map((participant) => [participant.user.id, participant]))
   const queued = floor.queue.flatMap((userId) => byUserId.get(userId) ?? [])
   const others = call.participants.filter(
     (participant) => participant.user.id !== floor.speakerId && !floor.queue.includes(participant.user.id)
   )
-  const canEndTurn =
-    speaker !== undefined && (speaker.user.id === currentUserId || canModerateCall(myRole, speaker.role))
 
   return (
     <Popover>
@@ -219,9 +250,14 @@ function ManageFloor({ floor, speaker }: ManageFloorProps) {
             <span className="min-w-0 flex-1 truncate text-sm font-medium">
               {speaker.user.id === currentUserId ? "Vous" : speaker.user.name}
             </span>
-            {canEndTurn && (
-              <Button variant="ghost" size="sm" onClick={() => void session.endFloorTurn()} className="h-8 rounded-full px-2.5 text-xs">
-                Terminer son tour
+            {canRevoke && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => void session.revokeFloor()}
+                className="h-8 rounded-full px-2.5 text-xs text-destructive hover:bg-destructive/10 hover:text-destructive"
+              >
+                Retirer la parole
               </Button>
             )}
           </div>

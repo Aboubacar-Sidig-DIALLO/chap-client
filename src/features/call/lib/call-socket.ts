@@ -39,6 +39,8 @@ export interface CallServerEvents {
   "call:readmitted": (event: CallModeration) => void
   /** Le tour de parole (qui parle, qui attend) ; `null` : chacun parle librement. */
   "call:floor": (floor: CallFloor | null) => void
+  /** `by` (propriétaire ou administrateur) vous a retiré la parole : elle passe à un autre. */
+  "call:floor-revoked": (event: CallModeration) => void
 }
 
 export interface CallClientEvents {
@@ -71,9 +73,9 @@ export interface CallClientEvents {
   "call:floor-request": (ack: (response: MessageActionAck) => void) => void
   "call:floor-cancel": (ack: (response: MessageActionAck) => void) => void
   "call:floor-release": (ack: (response: MessageActionAck) => void) => void
-  /** Donner la parole à quelqu'un, ou mettre fin au tour en cours (propriétaire et administrateurs). */
+  /** Donner la parole à quelqu'un, ou la retirer à l'orateur (propriétaire et administrateurs). */
   "call:floor-give": (peerId: string, ack: (response: MessageActionAck) => void) => void
-  "call:floor-end": (ack: (response: MessageActionAck) => void) => void
+  "call:floor-revoke": (ack: (response: MessageActionAck) => void) => void
 }
 
 /** Une connexion qui porte un appel : celle du chat, ou celle d'un invité. */

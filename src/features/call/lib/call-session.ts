@@ -178,6 +178,9 @@ export class CallSession {
       "call:unmuted": this.handleUnmuted,
       "call:removed": this.handleRemoved,
       "call:floor": this.handleFloor,
+      // Son micro se coupe avec la mise à jour du tour ; on dit qui a repris la parole.
+      "call:floor-revoked": ({ by }: CallModeration) =>
+        this.update({ notice: { text: `${by.name} vous a retiré la parole`, tone: "floor" } }),
       "call:readmitted": ({ by }: CallModeration) => this.update({ removedBy: null, readmittedBy: by }),
       // Entre amis, l'autre a raccroché ou refusé, ou personne n'a répondu.
       "call:ended": () => this.reset(null),
@@ -372,8 +375,11 @@ export class CallSession {
   giveFloor = (peerId: string) =>
     this.floorAction((ack) => this.socket.timeout(ACK_TIMEOUT_MS).emit("call:floor-give", peerId, ack))
 
-  /** Met fin au tour de l'orateur (propriétaire et administrateurs). */
-  endFloorTurn = () => this.floorAction((ack) => this.socket.timeout(ACK_TIMEOUT_MS).emit("call:floor-end", ack))
+  /**
+   * Retire la parole à l'orateur qui la monopolise (propriétaire et
+   * administrateurs) : elle passe au premier de la file.
+   */
+  revokeFloor = () => this.floorAction((ack) => this.socket.timeout(ACK_TIMEOUT_MS).emit("call:floor-revoke", ack))
 
   private async floorAction(send: (ack: ReturnType<typeof settle>) => void) {
     const error = await new Promise<string | null>((resolve) => send(settle(resolve)))

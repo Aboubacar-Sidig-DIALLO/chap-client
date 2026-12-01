@@ -63,6 +63,8 @@ export interface ParticipantModeration {
   /** Réactive son micro bloqué. */
   onUnmute: () => Promise<string | null>
   onRemove: () => Promise<string | null>
+  /** Il a la parole (tour de parole) : la lui retirer, elle passe au suivant. */
+  onRevokeFloor?: () => void
 }
 
 /**
@@ -129,6 +131,7 @@ export function ParticipantOrb({
             onMute={() => perform(moderation.onMute)}
             onUnmute={() => perform(moderation.onUnmute)}
             onRemove={() => perform(moderation.onRemove)}
+            onRevokeFloor={floorStatus?.kind === "speaking" ? moderation.onRevokeFloor : undefined}
           />
         )}
 
@@ -256,6 +259,8 @@ interface ModerationMenuProps {
   onMute: () => void
   onUnmute: () => void
   onRemove: () => void
+  /** Il a la parole : la lui retirer. */
+  onRevokeFloor?: () => void
 }
 
 /**
@@ -263,7 +268,7 @@ interface ModerationMenuProps {
  * son micro (bloqué : lui ne peut plus le rallumer), le réactiver, ou le
  * retirer du direct (confirmé, il n'y revient pas tant qu'il dure).
  */
-function ModerationMenu({ name, isMuted, isLocked, onMute, onUnmute, onRemove }: ModerationMenuProps) {
+function ModerationMenu({ name, isMuted, isLocked, onMute, onUnmute, onRemove, onRevokeFloor }: ModerationMenuProps) {
   const [isConfirmOpen, setIsConfirmOpen] = useState(false)
 
   return (
@@ -276,6 +281,13 @@ function ModerationMenu({ name, isMuted, isLocked, onMute, onUnmute, onRemove }:
           <HugeiconsIcon icon={MoreHorizontalIcon} size={16} strokeWidth={2.2} />
         </MenuTrigger>
         <MenuContent align="end">
+          {/* Tour de parole : en premier, c'est le geste attendu sur qui monopolise la parole. */}
+          {onRevokeFloor && (
+            <MenuItem onClick={onRevokeFloor}>
+              <HugeiconsIcon icon={HandIcon} strokeWidth={2} />
+              Retirer la parole
+            </MenuItem>
+          )}
           {isLocked ? (
             <MenuItem onClick={onUnmute}>
               <HugeiconsIcon icon={Mic01Icon} strokeWidth={2} />

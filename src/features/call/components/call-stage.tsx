@@ -313,6 +313,7 @@ function Participants() {
                       onMute: () => session.muteParticipant(participant.peerId),
                       onUnmute: () => session.unmuteParticipant(participant.peerId),
                       onRemove: () => session.removeParticipant(participant.peerId),
+                      onRevokeFloor: () => void session.revokeFloor(),
                     }
                   : undefined
               }
