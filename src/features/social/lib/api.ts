@@ -23,6 +23,14 @@ export const socialApi = {
   removeFriend: (userId: string) =>
     apiFetch<{ relation: Relation }>(`/friends/${encodeURIComponent(userId)}`, { method: "DELETE" }),
 
+  /** Bloque un ami : vous restez amis, mais plus rien ne passe entre vous. */
+  blockFriend: (userId: string) =>
+    apiFetch<void>(`/friends/${encodeURIComponent(userId)}/block`, { method: "POST" }),
+
+  /** Débloque un ami : tout redevient possible entre vous. */
+  unblockFriend: (userId: string) =>
+    apiFetch<void>(`/friends/${encodeURIComponent(userId)}/block`, { method: "DELETE" }),
+
   getGroups: () => apiFetch<GroupSummary[]>("/groups"),
 
   createGroup: (input: { name: string; memberIds: string[] }) =>

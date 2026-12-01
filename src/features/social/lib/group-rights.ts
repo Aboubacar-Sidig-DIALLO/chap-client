@@ -40,15 +40,27 @@ const RESTRICTION_NOTICES: Record<GroupAction, Record<Restriction, string>> = {
   write: {
     group: "Seuls les administrateurs peuvent écrire dans ce groupe",
     personal: "Vous ne pouvez plus écrire dans ce groupe",
+    blocking: "Vous avez bloqué cette personne",
+    blocked: "Vous ne pouvez pas écrire à cette personne pour le moment",
   },
   voice: {
     group: "Seuls les administrateurs peuvent envoyer des vocaux",
     personal: "Vous ne pouvez plus envoyer de vocaux dans ce groupe",
+    blocking: "Vous avez bloqué cette personne",
+    blocked: "Vous ne pouvez pas envoyer de vocal à cette personne pour le moment",
   },
   call: {
     group: "Seuls les administrateurs peuvent lancer un appel",
     personal: "Vous ne pouvez plus lancer d'appel dans ce groupe",
+    blocking: "Vous avez bloqué cette personne : débloquez-la pour l'appeler",
+    blocked: "Vous ne pouvez pas appeler cette personne pour le moment",
   },
+}
+
+/** La communication est-elle bloquée entre amis (par vous, ou par lui) ? */
+export function isBlocked(rights: ConversationRights) {
+  const restriction = rights.restrictions.write
+  return restriction === "blocking" || restriction === "blocked"
 }
 
 /** Pourquoi l'action est indisponible, en clair ; `null` si elle est permise. */

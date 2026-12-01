@@ -137,7 +137,7 @@ export function VoiceMessage({ attachment, message, isOwn }: VoiceMessageProps) 
     attachment.voice !== undefined &&
     reactions !== null
   const currentUserId = reactions?.currentUserId ?? ""
-  const canReactToMoments = hasMoments && canReact(message, currentUserId)
+  const canReactToMoments = hasMoments && reactions.canReact && canReact(message, currentUserId)
   const markers = hasMoments ? toMarkers(message.reactions, durationMs, currentUserId) : []
   const passage = reel ? reel.passages[reel.index] : null
 

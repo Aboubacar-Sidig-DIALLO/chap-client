@@ -23,6 +23,8 @@ interface MessageActionsValue {
   openViewOnce: (messageId: string) => Promise<ViewOnceOpenAck>
   /** Réagit au message, ou à un moment de son vocal (`atMs`) ; la même réaction la retire. */
   react: (message: ChatMessage, emoji: ReactionEmoji, atMs?: number) => void
+  /** `false` : rien ne passe (amis bloqués), même une réaction. */
+  canReact: boolean
 }
 
 const MessageActionsContext = createContext<MessageActionsValue | null>(null)
@@ -46,7 +48,7 @@ export function useOpenViewOnce() {
 /** De quoi réagir à un message (ou à un moment de son vocal) ; `null` hors d'une conversation. */
 export function useReactions() {
   const context = use(MessageActionsContext)
-  return context && { currentUserId: context.currentUserId, react: context.react }
+  return context && { currentUserId: context.currentUserId, react: context.react, canReact: context.canReact }
 }
 
 /**

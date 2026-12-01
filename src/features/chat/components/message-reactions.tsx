@@ -22,7 +22,7 @@ import { canReact, findReaction } from "../lib/reactions"
 import { formatMoment } from "../lib/replies"
 import type { ChatMessage } from "../types"
 import { Emoji } from "./emoji"
-import type { MessageActions, MessageRemoval } from "./message-actions"
+import { useReactions, type MessageActions, type MessageRemoval } from "./message-actions"
 import { hasMessageActions, MessageMenu } from "./message-menu"
 
 interface ReactableMessageProps {
@@ -80,7 +80,7 @@ export function ReactableMessage({
   const anchorRef = useRef<HTMLDivElement>(null)
   const longPress = useLongPress(() => setIsOpen(true))
   // Seuls les destinataires réagissent ; l'auteur n'a, au plus, que ses actions.
-  const isReactable = canReact(message, currentUserId)
+  const isReactable = (useReactions()?.canReact ?? true) && canReact(message, currentUserId)
   const hasActions = actions !== null && hasMessageActions(actions)
   const hasMenu = isReactable || hasActions
   // Celle posée sur tout le message ; celles des moments d'un vocal se gèrent sur son onde.

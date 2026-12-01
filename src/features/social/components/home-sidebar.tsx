@@ -108,6 +108,7 @@ export function HomeSidebar({ user, activeKey, className }: HomeSidebarProps) {
               social={social}
               onAdd={addFriend}
               onRemove={removeFriend}
+              onSetBlocked={social.setBlocked}
               onFindFriends={() => searchInputRef.current?.focus()}
               createGroupDialog={{ open: isCreatingGroup, onOpenChange: setIsCreatingGroup }}
               openInvitation={{ groupId: invitationGroupId, onChange: setInvitationGroupId }}

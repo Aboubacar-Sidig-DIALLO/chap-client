@@ -15,7 +15,10 @@ import { ScheduleProvider } from "@/features/scheduled/components/schedule-provi
 import { TalkieProvider } from "@/features/talkie/components/talkie-provider"
 import { clearNotifications } from "@/features/push/lib/push-store"
 import { conversationKey } from "@/features/social/types"
-import { restrictionNotice } from "@/features/social/lib/group-rights"
+import { isBlocked, restrictionNotice } from "@/features/social/lib/group-rights"
+import { socialApi } from "@/features/social/lib/api"
+import { PersonMenu } from "@/features/social/components/person-menu"
+import { getErrorMessage } from "@/lib/api"
 import { useAttachmentDrafts } from "../hooks/use-attachment-drafts"
 import { useChat } from "../hooks/use-chat"
 import { useUnreadTitle } from "../hooks/use-unread-title"
@@ -92,7 +95,21 @@ export function ChatRoom({
   const router = useRouter()
   const [isGroupInfoOpen, setIsGroupInfoOpen] = useState(false)
   const [isGuestInviteOpen, setIsGuestInviteOpen] = useState(false)
+  const [blockError, setBlockError] = useState<string | null>(null)
   useUnreadTitle(unreadCount)
+
+  /**
+   * Bloque (`true`) ou débloque un ami. La conversation se verrouille ou se
+   * rouvre d'elle-même : le serveur renvoie ses nouveaux droits.
+   */
+  async function setBlocked(userId: string, blocked: boolean) {
+    setBlockError(null)
+    try {
+      await (blocked ? socialApi.blockFriend(userId) : socialApi.unblockFriend(userId))
+    } catch (error) {
+      setBlockError(getErrorMessage(error))
+    }
+  }
   useVisualViewport()
 
   // Conversation ouverte : ses notifications (messages, appel) n'ont plus lieu d'être.
@@ -110,6 +127,9 @@ export function ChatRoom({
     write: restrictionNotice(rights, "write"),
     voice: restrictionNotice(rights, "voice"),
   }
+  // Vous avez bloqué cet ami : la conversation reste lisible, mais verrouillée.
+  const isBlockedByMe = rights.restrictions.write === "blocking"
+
   // Entre amis : l'ami et sa présence ; en groupe : qui est là.
   const audience =
     conversation.type === "direct"
@@ -179,13 +199,34 @@ export function ChatRoom({
                   title={title}
                   connectionStatus={connectionStatus}
                   actions={
-                    <LiveButton
-                      disabled={connectionStatus !== "connected"}
-                      restriction={restrictionNotice(rights, "call")}
-                    />
+                    <>
+                      <LiveButton
+                        disabled={connectionStatus !== "connected"}
+                        restriction={restrictionNotice(rights, "call")}
+                      />
+                      {/* Entre amis : bloquer ou débloquer, sans quitter la conversation. */}
+                      {conversation.type === "direct" && (
+                        <PersonMenu
+                          name={title}
+                          isBlocked={isBlockedByMe}
+                          onSetBlocked={(blocked) => setBlocked(conversation.userId, blocked)}
+                        />
+                      )}
+                    </>
                   }
                 />
                 <ConnectionBanner status={connectionStatus} />
+                {blockError && (
+                  <div
+                    role="alert"
+                    className="flex shrink-0 items-center justify-center gap-3 border-b bg-destructive/10 px-4 py-1.5 text-xs font-medium text-destructive"
+                  >
+                    {blockError}
+                    <button type="button" onClick={() => setBlockError(null)} className="underline underline-offset-2">
+                      OK
+                    </button>
+                  </div>
+                )}
                 <LiveBanner />
 
                 {/* Zone des messages : mini-lecteur et mini-direct flottent à l'intérieur,
@@ -202,6 +243,7 @@ export function ChatRoom({
                       moderate: deleteMessage,
                       openViewOnce,
                       react: toggleReaction,
+                      canReact: !isBlocked(rights),
                     }}
                   >
                     <MessageList
@@ -231,6 +273,11 @@ export function ChatRoom({
                     onRecordingChange={setRecording}
                     attachments={attachments}
                     restrictions={restrictions}
+                    onUnblock={
+                      isBlockedByMe && conversation.type === "direct"
+                        ? () => void setBlocked(conversation.userId, false)
+                        : undefined
+                    }
                   />
                 </ScheduleProvider>
 

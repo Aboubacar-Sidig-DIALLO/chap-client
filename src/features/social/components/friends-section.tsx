@@ -21,6 +21,8 @@ interface FriendsSectionProps {
   overview: FriendsOverview
   onRemove: (userId: string) => Promise<unknown>
   onAdd: (userId: string) => Promise<unknown>
+  /** Bloque un ami (`true`) ou le débloque (`false`). */
+  onSetBlocked: (userId: string, blocked: boolean) => Promise<unknown>
   /** Place le curseur dans la recherche, pour trouver ses premiers amis. */
   onFindFriends: () => void
   /** Messages non lus reçus d'une conversation (voir `conversationKey`). */
@@ -35,6 +37,7 @@ export function FriendsSection({
   overview,
   onAdd,
   onRemove,
+  onSetBlocked,
   onFindFriends,
   unreadCount,
   activeKey,
@@ -43,6 +46,8 @@ export function FriendsSection({
   // Amis en ligne en tête ; « depuis 5 min » se met à jour tout seul.
   const friends = [...overview.friends].sort(byPresenceThenName)
   const now = useNow()
+  // Une annonce ne passe pas là où la communication est bloquée.
+  const reachable = friends.filter((friend) => !friend.blocking)
 
   return (
     <>
@@ -76,7 +81,7 @@ export function FriendsSection({
         action={
           <div className="flex items-center">
             {/* Une même annonce à plusieurs amis : utile dès qu'on en a deux. */}
-            {friends.length >= 2 && <BroadcastDialog friends={friends} />}
+            {reachable.length >= 2 && <BroadcastDialog friends={reachable} />}
             <InviteButton variant="ghost" size="sm" label="Inviter" className="h-9 text-voice md:h-8" />
           </div>
         }
@@ -109,6 +114,7 @@ export function FriendsSection({
                   isActive={key === activeKey}
                   unreadCount={unreadCount(key)}
                   onRemove={onRemove}
+                  onSetBlocked={onSetBlocked}
                 />
               )
             })}

@@ -69,6 +69,8 @@ interface ChatComposerProps {
    * en clair : l'écrit (texte, fichiers, selfie) ou les vocaux.
    */
   restrictions?: { write: string | null; voice: string | null }
+  /** Vous avez bloqué cet ami : le débloquer, depuis la saisie verrouillée. */
+  onUnblock?: () => void
 }
 
 const NO_RESTRICTIONS = { write: null, voice: null }
@@ -91,6 +93,7 @@ export function ChatComposer({
   attachments,
   disabled,
   restrictions = NO_RESTRICTIONS,
+  onUnblock,
 }: ChatComposerProps) {
   const [value, setValue] = useState("")
   /** Incrémenté à chaque envoi (clic ou Entrée) pour faire s'envoler la flèche. */
@@ -273,7 +276,7 @@ export function ChatComposer({
   }
 
   // Ni écrit ni vocal : à la place de la saisie, la raison.
-  if (!canWrite && !canSendVoice) return <RestrictedComposer notice={restrictions.write} />
+  if (!canWrite && !canSendVoice) return <RestrictedComposer notice={restrictions.write} onUnblock={onUnblock} />
 
   // Fichiers et selfie comptent comme de l'écrit. Présents dans les deux modes,
   // ils glissent d'une place à l'autre (même `layoutId`).
@@ -578,16 +581,21 @@ function SendButton({
 }
 
 /** Le propriétaire du groupe ne vous laisse rien envoyer : la raison, à la place de la saisie. */
-function RestrictedComposer({ notice }: { notice: string | null }) {
+function RestrictedComposer({ notice, onUnblock }: { notice: string | null; onUnblock?: () => void }) {
   return (
     <div className="border-t bg-background px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:px-(--reading-gutter) md:pb-4">
-      <p
-        role="status"
-        className="flex min-h-12 items-center justify-center gap-2 rounded-3xl bg-muted px-4 py-3 text-center text-sm text-muted-foreground"
-      >
-        <HugeiconsIcon icon={LockIcon} size={16} strokeWidth={2} aria-hidden className="shrink-0" />
-        {notice}
-      </p>
+      <div className="flex min-h-12 items-center justify-center gap-3 rounded-3xl bg-muted py-2 pr-2 pl-4 text-sm text-muted-foreground">
+        <p role="status" className="flex items-center gap-2 text-center">
+          <HugeiconsIcon icon={LockIcon} size={16} strokeWidth={2} aria-hidden className="shrink-0" />
+          {notice}
+        </p>
+        {/* Bloqué par vous : la levée est à portée de main, là où l'on voulait écrire. */}
+        {onUnblock && (
+          <Button size="sm" variant="outline" onClick={onUnblock} className="h-9 shrink-0 rounded-full bg-background px-3.5">
+            Débloquer
+          </Button>
+        )}
+      </div>
     </div>
   )
 }

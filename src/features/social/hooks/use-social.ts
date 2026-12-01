@@ -181,6 +181,12 @@ export function useSocial(activeKey: string | null = null) {
     return result?.relation
   }
 
+  /** Bloque un ami (`true`) ou le débloque (`false`) ; vous restez amis. */
+  async function setBlocked(userId: string, blocked: boolean) {
+    await run(() => (blocked ? socialApi.blockFriend(userId) : socialApi.unblockFriend(userId)))
+    await reload()
+  }
+
   /** Crée un groupe ; lève l'erreur pour que le formulaire l'affiche sur place. */
   async function createGroup(input: { name: string; memberIds: string[] }) {
     const group = await socialApi.createGroup(input)
@@ -219,6 +225,7 @@ export function useSocial(activeKey: string | null = null) {
     reload,
     addFriend,
     removeFriend,
+    setBlocked,
     createGroup,
     acceptInvitation,
     declineInvitation,

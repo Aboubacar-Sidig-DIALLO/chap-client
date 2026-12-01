@@ -23,6 +23,8 @@ interface HomeContentProps {
   social: ReturnType<typeof useSocial>
   onAdd: (userId: string) => Promise<unknown>
   onRemove: (userId: string) => Promise<unknown>
+  /** Bloque un ami (`true`) ou le débloque (`false`). */
+  onSetBlocked: (userId: string, blocked: boolean) => Promise<unknown>
   onFindFriends: () => void
   /** Fenêtre « Nouveau groupe », ouvrable aussi depuis le panneau de bienvenue. */
   createGroupDialog: DialogState
@@ -62,6 +64,7 @@ function HomeContentView({
   social,
   onAdd,
   onRemove,
+  onSetBlocked,
   onFindFriends,
   createGroupDialog,
   openInvitation,
@@ -115,6 +118,7 @@ function HomeContentView({
         overview={social.overview}
         onAdd={onAdd}
         onRemove={onRemove}
+        onSetBlocked={onSetBlocked}
         onFindFriends={onFindFriends}
         unreadCount={social.unreadCount}
         activeKey={activeKey}
