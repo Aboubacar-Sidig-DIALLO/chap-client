@@ -55,7 +55,7 @@ function veilOf(view: QrLoginView): Veil | null {
 }
 
 /**
- * Sur grand écran, à côté du formulaire : se connecter en scannant un QR
+ * Sur grand écran, dans la fenêtre « QR code » : se connecter en scannant un QR
  * code avec l'application déjà connectée sur son téléphone. Le code se
  * renouvelle tout seul ; scanné, un voile invite à confirmer sur le téléphone.
  * Sur mobile, rien n'est demandé au serveur (on y est déjà, sur le téléphone).

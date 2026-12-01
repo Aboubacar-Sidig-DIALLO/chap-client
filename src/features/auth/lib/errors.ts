@@ -30,6 +30,10 @@ const MESSAGES: Record<string, string> = {
   PASSKEY_NOT_ALLOWED: "Les clés d'accès ne sont pas disponibles pour ce compte.",
   PASSKEY_NOT_FOUND: "Cette clé d'accès n'est plus liée à un compte. Connectez-vous par email, puis créez-en une nouvelle.",
   AUTHENTICATION_FAILED: "La clé d'accès n'a pas pu être vérifiée. Réessayez.",
+  PASSKEY_INSECURE_CONTEXT:
+    "Les clés d'accès demandent une connexion sécurisée (https). Ouvrez l'application à son adresse https, ou connectez-vous par email.",
+  PASSKEY_UNSUPPORTED:
+    "Ce navigateur ne gère pas les clés d'accès. Essayez avec un navigateur à jour, ou connectez-vous par email.",
   CHALLENGE_NOT_FOUND: "La demande a expiré. Réessayez.",
   PREVIOUSLY_REGISTERED: "Cet appareil a déjà une clé d'accès pour votre compte.",
   FAILED_TO_VERIFY_REGISTRATION: "La clé d'accès n'a pas pu être enregistrée. Réessayez.",

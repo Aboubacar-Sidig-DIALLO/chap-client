@@ -10,8 +10,8 @@ import { authClient } from "@/lib/auth-client"
 import { authHref, NEXT_PARAM, ROUTES, safeNextPath } from "../lib/routes"
 import { AuthForm, type AuthMode } from "./auth-form"
 import { AuthShell } from "./auth-shell"
-import { PasskeySignIn } from "./passkey-sign-in"
-import { QrLoginPanel } from "./qr-login-panel"
+import { usePasskeySignIn } from "../hooks/use-passkey-sign-in"
+import { SignInAlternatives } from "./sign-in-alternatives"
 
 const COPY = {
   "sign-up": {
@@ -41,8 +41,6 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
       <AuthShell
         title={title}
         description={description}
-        // Connexion seulement : un compte déjà ouvert sur le téléphone.
-        aside={mode === "sign-in" && <QrLoginPanel />}
         footer={
           <>
             {footer.text} <AuthSwitchLink href={footer.href}>{footer.link}</AuthSwitchLink>
@@ -67,6 +65,7 @@ function AuthContent({ mode }: { mode: AuthMode }) {
   const searchParams = useSearchParams()
   const next = useNextPath()
   const { data: session } = authClient.useSession()
+  const passkey = usePasskeySignIn(mode === "sign-in")
 
   // Déjà connecté, ou compte créé / connexion réussie à l'instant : direction la
   // page demandée (une invitation…), sinon le chat.
@@ -87,10 +86,10 @@ function AuthContent({ mode }: { mode: AuthMode }) {
             : "Connectez-vous pour accepter l'invitation : on vous y ramène aussitôt."}
         </p>
       )}
-      {/* Connexion : la clé d'accès d'abord, l'email ensuite. */}
-      {mode === "sign-in" && <PasskeySignIn />}
       {/* `key` : le formulaire repart de zéro en passant d'une page à l'autre. */}
       <AuthForm key={mode} mode={mode} initialEmail={searchParams.get("email") ?? ""} next={next} />
+      {/* L'email d'abord, puis les autres façons d'entrer, réduites à des boutons. */}
+      {mode === "sign-in" && <SignInAlternatives passkey={passkey} />}
     </div>
   )
 }
