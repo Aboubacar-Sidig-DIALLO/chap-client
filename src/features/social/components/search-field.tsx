@@ -14,10 +14,27 @@ interface SearchFieldProps {
   onChange: (value: string) => void
   isSearching: boolean
   ref?: React.Ref<HTMLInputElement>
+  /** Par défaut, la recherche de l'accueil (personnes et groupes publics). */
+  placeholder?: string
+  /** Libellé lu par les lecteurs d'écran. */
+  label?: string
+  /** Raccourci clavier affiché (celui de l'accueil, qui l'écoute). */
+  showShortcut?: boolean
 }
 
-/** Champ de recherche de personnes et de groupes publics, toujours à portée de main en haut de l'accueil. */
-export function SearchField({ value, onChange, isSearching, ref }: SearchFieldProps) {
+/**
+ * Champ de recherche : celui de l'accueil (personnes et groupes publics,
+ * toujours à portée de main), ou d'une fenêtre (ex. inviter dans un groupe).
+ */
+export function SearchField({
+  value,
+  onChange,
+  isSearching,
+  ref,
+  placeholder = "Rechercher une personne ou un groupe",
+  label = "Rechercher une personne ou un groupe public par son nom",
+  showShortcut = true,
+}: SearchFieldProps) {
   const shortcutLabel = useSearchShortcutLabel()
 
   return (
@@ -31,18 +48,22 @@ export function SearchField({ value, onChange, isSearching, ref }: SearchFieldPr
         value={value}
         onChange={(event) => onChange(event.target.value)}
         onKeyDown={(event) => {
-          if (event.key === "Escape") onChange("")
+          // Échap vide d'abord la recherche ; une fenêtre ne se ferme qu'au suivant.
+          if (event.key === "Escape" && value) {
+            event.stopPropagation()
+            onChange("")
+          }
         }}
         maxLength={SEARCH_MAX_LENGTH}
-        placeholder="Rechercher une personne ou un groupe"
-        aria-label="Rechercher une personne ou un groupe public par son nom"
+        placeholder={placeholder}
+        aria-label={label}
         autoComplete="off"
         autoCorrect="off"
         spellCheck={false}
         enterKeyHint="search"
         className="h-12 pr-12 pl-11 text-base md:h-10 md:text-sm [&::-webkit-search-cancel-button]:hidden"
       />
-      {!value && shortcutLabel && (
+      {!value && showShortcut && shortcutLabel && (
         <Kbd className="pointer-events-none absolute inset-y-0 right-3 my-auto hidden pointer-fine:inline-flex">
           {shortcutLabel}
         </Kbd>

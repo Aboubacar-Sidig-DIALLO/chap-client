@@ -56,7 +56,7 @@ export function MemberList({
               <span className="grid size-8 place-items-center rounded-full bg-voice/12">
                 <HugeiconsIcon icon={UserAdd01Icon} size={16} strokeWidth={2} />
               </span>
-              <span className="font-medium">{isFull ? "Groupe complet" : "Inviter des amis"}</span>
+              <span className="font-medium">{isFull ? "Groupe complet" : "Ajouter des membres"}</span>
             </button>
           </li>
         )}
