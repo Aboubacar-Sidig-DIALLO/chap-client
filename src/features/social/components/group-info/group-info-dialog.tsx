@@ -18,6 +18,7 @@ import { MemberList } from "./group-members"
 import { InviteFriends } from "./invite-friends"
 import { PendingInvitations } from "./pending-invitations"
 import { GroupPermissionsView, MemberSettingsView, PermissionsRow } from "./group-permissions"
+import { DeleteGroupButton, DeleteGroupView } from "./delete-group"
 import { ChooseSuccessorView, LeaveGroupButton } from "./leave-group"
 import { ActionError, type RunAction, ViewHeader } from "./shared"
 
@@ -31,21 +32,22 @@ type View =
   | { name: "permissions" }
   | { name: "member"; memberId: string }
   | { name: "leave" }
+  | { name: "delete" }
 
 interface GroupInfoDialogProps {
   groupId: string
   currentUserId: string
   open: boolean
   onOpenChange: (open: boolean) => void
-  /** Vous avez quitté le groupe (ex. revenir à l'accueil si sa conversation était ouverte). */
+  /** Vous avez quitté ou supprimé le groupe (ex. revenir à l'accueil si sa conversation était ouverte). */
   onLeft?: () => void
 }
 
 /**
  * Fiche d'un groupe : sa photo, son nom, ses membres. Tout le monde la
  * consulte et peut quitter le groupe. Le propriétaire modifie tout (nom,
- * photo, membres, administrateurs, autorisations) ; ses administrateurs
- * ajoutent des membres.
+ * photo, membres, administrateurs, autorisations) et peut supprimer le
+ * groupe ; ses administrateurs ajoutent des membres.
  * Feuille ancrée en bas sur mobile, fenêtre centrée sur grand écran.
  */
 export function GroupInfoDialog({ groupId, currentUserId, open, onOpenChange, onLeft }: GroupInfoDialogProps) {
@@ -162,6 +164,8 @@ function allowedView(view: View, group: GroupSummary, userId: string): View {
         : INFO
     case "leave":
       return isOwner && group.members.length > 1 ? view : INFO
+    case "delete":
+      return isOwner ? view : INFO
     case "info":
       return view
   }
@@ -244,6 +248,20 @@ function GroupInfoView({ view, group, details, currentUserId, error, run, go, ba
         />
       )
 
+    case "delete":
+      return (
+        <DeleteGroupView
+          group={group}
+          currentUserId={currentUserId}
+          run={run}
+          error={errorNotice}
+          onDelete={details.remove}
+          onDeleted={onLeft}
+          onLeaveInstead={() => go({ name: "leave" })}
+          onBack={back}
+        />
+      )
+
     case "info":
       return (
         <>
@@ -272,14 +290,18 @@ function GroupInfoView({ view, group, details, currentUserId, error, run, go, ba
             run={run}
             onCancel={details.cancelInvitation}
           />
-          <LeaveGroupButton
-            group={group}
-            currentUserId={currentUserId}
-            run={run}
-            onLeave={() => details.leave()}
-            onLeft={onLeft}
-            onChooseSuccessor={() => go({ name: "leave" })}
-          />
+          {/* À part, en bas : partir, et pour le propriétaire seul, supprimer. */}
+          <div className="-mx-1 flex flex-col gap-1 border-t pt-3">
+            <LeaveGroupButton
+              group={group}
+              currentUserId={currentUserId}
+              run={run}
+              onLeave={() => details.leave()}
+              onLeft={onLeft}
+              onChooseSuccessor={() => go({ name: "leave" })}
+            />
+            {isOwner && <DeleteGroupButton onClick={() => go({ name: "delete" })} />}
+          </div>
         </>
       )
   }

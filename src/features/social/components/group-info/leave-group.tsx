@@ -10,7 +10,8 @@ import { UserAvatar } from "@/features/chat/components/user-avatar"
 import type { GroupMember, GroupSummary } from "../../types"
 import { RoleBadge, toAvatarUser, ViewHeader, type RunAction } from "./shared"
 
-const LEAVE_BUTTON_CLASS =
+/** Actions lourdes de conséquences en bas de la fiche : quitter, supprimer. */
+export const GROUP_DANGER_BUTTON_CLASS =
   "h-11 shrink-0 gap-2 rounded-2xl text-destructive hover:bg-destructive/10 hover:text-destructive"
 
 interface LeaveGroupButtonProps {
@@ -41,7 +42,7 @@ export function LeaveGroupButton({
       <Button
         variant="ghost"
         onClick={() => (mustChooseSuccessor ? onChooseSuccessor() : setOpen(true))}
-        className={LEAVE_BUTTON_CLASS}
+        className={GROUP_DANGER_BUTTON_CLASS}
       >
         <HugeiconsIcon icon={Logout01Icon} size={18} strokeWidth={2} aria-hidden />
         Quitter le groupe

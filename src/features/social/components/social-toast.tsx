@@ -49,6 +49,12 @@ function NoticeText({ notice }: { notice: HomeNotice }) {
       ) : (
         <>{name} a accepté votre invitation : vous êtes amis !</>
       )
+    case "group-deleted":
+      return (
+        <>
+          {name} a supprimé le groupe « {notice.group.name} »
+        </>
+      )
   }
 }
 

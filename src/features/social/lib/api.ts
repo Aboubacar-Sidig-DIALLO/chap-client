@@ -81,6 +81,9 @@ export const socialApi = {
   /** Tout membre ; le propriétaire désigne son successeur (`successorId`) s'il reste quelqu'un. */
   leaveGroup: (groupId: string, successorId?: string) =>
     apiFetch<void>(`${groupPath(groupId)}/leave`, { method: "POST", body: { successorId } }),
+  /** Supprime le groupe pour tous (propriétaire), qui en recopie le nom pour confirmer. */
+  deleteGroup: (groupId: string, confirmName: string) =>
+    apiFetch<void>(groupPath(groupId), { method: "DELETE", body: { confirmName } }),
 }
 
 function groupPath(groupId: string) {

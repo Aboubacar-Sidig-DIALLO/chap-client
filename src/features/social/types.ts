@@ -142,6 +142,8 @@ export type SocialNotice =
   | { type: "group-invitation"; user: PublicUser; group: { id: string; name: string } }
   /** `user` a accepté votre invitation : vous êtes amis, ou il a rejoint ce groupe. */
   | { type: "invite-accepted"; user: PublicUser; group: { id: string; name: string } | null }
+  /** `user`, son propriétaire, a supprimé ce groupe : vous n'en faites plus partie. */
+  | { type: "group-deleted"; user: PublicUser; group: { id: string; name: string } }
 
 /** Événements Socket.io de l'espace `/social` (serveur → client). */
 export interface SocialServerEvents {

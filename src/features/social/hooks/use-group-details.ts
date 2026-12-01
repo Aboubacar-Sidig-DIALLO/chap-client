@@ -75,5 +75,6 @@ export function useGroupDetails(groupId: string) {
       setGroup((current) => current && { ...current, members: current.members.filter((member) => member.id !== userId) })
     },
     leave: (successorId?: string) => socialApi.leaveGroup(groupId, successorId),
+    remove: (confirmName: string) => socialApi.deleteGroup(groupId, confirmName),
   }
 }

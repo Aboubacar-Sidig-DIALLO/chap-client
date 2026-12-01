@@ -56,3 +56,14 @@ export function restrictionNotice(rights: ConversationRights, action: GroupActio
   const restriction = rights.restrictions[action]
   return restriction ? RESTRICTION_NOTICES[action][restriction] : null
 }
+
+/**
+ * Supprimer un groupe se fait en connaissance de cause : son propriétaire
+ * en recopie le nom. Ni la casse, ni les espaces en trop, ni la forme des
+ * accents (claviers mobiles) ne comptent ; les lettres, si. Le serveur
+ * applique la même règle (`sse/src/social/group-rights.ts`).
+ */
+export function confirmsGroupName(typed: string, groupName: string) {
+  const normalize = (value: string) => value.normalize("NFC").trim().replace(/\s+/g, " ").toLocaleLowerCase("fr")
+  return normalize(groupName) !== "" && normalize(typed) === normalize(groupName)
+}
