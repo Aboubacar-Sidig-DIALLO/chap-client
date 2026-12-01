@@ -32,5 +32,11 @@ export const CAMERA_CONSTRAINTS: MediaTrackConstraints = {
   frameRate: { ideal: 24 },
 }
 
+/**
+ * Un membre qu'on vient de faire sonner ne resonne pas avant ce délai (le
+ * serveur applique le même : `sse/src/call/call.service.ts`).
+ */
+export const RING_AGAIN_AFTER_MS = 30_000
+
 /** Durée d'une réaction qui s'envole. */
 export const REACTION_LIFETIME_MS = 2600

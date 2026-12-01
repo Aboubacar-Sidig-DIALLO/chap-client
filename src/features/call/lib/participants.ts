@@ -1,6 +1,6 @@
 import type { ChatUser } from "@/features/chat/types"
 import type { CallSnapshot } from "./call-session"
-import type { CallParticipant } from "../types"
+import type { CallParticipant, CallRole } from "../types"
 
 /** « Léa », ou « Paul (invité) » pour une personne extérieure au groupe. */
 export function participantName(user: ChatUser) {
@@ -41,4 +41,25 @@ export function getOrbSize(count: number) {
 /** Le flux à afficher pour un participant : votre caméra, ou ce qu'il envoie. */
 export function getParticipantStream(call: CallSnapshot, peerId: string) {
   return peerId === call.selfId ? call.cameraStream : (call.remoteStreams.get(peerId) ?? null)
+}
+
+const CALL_RANK: Record<CallRole, number> = { guest: 0, member: 1, admin: 2, owner: 3 }
+
+/**
+ * Pendant un direct de groupe, `actor` peut-il couper le micro de `target`
+ * ou le retirer ? Propriétaire et administrateurs seulement, jamais sur plus
+ * haut ou égal. Même règle que le serveur (`sse/src/social/group-rights.ts`),
+ * qui la revérifie à chaque fois : ici, elle ne sert qu'à montrer les actions.
+ */
+export function canModerateCall(actor: CallRole | undefined, target: CallRole) {
+  if (actor !== "owner" && actor !== "admin") return false
+  return CALL_RANK[actor] > CALL_RANK[target]
+}
+
+/**
+ * Votre micro, coupé par le propriétaire ou un administrateur : pourquoi la
+ * touche ne répond plus, en une phrase (libellé et infobulle).
+ */
+export function lockedMicExplanation(by: ChatUser) {
+  return `${by.name} a coupé votre micro : seuls le propriétaire ou un administrateur peuvent le réactiver`
 }

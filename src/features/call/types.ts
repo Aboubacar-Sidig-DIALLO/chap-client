@@ -1,5 +1,6 @@
 import type { ReactionEmoji } from "@/features/chat/lib/config"
 import type { ChatUser } from "@/features/chat/types"
+import type { GroupRole } from "@/features/social/types"
 
 /** Contrat partagé avec le serveur (`sse/src/call/call.types.ts`). */
 
@@ -9,10 +10,17 @@ export interface CallMedia {
   video: boolean
 }
 
+/** Place de chacun dans un appel de groupe : son rôle, ou invité (extérieur). */
+export type CallRole = GroupRole | "guest"
+
 /** Participant au direct. `peerId` désigne sa connexion (un onglet). */
 export interface CallParticipant extends CallMedia {
   peerId: string
   user: ChatUser
+  /** Qui peut couper son micro ou le retirer (`canModerateCall`). Entre amis : `member`. */
+  role: CallRole
+  /** Micro coupé par un propriétaire ou administrateur (qui) : seuls eux le réactivent. */
+  micLockedBy: ChatUser | null
   /** Date ISO 8601 d'arrivée dans le direct. */
   joinedAt: string
 }
@@ -44,10 +52,18 @@ export interface CallSignal {
   data: SignalData
 }
 
+/** Qui, parmi le propriétaire et les administrateurs, a agi sur vous pendant l'appel. */
+export interface CallModeration {
+  by: ChatUser
+}
+
 export interface CallReaction {
   peerId: string
   emoji: ReactionEmoji
 }
+
+/** Réponse à « faire sonner des membres » : ceux chez qui ça sonne vraiment. */
+export type CallRingAck = { ok: true; rungIds: string[] } | { ok: false; error: string }
 
 export type CallJoinAck =
   | { ok: true; participants: CallParticipant[] }

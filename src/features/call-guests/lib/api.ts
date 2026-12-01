@@ -31,7 +31,7 @@ export function guestCallUrl(token: string) {
 }
 
 /** Connexion d'un invité : l'appel, et rien d'autre. Il peut aussi en être retiré. */
-export type GuestCallSocket = Socket<CallServerEvents & { "call:removed": () => void }, CallClientEvents>
+export type GuestCallSocket = Socket<CallServerEvents, CallClientEvents>
 
 /**
  * Connexion de l'invité à l'appel, sur l'espace qui lui est réservé, avec son

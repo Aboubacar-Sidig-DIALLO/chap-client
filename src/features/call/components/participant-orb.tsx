@@ -1,7 +1,15 @@
 "use client"
 
 import { useState } from "react"
-import { Cancel01Icon, MicOff01Icon, SignalLow01Icon, UserIcon } from "@hugeicons/core-free-icons"
+import {
+  LockIcon,
+  Mic01Icon,
+  MicOff01Icon,
+  MoreHorizontalIcon,
+  SignalLow01Icon,
+  UserIcon,
+  UserRemove01Icon,
+} from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 import { AnimatePresence, motion } from "motion/react"
 import {
@@ -12,10 +20,12 @@ import {
   useTempoTransition,
 } from "@animate-ui/react/utils/motion"
 import { ConfirmDialog } from "@/components/confirm-dialog"
+import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu"
 import { cn } from "@/lib/utils"
 import { Emoji } from "@/features/chat/components/emoji"
 import { VoiceHalo } from "@/features/chat/components/voice-halo"
 import { getInitials } from "@/features/chat/lib/format"
+import { RoleBadge } from "@/features/social/components/group-info/shared"
 import { REACTION_LIFETIME_MS } from "../lib/config"
 import type { FloatingReaction } from "../lib/call-session"
 import type { CallParticipant } from "../types"
@@ -34,8 +44,20 @@ interface ParticipantOrbProps {
    * c'est votre propre réseau.
    */
   isNetworkWeak?: boolean
-  /** Invité, vu par un propriétaire ou administrateur : le retirer de l'appel (erreur renvoyée, ou `null`). */
-  onRemove?: () => Promise<string | null>
+  /**
+   * Vu par un propriétaire ou administrateur qui a la main sur lui : couper
+   * son micro, le retirer du direct.
+   */
+  moderation?: ParticipantModeration
+}
+
+/** Ce qu'un propriétaire ou administrateur peut faire d'un participant ; chaque action renvoie l'erreur à afficher, ou `null`. */
+export interface ParticipantModeration {
+  /** Coupe et bloque son micro : lui ne pourra pas le rallumer. */
+  onMute: () => Promise<string | null>
+  /** Réactive son micro bloqué. */
+  onUnmute: () => Promise<string | null>
+  onRemove: () => Promise<string | null>
 }
 
 /**
@@ -51,15 +73,24 @@ export function ParticipantOrb({
   reactions,
   size,
   isNetworkWeak = false,
-  onRemove,
+  moderation,
 }: ParticipantOrbProps) {
-  const { user, audio, video } = participant
+  const { user, audio, video, role } = participant
   const isMuted = !audio
+  // Coupé par le propriétaire ou un administrateur : seuls eux le réactivent.
+  const lockedBy = participant.micLockedBy
   const name = isSelf ? "Vous" : user.name
+  const [error, setError] = useState<string | null>(null)
+
+  /** Lance l'action ; son refus (droits changés, déjà parti…) s'affiche sous le nom. */
+  function perform(action: () => Promise<string | null>) {
+    setError(null)
+    void action().then(setError)
+  }
 
   return (
     <figure
-      aria-label={`${name}${user.isGuest ? ", invité" : ""}${isMuted ? ", micro coupé" : ""}${video ? ", caméra allumée" : ""}${isNetworkWeak ? ", réseau faible" : ""}`}
+      aria-label={`${name}${user.isGuest ? ", invité" : ""}${lockedBy ? `, micro coupé par ${lockedBy.name}` : isMuted ? ", micro coupé" : ""}${video ? ", caméra allumée" : ""}${isNetworkWeak ? ", réseau faible" : ""}`}
       className="relative flex flex-col items-center gap-3"
     >
       <div className="relative">
@@ -77,18 +108,31 @@ export function ParticipantOrb({
           )}
         </VoiceHalo>
 
-        {/* Micro coupé : une pastille sur le bord de l'orbe. */}
-        {isMuted && (
-          <span className="absolute right-[4%] bottom-[4%] grid size-7 place-items-center rounded-full bg-background text-muted-foreground shadow-md">
-            <HugeiconsIcon icon={MicOff01Icon} size={14} strokeWidth={2} aria-hidden />
-          </span>
+        {/* Propriétaire ou administrateur : la main sur ce participant, en haut de l'orbe. */}
+        {moderation && (
+          <ModerationMenu
+            name={user.name}
+            isMuted={isMuted}
+            isLocked={lockedBy !== null}
+            onMute={() => perform(moderation.onMute)}
+            onUnmute={() => perform(moderation.onUnmute)}
+            onRemove={() => perform(moderation.onRemove)}
+          />
         )}
+
+        {/* Micro coupé : une pastille sur le bord de l'orbe. */}
+        {isMuted && <MutedPill lockedBy={lockedBy?.name ?? null} />}
       </div>
 
       <figcaption className="flex max-w-full flex-col items-center gap-1">
         <span className="max-w-full truncate text-sm font-medium">{name}</span>
-        {user.isGuest && (onRemove ? <RemovableGuestBadge name={user.name} onRemove={onRemove} /> : <GuestBadge />)}
+        {role === "guest" ? <GuestBadge /> : <RoleBadge role={role} className="px-1.5 text-[11px]" />}
         <WeakNetworkBadge isShown={isNetworkWeak} name={isSelf ? null : user.name} />
+        {error && (
+          <span role="alert" className="max-w-40 text-center text-[11px] text-destructive">
+            {error}
+          </span>
+        )}
       </figcaption>
 
       <RisingReactions reactions={reactions} />
@@ -141,38 +185,77 @@ function GuestBadge() {
   )
 }
 
-/** Pour le propriétaire et les administrateurs : l'étiquette « Invité » permet de le retirer. */
-function RemovableGuestBadge({ name, onRemove }: { name: string; onRemove: () => Promise<string | null> }) {
+/**
+ * Micro coupé, sur le bord de l'orbe. Coupé par le propriétaire ou un
+ * administrateur : un cadenas le dit, et qui l'a fait.
+ */
+function MutedPill({ lockedBy }: { lockedBy: string | null }) {
+  return (
+    <span
+      title={lockedBy ? `Micro coupé par ${lockedBy}` : undefined}
+      className={cn(
+        "absolute right-[4%] bottom-[4%] grid size-7 place-items-center rounded-full bg-background shadow-md",
+        lockedBy ? "text-destructive" : "text-muted-foreground"
+      )}
+    >
+      <HugeiconsIcon icon={lockedBy ? LockIcon : MicOff01Icon} size={14} strokeWidth={2} aria-hidden />
+    </span>
+  )
+}
+
+interface ModerationMenuProps {
+  name: string
+  isMuted: boolean
+  /** Coupé par le propriétaire ou un administrateur. */
+  isLocked: boolean
+  onMute: () => void
+  onUnmute: () => void
+  onRemove: () => void
+}
+
+/**
+ * La main du propriétaire ou d'un administrateur sur un participant : couper
+ * son micro (bloqué : lui ne peut plus le rallumer), le réactiver, ou le
+ * retirer du direct (confirmé, il n'y revient pas tant qu'il dure).
+ */
+function ModerationMenu({ name, isMuted, isLocked, onMute, onUnmute, onRemove }: ModerationMenuProps) {
   const [isConfirmOpen, setIsConfirmOpen] = useState(false)
-  const [error, setError] = useState<string | null>(null)
 
   return (
     <>
-      <button
-        type="button"
-        onClick={() => setIsConfirmOpen(true)}
-        aria-label={`${name} est invité : le retirer de l'appel`}
-        className={cn(GUEST_BADGE_CLASS, "press outline-none hover:bg-amber-500/24 focus-visible:ring-2 focus-visible:ring-ring/50")}
-      >
-        <HugeiconsIcon icon={UserIcon} size={11} strokeWidth={2.2} aria-hidden />
-        Invité
-        <HugeiconsIcon icon={Cancel01Icon} size={10} strokeWidth={2.4} aria-hidden className="opacity-70" />
-      </button>
-      {error && (
-        <span role="alert" className="max-w-40 text-center text-[11px] text-destructive">
-          {error}
-        </span>
-      )}
+      <Menu>
+        <MenuTrigger
+          aria-label={`Gérer ${name} dans le direct`}
+          className="press absolute top-[4%] right-[4%] grid size-8 place-items-center rounded-full bg-background text-muted-foreground shadow-md outline-none transition-colors hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 data-popup-open:text-foreground"
+        >
+          <HugeiconsIcon icon={MoreHorizontalIcon} size={16} strokeWidth={2.2} />
+        </MenuTrigger>
+        <MenuContent align="end">
+          {isLocked ? (
+            <MenuItem onClick={onUnmute}>
+              <HugeiconsIcon icon={Mic01Icon} strokeWidth={2} />
+              Réactiver son micro
+            </MenuItem>
+          ) : (
+            // Déjà coupé par lui : le bloquer l'empêche de le rallumer.
+            <MenuItem onClick={onMute}>
+              <HugeiconsIcon icon={isMuted ? LockIcon : MicOff01Icon} strokeWidth={2} />
+              {isMuted ? "Bloquer son micro" : "Couper son micro"}
+            </MenuItem>
+          )}
+          <MenuItem tone="destructive" onClick={() => setIsConfirmOpen(true)}>
+            <HugeiconsIcon icon={UserRemove01Icon} strokeWidth={2} />
+            Retirer du direct
+          </MenuItem>
+        </MenuContent>
+      </Menu>
       <ConfirmDialog
         open={isConfirmOpen}
         onOpenChange={setIsConfirmOpen}
-        title={`Retirer ${name} de l'appel ?`}
-        description="Il quittera l'appel aussitôt et ne pourra plus y revenir avec son lien."
+        title={`Retirer ${name} du direct ?`}
+        description="Il quittera le direct aussitôt et ne pourra pas y revenir tant qu'il dure."
         confirmLabel="Retirer"
-        onConfirm={() => {
-          setError(null)
-          void onRemove().then(setError)
-        }}
+        onConfirm={onRemove}
       />
     </>
   )

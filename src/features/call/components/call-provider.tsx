@@ -5,11 +5,11 @@ import { CallSession, type CallSnapshot } from "../lib/call-session"
 import type { CallSocket } from "../lib/call-socket"
 
 /** Ce que peuvent faire le propriétaire et les administrateurs d'un groupe pendant son appel. */
-export interface GuestControls {
+export interface GroupCallControls {
+  /** Le groupe : de quoi lister ses membres, pour les faire venir. */
+  groupId: string
   /** Ouvre l'invitation d'une personne extérieure (lien à usage unique). */
-  onInvite: () => void
-  /** Retire un invité de l'appel ; renvoie l'erreur à afficher, ou `null`. */
-  onRemove: (peerId: string) => Promise<string | null>
+  onInviteGuest: () => void
 }
 
 interface CallContextValue {
@@ -37,7 +37,7 @@ interface CallContextValue {
    */
   isGuest: boolean
   /** Propriétaire ou administrateur dans un appel de groupe ; `null` sinon. */
-  guestControls: GuestControls | null
+  groupControls: GroupCallControls | null
 }
 
 const CallContext = createContext<CallContextValue | null>(null)
@@ -55,7 +55,7 @@ interface CallProviderProps {
   title: string
   currentUserId: string
   isGuest?: boolean
-  guestControls?: GuestControls | null
+  groupControls?: GroupCallControls | null
   children: React.ReactNode
 }
 
@@ -66,7 +66,7 @@ export function CallProvider({
   title,
   currentUserId,
   isGuest = false,
-  guestControls = null,
+  groupControls = null,
   children,
 }: CallProviderProps) {
   const [session] = useState(() => new CallSession(socket))
@@ -93,7 +93,7 @@ export function CallProvider({
         setIsExpanded,
         join,
         isGuest,
-        guestControls,
+        groupControls,
       }}
     >
       {children}

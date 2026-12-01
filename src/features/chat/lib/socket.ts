@@ -143,8 +143,6 @@ interface ClientToServerEvents extends CallClientEvents, ScheduledClientEvents {
     emoji: ReactionEmoji | null
     atMs?: number
   }) => void
-  /** Retire un invité de l'appel du groupe (propriétaire et administrateurs). */
-  "call:remove-guest": (peerId: string, ack: (response: MessageActionAck) => void) => void
   /** Demande la parole en direct pour le vocal `id`. */
   "talkie:start": (payload: { id: string }, ack: (response: TalkStartAck) => void) => void
   /** Un morceau de voix (PCM 16 bits, 16 kHz, mono). */

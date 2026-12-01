@@ -1,6 +1,6 @@
 "use client"
 
-import { ArrowExpand01Icon, CallEnd01Icon, Mic01Icon, MicOff01Icon } from "@hugeicons/core-free-icons"
+import { ArrowExpand01Icon, CallEnd01Icon, LockIcon, Mic01Icon, MicOff01Icon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 import { AnimatePresence, motion } from "motion/react"
 import { transition, useTempoTransition } from "@animate-ui/react/utils/motion"
@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button"
 import { VoiceHalo } from "@/features/chat/components/voice-halo"
 import { getInitials } from "@/features/chat/lib/format"
 import { useElapsed } from "../hooks/use-elapsed"
-import { getLiveSince, isRinging, orderParticipants } from "../lib/participants"
+import { getLiveSince, isRinging, lockedMicExplanation, orderParticipants } from "../lib/participants"
 import { useCall } from "./call-provider"
 import { LiveDot } from "./live-dot"
 
@@ -53,6 +53,7 @@ export function CallMini() {
 
 function MiniCard() {
   const { call, session, isDirect, title, setIsExpanded } = useCall()
+  const lockedBy = call.isMuted ? call.micLockedBy : null
   const elapsed = useElapsed(getLiveSince(call.participants, isDirect))
   const status = isRinging(call.participants, isDirect) ? "Ça sonne…" : elapsed
   const noun = isDirect ? "l'appel" : "le direct"
@@ -98,12 +99,14 @@ function MiniCard() {
         size="icon-sm"
         role="switch"
         aria-checked={!call.isMuted}
-        aria-label="Micro"
-        disabled={call.status !== "joined"}
+        aria-label={lockedBy ? lockedMicExplanation(lockedBy) : "Micro"}
+        title={lockedBy ? lockedMicExplanation(lockedBy) : undefined}
+        disabled={call.status !== "joined" || lockedBy !== null}
         onClick={session.toggleMute}
-        className={call.isMuted ? "size-9 text-destructive" : "size-9"}
+        // Bloqué par le propriétaire ou un administrateur : un cadenas, toujours lisible.
+        className={call.isMuted ? "size-9 text-destructive disabled:opacity-100" : "size-9"}
       >
-        <HugeiconsIcon icon={call.isMuted ? MicOff01Icon : Mic01Icon} size={18} strokeWidth={1.8} />
+        <HugeiconsIcon icon={lockedBy ? LockIcon : call.isMuted ? MicOff01Icon : Mic01Icon} size={18} strokeWidth={1.8} />
       </Button>
       <Button
         variant="ghost"

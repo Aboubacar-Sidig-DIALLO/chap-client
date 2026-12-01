@@ -62,7 +62,7 @@ function IncomingCallBanner({ currentUserId }: { currentUserId: string }) {
 
 function Ringing({ call, onDismiss }: { call: IncomingCall; onDismiss: () => void }) {
   const dismiss = useEffectEvent(onDismiss)
-  const { conversation, startedBy } = call
+  const { conversation, by, reason } = call
 
   useEffect(() => {
     // Heures calmes : l'appel s'affiche, sans sonner.
@@ -78,7 +78,7 @@ function Ringing({ call, onDismiss }: { call: IncomingCall; onDismiss: () => voi
     }
   }, [call.id])
 
-  const firstName = startedBy.name.split(" ")[0]
+  const firstName = by.name.split(" ")[0]
   const isDirect = conversation.type === "direct"
 
   // Entre amis, refuser arrête l'appel chez lui aussi ; en groupe, on ignore simplement le direct.
@@ -90,12 +90,12 @@ function Ringing({ call, onDismiss }: { call: IncomingCall; onDismiss: () => voi
   return (
     <div className="flex items-center gap-3 rounded-3xl border bg-background/95 p-2.5 pl-3 shadow-xl backdrop-blur-lg">
       <VoiceHalo size={40} tone="voice" isBreathing className="shrink-0 rounded-full">
-        <span className="text-xs font-semibold">{getInitials(startedBy.name)}</span>
+        <span className="text-xs font-semibold">{getInitials(by.name)}</span>
       </VoiceHalo>
       <p className="min-w-0 flex-1 text-sm">
         <span className="block truncate">
           <strong className="font-semibold">{firstName}</strong>
-          {isDirect ? " vous appelle" : " lance un appel"}
+          {isDirect ? " vous appelle" : reason === "invited" ? " vous invite au direct" : " lance un appel"}
         </span>
         {conversation.type === "group" && (
           <span className="block truncate text-xs text-muted-foreground">dans « {conversation.groupName} »</span>

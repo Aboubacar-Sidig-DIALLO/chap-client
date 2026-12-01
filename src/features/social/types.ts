@@ -172,7 +172,10 @@ export interface SocialClientEvents {
 /** Invitation à rejoindre un appel qui vient de commencer. */
 export interface CallInvite {
   conversation: ConversationTarget
-  startedBy: PublicUser
+  /** Qui fait sonner : celui qui lance l'appel, ou qui vous y invite. */
+  by: PublicUser
+  /** `started` : l'appel commence ; `invited` : on vous fait venir dans le direct en cours. */
+  reason: "started" | "invited"
 }
 
 export interface CallChange {

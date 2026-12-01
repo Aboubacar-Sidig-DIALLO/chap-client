@@ -1,8 +1,11 @@
 import { createAudioMeter, type AudioMeter } from "@/components/voice-audio"
 import { closeAudioContext } from "@/lib/audio-context"
 import type { ReactionEmoji } from "@/features/chat/lib/config"
+import type { ChatUser } from "@/features/chat/types"
 import { listen } from "@/features/chat/lib/socket"
-import type { CallParticipant, CallReaction, CallSignal } from "../types"
+import { formatNameList } from "@/features/chat/lib/format"
+import { ACK_TIMEOUT_MS, ACTION_FAILED, settle } from "@/features/chat/lib/socket-ack"
+import type { CallModeration, CallParticipant, CallReaction, CallRingAck, CallSignal } from "../types"
 import type { CallSocket } from "./call-socket"
 import {
   CAMERA_CONSTRAINTS,
@@ -23,6 +26,12 @@ export interface FloatingReaction {
   emoji: ReactionEmoji
 }
 
+/** Ce qui vient de se passer, à dire sur la scène ; `tone` choisit son icône. */
+export interface CallNotice {
+  text: string
+  tone: "muted" | "unmuted" | "ringing" | "error"
+}
+
 /** Tout ce que l'interface affiche du direct ; remplacé (jamais modifié) à chaque changement. */
 export interface CallSnapshot {
   status: CallStatus
@@ -33,6 +42,11 @@ export interface CallSnapshot {
   /** Votre identifiant dans le direct. */
   selfId: string | null
   isMuted: boolean
+  /**
+   * Votre micro a été coupé par un propriétaire ou administrateur (qui) :
+   * seuls eux peuvent le réactiver. `null` : il est à vous.
+   */
+  micLockedBy: ChatUser | null
   /** Votre caméra, quand elle est allumée. */
   cameraStream: MediaStream | null
   /** Son et image de chaque autre participant. */
@@ -47,6 +61,11 @@ export interface CallSnapshot {
   isOwnNetworkWeak: boolean
   /** Dernier problème à expliquer (micro refusé, direct complet…). */
   error: string | null
+  /**
+   * Ce qui vient de se passer, à dire sur la scène (« Léa a coupé votre
+   * micro », « Micros coupés ») ; s'efface de lui-même.
+   */
+  notice: CallNotice | null
 }
 
 const INITIAL_SNAPSHOT: CallSnapshot = {
@@ -55,12 +74,14 @@ const INITIAL_SNAPSHOT: CallSnapshot = {
   isSynced: false,
   selfId: null,
   isMuted: false,
+  micLockedBy: null,
   cameraStream: null,
   remoteStreams: new Map(),
   reactions: [],
   weakPeerIds: new Set(),
   isOwnNetworkWeak: false,
   error: null,
+  notice: null,
 }
 
 const MEDIA_ERRORS = {
@@ -141,6 +162,10 @@ export class CallSession {
       "call:participants": this.handleParticipants,
       "call:signal": this.handleSignal,
       "call:reaction": this.handleReaction,
+      "call:muted": this.handleMuted,
+      "call:unmuted": this.handleUnmuted,
+      // Un propriétaire ou administrateur nous a retiré : on libère micro et caméra.
+      "call:removed": ({ by }: CallModeration) => this.reset(`${by.name} vous a retiré du direct`),
       // Entre amis, l'autre a raccroché ou refusé, ou personne n'a répondu.
       "call:ended": () => this.reset(null),
       // Le serveur nous a retiré du direct : on libère micro et caméra.
@@ -208,7 +233,8 @@ export class CallSession {
   }
 
   toggleMute = () => {
-    if (!this.micTrack) return
+    // Micro coupé par un propriétaire ou administrateur : seuls eux le réactivent.
+    if (!this.micTrack || (this.snapshot.micLockedBy && !this.micTrack.enabled)) return
     this.micTrack.enabled = !this.micTrack.enabled
     this.update({ isMuted: !this.micTrack.enabled })
     this.announceMedia()
@@ -252,11 +278,83 @@ export class CallSession {
 
   dismissError = () => this.update({ error: null })
 
+  dismissNotice = () => this.update({ notice: null })
+
+  // ── Gestion du direct (propriétaire et administrateurs) ─────────────────
+  // Le serveur revérifie chaque droit ; la réponse est l'erreur à afficher, ou `null`.
+
+  /** Coupe et bloque le micro d'un participant : lui ne pourra pas le rallumer. */
+  muteParticipant = (peerId: string) =>
+    new Promise<string | null>((resolve) =>
+      this.socket.timeout(ACK_TIMEOUT_MS).emit("call:mute", peerId, settle(resolve))
+    )
+
+  /** Réactive le micro bloqué d'un participant : il se rouvre chez lui. */
+  unmuteParticipant = (peerId: string) =>
+    new Promise<string | null>((resolve) =>
+      this.socket.timeout(ACK_TIMEOUT_MS).emit("call:unmute", peerId, settle(resolve))
+    )
+
+  /** Coupe et bloque tous les micros qu'on a le droit de gérer. */
+  muteAll = async () => {
+    const error = await new Promise<string | null>((resolve) =>
+      this.socket.timeout(ACK_TIMEOUT_MS).emit("call:mute-all", settle(resolve))
+    )
+    this.update({
+      notice: error
+        ? { text: error, tone: "error" }
+        : { text: "Micros coupés : vous seuls pouvez les réactiver", tone: "muted" },
+    })
+  }
+
+  /** Réactive tous les micros bloqués qu'on a le droit de gérer. */
+  unmuteAll = async () => {
+    const error = await new Promise<string | null>((resolve) =>
+      this.socket.timeout(ACK_TIMEOUT_MS).emit("call:unmute-all", settle(resolve))
+    )
+    this.update({
+      notice: error ? { text: error, tone: "error" } : { text: "Micros réactivés", tone: "unmuted" },
+    })
+  }
+
+  /**
+   * Fait sonner ces membres pour le direct en cours ; la scène dit chez qui
+   * ça sonne. Renvoie l'erreur à afficher, ou `null`.
+   */
+  ringMembers = async (members: { id: string; name: string }[]): Promise<string | null> => {
+    let ack: CallRingAck
+    try {
+      ack = await this.socket.timeout(ACK_TIMEOUT_MS).emitWithAck(
+        "call:ring",
+        members.map((member) => member.id)
+      )
+    } catch {
+      return ACTION_FAILED
+    }
+    if (!ack.ok) return ack.error
+
+    const names = members.filter((member) => ack.rungIds.includes(member.id)).map((member) => member.name)
+    this.update({ notice: { text: `Ça sonne chez ${formatNameList(names, 3)}`, tone: "ringing" } })
+    return null
+  }
+
+  /** Retire un participant du direct : il n'y revient pas tant qu'il dure. */
+  removeParticipant = (peerId: string) =>
+    new Promise<string | null>((resolve) =>
+      this.socket.timeout(ACK_TIMEOUT_MS).emit("call:remove", peerId, settle(resolve))
+    )
+
   // ── Signalisation ───────────────────────────────────────────────────────
 
   private handleParticipants = (participants: CallParticipant[]) => {
     this.update({ participants, isSynced: true })
     if (this.snapshot.status !== "joined") return
+
+    // Micro bloqué (en revenant, ou depuis un autre onglet) : il reste coupé ici aussi.
+    const self = participants.find((participant) => participant.peerId === this.snapshot.selfId)
+    const micLockedBy = self?.micLockedBy ?? null
+    if (micLockedBy?.id !== this.snapshot.micLockedBy?.id) this.update({ micLockedBy })
+    if (micLockedBy && this.micTrack?.enabled) this.silenceMic()
 
     // Ceux qui sont partis : on ferme leur liaison.
     const present = new Set(participants.map((participant) => participant.peerId))
@@ -272,6 +370,32 @@ export class CallSession {
     link.handleSignal(data).catch((error: unknown) => {
       console.error("Signal WebRTC rejeté", error)
     })
+  }
+
+  /** Un propriétaire ou administrateur a coupé notre micro : il l'est aussitôt, et le reste. */
+  private handleMuted = ({ by }: CallModeration) => {
+    if (!this.micTrack) return
+    this.update({ micLockedBy: by, notice: { text: `${by.name} a coupé votre micro`, tone: "muted" } })
+    this.silenceMic()
+  }
+
+  /** Un propriétaire ou administrateur a réactivé notre micro : il se rouvre, et redevient le nôtre. */
+  private handleUnmuted = ({ by }: CallModeration) => {
+    if (!this.micTrack) return
+    this.micTrack.enabled = true
+    this.update({
+      isMuted: false,
+      micLockedBy: null,
+      notice: { text: `${by.name} a réactivé votre micro`, tone: "unmuted" },
+    })
+    this.announceMedia()
+  }
+
+  private silenceMic() {
+    if (!this.micTrack) return
+    this.micTrack.enabled = false
+    this.update({ isMuted: true })
+    this.announceMedia()
   }
 
   private handleReaction = ({ peerId, emoji }: CallReaction) => {
@@ -403,12 +527,14 @@ export class CallSession {
       status: "idle",
       selfId: null,
       isMuted: false,
+      micLockedBy: null,
       cameraStream: null,
       remoteStreams: new Map(),
       reactions: [],
       weakPeerIds: new Set(),
       isOwnNetworkWeak: false,
       error,
+      notice: null,
     })
   }
 

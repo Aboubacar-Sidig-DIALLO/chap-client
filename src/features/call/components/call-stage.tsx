@@ -1,18 +1,32 @@
 "use client"
 
-import { ArrowShrink02Icon, UserAdd01Icon } from "@hugeicons/core-free-icons"
+import { useEffect, useState } from "react"
+import {
+  Alert02Icon,
+  CallRinging01Icon,
+  ArrowShrink02Icon,
+  Mic01Icon,
+  MicOff01Icon,
+  Mic02Icon,
+  UserAdd01Icon,
+} from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 import { AnimatePresence, motion } from "motion/react"
 import {
+  blur,
   ReducedMotionConfig,
   spring,
   transition,
   useTempoTransition,
 } from "@animate-ui/react/utils/motion"
-import { Button } from "@/components/ui/button"
+import { Button, buttonVariants } from "@/components/ui/button"
+import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu"
 import { Spinner } from "@/components/ui/spinner"
 import { useElapsed } from "../hooks/use-elapsed"
+import { AddToCallDialog } from "./add-to-call-dialog"
+import type { CallNotice } from "../lib/call-session"
 import {
+  canModerateCall,
   getLiveSince,
   getOrbSize,
   getParticipantStream,
@@ -24,9 +38,13 @@ import { useCall } from "./call-provider"
 import { LiveDot } from "./live-dot"
 import { ParticipantOrb } from "./participant-orb"
 
+/** Le temps de lire l'annonce de la scène (« Léa a coupé votre micro »). */
+const NOTICE_DURATION_MS = 4000
+
 /**
  * La scène de l'appel, par-dessus la conversation : les participants en orbes
  * vocaux (ou bulles vidéo), une lueur couleur « voix », et les commandes.
+ * Propriétaire et administrateurs y gèrent le direct : micros, participants.
  * Réduite, elle laisse place au mini-appel flottant.
  */
 export function CallStage() {
@@ -48,6 +66,7 @@ export function CallStage() {
             className="absolute inset-0 z-40 flex flex-col bg-background bg-[radial-gradient(120%_60%_at_50%_0%,color-mix(in_oklch,var(--voice)_16%,transparent),transparent_70%)] px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(1.25rem,env(safe-area-inset-bottom))]"
           >
             <StageHeader onMinimize={() => setIsExpanded(false)} />
+            <StageNotice />
 
             <div className="flex min-h-0 flex-1 items-center justify-center overflow-y-auto py-8">
               {call.status === "joining" ? (
@@ -68,24 +87,34 @@ export function CallStage() {
 }
 
 function StageHeader({ onMinimize }: { onMinimize: () => void }) {
-  const { isDirect, isGuest, guestControls, call } = useCall()
+  const { isDirect, isGuest, groupControls, call } = useCall()
+  const [isAddOpen, setIsAddOpen] = useState(false)
 
   return (
     <header className="flex items-center gap-1">
       <div className="mr-2 min-w-0 flex-1">{isDirect ? <DirectCallHeading /> : <GroupLiveHeading />}</div>
-      {/* Propriétaire ou administrateur : faire venir quelqu'un d'extérieur, le temps de l'appel. */}
-      {guestControls && !isDirect && (
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={guestControls.onInvite}
-          disabled={call.status !== "joined"}
-          className="h-10 text-voice"
-        >
-          <HugeiconsIcon icon={UserAdd01Icon} size={18} strokeWidth={1.8} data-icon="inline-start" />
-          Inviter
-        </Button>
+      {/* Propriétaire ou administrateur : faire venir les autres membres, ou quelqu'un d'extérieur. */}
+      {groupControls && !isDirect && (
+        <>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => setIsAddOpen(true)}
+            disabled={call.status !== "joined"}
+            className="h-10 text-voice"
+          >
+            <HugeiconsIcon icon={UserAdd01Icon} size={18} strokeWidth={1.8} data-icon="inline-start" />
+            Ajouter
+          </Button>
+          <AddToCallDialog
+            groupId={groupControls.groupId}
+            open={isAddOpen}
+            onOpenChange={setIsAddOpen}
+            onInviteGuest={groupControls.onInviteGuest}
+          />
+        </>
       )}
+      {!isDirect && <MicrophonesMenu />}
       {/* Un invité n'a pas de conversation à laquelle revenir : l'appel est tout ce qu'il voit. */}
       {!isGuest && (
         <Button
@@ -99,6 +128,44 @@ function StageHeader({ onMinimize }: { onMinimize: () => void }) {
         </Button>
       )}
     </header>
+  )
+}
+
+/**
+ * Propriétaire ou administrateur : tous les micros qu'il a la main sur, d'un
+ * geste. Couper les bloque (eux seuls pourront les réactiver) ; réactiver
+ * les rouvre. N'apparaît que s'il y a quelqu'un à gérer.
+ */
+function MicrophonesMenu() {
+  const { call, session } = useCall()
+  const myRole = call.participants.find((participant) => participant.peerId === call.selfId)?.role
+  const managed = call.participants.filter((participant) => canModerateCall(myRole, participant.role))
+  if (managed.length === 0) return null
+
+  const canMute = managed.some((participant) => !participant.micLockedBy)
+  const canUnmute = managed.some((participant) => participant.micLockedBy)
+
+  return (
+    <Menu>
+      <MenuTrigger
+        aria-label="Gérer les micros du direct"
+        title="Gérer les micros"
+        disabled={call.status !== "joined"}
+        className={buttonVariants({ variant: "ghost", size: "icon", className: "size-10 data-popup-open:bg-muted" })}
+      >
+        <HugeiconsIcon icon={Mic02Icon} size={20} strokeWidth={1.8} />
+      </MenuTrigger>
+      <MenuContent align="end">
+        <MenuItem onClick={() => void session.muteAll()} disabled={!canMute}>
+          <HugeiconsIcon icon={MicOff01Icon} strokeWidth={2} />
+          Couper tous les micros
+        </MenuItem>
+        <MenuItem onClick={() => void session.unmuteAll()} disabled={!canUnmute}>
+          <HugeiconsIcon icon={Mic01Icon} strokeWidth={2} />
+          Réactiver tous les micros
+        </MenuItem>
+      </MenuContent>
+    </Menu>
   )
 }
 
@@ -139,9 +206,57 @@ function GroupLiveHeading() {
   )
 }
 
+/**
+ * Ce qui vient de se passer, en haut de la scène (« Léa a coupé votre
+ * micro ») : lu par les lecteurs d'écran, il s'efface de lui-même.
+ */
+const NOTICE_ICONS: Record<CallNotice["tone"], typeof MicOff01Icon> = {
+  muted: MicOff01Icon,
+  unmuted: Mic01Icon,
+  ringing: CallRinging01Icon,
+  error: Alert02Icon,
+}
+
+function StageNotice() {
+  const { call, session } = useCall()
+  const swap = useTempoTransition(transition.swap)
+
+  useEffect(() => {
+    if (!call.notice) return
+    const timer = setTimeout(session.dismissNotice, NOTICE_DURATION_MS)
+    return () => clearTimeout(timer)
+  }, [call.notice, session])
+
+  return (
+    <div role="status" className="pointer-events-none absolute inset-x-0 top-[calc(max(0.75rem,env(safe-area-inset-top))+3.5rem)] z-10 flex justify-center px-4">
+      <AnimatePresence>
+        {call.notice && (
+          <motion.p
+            key={call.notice.text}
+            initial={{ opacity: 0, y: -6, filter: blur.icon }}
+            animate={{ opacity: 1, y: 0, filter: "blur(0px)", transition: swap }}
+            exit={{ opacity: 0, y: -6, filter: blur.icon, transition: swap }}
+            className="flex items-center gap-2 rounded-full border bg-background/90 px-3.5 py-2 text-sm shadow-md backdrop-blur"
+          >
+            <HugeiconsIcon
+              icon={NOTICE_ICONS[call.notice.tone]}
+              size={15}
+              strokeWidth={2}
+              aria-hidden
+              className={call.notice.tone === "error" ? "text-destructive" : "text-muted-foreground"}
+            />
+            {call.notice.text}
+          </motion.p>
+        )}
+      </AnimatePresence>
+    </div>
+  )
+}
+
 function Participants() {
-  const { call, session, guestControls } = useCall()
+  const { call, session, isDirect } = useCall()
   const participants = orderParticipants(call.participants, call.selfId)
+  const myRole = participants.find((participant) => participant.peerId === call.selfId)?.role
   const size = getOrbSize(participants.length)
   const pop = useTempoTransition(spring.pop)
   const move = useTempoTransition(spring.reflow)
@@ -169,9 +284,13 @@ function Participants() {
               isNetworkWeak={
                 participant.peerId === call.selfId ? call.isOwnNetworkWeak : call.weakPeerIds.has(participant.peerId)
               }
-              onRemove={
-                guestControls && participant.user.isGuest
-                  ? () => guestControls.onRemove(participant.peerId)
+              moderation={
+                !isDirect && participant.peerId !== call.selfId && canModerateCall(myRole, participant.role)
+                  ? {
+                      onMute: () => session.muteParticipant(participant.peerId),
+                      onUnmute: () => session.unmuteParticipant(participant.peerId),
+                      onRemove: () => session.removeParticipant(participant.peerId),
+                    }
                   : undefined
               }
             />

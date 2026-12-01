@@ -87,7 +87,6 @@ export function ChatRoom({
     removeAttachment,
     extendVoice,
     openViewOnce,
-    removeCallGuest,
   } = useChat(currentUser, conversation, { onUnauthorized: onSessionExpired })
   const attachments = useAttachmentDrafts()
   const router = useRouter()
@@ -123,11 +122,11 @@ export function ChatRoom({
           onOpenDetails: () => setIsGroupInfoOpen(true),
         }
 
-  // Propriétaire et administrateurs d'un groupe : inviter quelqu'un d'extérieur
-  // à l'appel, le temps de l'appel, et l'en retirer (le serveur revérifie).
-  const guestControls =
+  // Propriétaire et administrateurs d'un groupe : faire venir les autres membres
+  // dans l'appel, ou quelqu'un d'extérieur le temps de l'appel (le serveur revérifie).
+  const groupControls =
     conversation.type === "group" && rights.moderate
-      ? { onInvite: () => setIsGuestInviteOpen(true), onRemove: removeCallGuest }
+      ? { groupId: conversation.groupId, onInviteGuest: () => setIsGuestInviteOpen(true) }
       : null
 
   return (
@@ -137,10 +136,10 @@ export function ChatRoom({
       isDirect={isDirect}
       title={title}
       currentUserId={currentUser.id}
-      guestControls={guestControls}
+      groupControls={groupControls}
     >
       {autoJoinCall && <AutoJoinCall onHandled={onAutoJoinHandled} />}
-      {conversation.type === "group" && guestControls && (
+      {conversation.type === "group" && groupControls && (
         <GuestInviteDialog
           groupId={conversation.groupId}
           groupName={title}
