@@ -9,6 +9,7 @@ import type {
   GroupVisibility,
   JoinStatus,
   SearchResult,
+  UnreadConversation,
 } from "../types"
 
 /** Appels à l'API sociale (`sse/src/social`). */
@@ -17,6 +18,9 @@ export const socialApi = {
     apiFetch<SearchResult[]>(`/users/search?q=${encodeURIComponent(query)}`, { signal }),
 
   getFriends: () => apiFetch<FriendsOverview>("/friends"),
+
+  /** Messages pas encore vus, par conversation, y compris ceux reçus hors ligne. */
+  getUnread: () => apiFetch<UnreadConversation[]>("/conversations/unread"),
 
   /** Envoie une demande, ou accepte celle reçue. */
   addFriend: (userId: string) =>

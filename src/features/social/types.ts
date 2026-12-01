@@ -255,6 +255,17 @@ export interface MessageNotice {
   expiresAt: string
 }
 
+/** Les messages pas encore vus d'une conversation, même reçus pendant votre absence. */
+export interface UnreadConversation {
+  /** L'ami qui vous a écrit, ou le groupe. */
+  conversation: { type: "direct"; userId: string } | { type: "group"; groupId: string }
+  messages: {
+    id: string
+    /** Date ISO 8601 à laquelle le message disparaît. */
+    expiresAt: string
+  }[]
+}
+
 /** Un message annoncé a été retiré par son auteur ou supprimé par un modérateur. */
 export interface MessageRemovedNotice {
   conversation: ConversationTarget

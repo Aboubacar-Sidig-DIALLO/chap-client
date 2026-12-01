@@ -1,5 +1,8 @@
+import { conversationKey, type UnreadConversation } from "../types"
+
 /**
- * Messages non lus de chaque conversation, reçus sur l'accueil. On garde les
+ * Messages non lus de chaque conversation : ceux que le serveur sait non vus
+ * (même reçus pendant l'absence), puis ceux qui arrivent en direct. On garde les
  * messages eux-mêmes (et non un simple nombre) : un message retiré, supprimé
  * ou expiré est décompté exactement, sans doublon ni total négatif.
  *
@@ -15,6 +18,24 @@ export interface UnreadMessage {
 
 /** Par conversation (voir `conversationKey`). */
 export type UnreadByConversation = Readonly<Record<string, readonly UnreadMessage[]>>
+
+/**
+ * Les non-lus tels que les connaît le serveur, qui fait foi : ce qui a été lu
+ * ailleurs (autre onglet, autre appareil) disparaît. `openKey` : la
+ * conversation ouverte à l'écran, lue sur place, ne compte pas.
+ */
+export function fromServer(
+  conversations: readonly UnreadConversation[],
+  openKey: string | null
+): UnreadByConversation {
+  const unread: Record<string, readonly UnreadMessage[]> = {}
+  for (const { conversation, messages } of conversations) {
+    const key = conversationKey(conversation)
+    if (key === openKey) continue
+    unread[key] = messages.map((message) => ({ id: message.id, expiresAt: Date.parse(message.expiresAt) }))
+  }
+  return unread
+}
 
 export function countUnread(unread: UnreadByConversation, key: string) {
   return unread[key]?.length ?? 0

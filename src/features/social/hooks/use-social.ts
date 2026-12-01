@@ -10,9 +10,11 @@ import {
   addUnread,
   clearUnread,
   countUnread,
+  fromServer,
   removeUnread,
   withoutExpired,
   type UnreadByConversation,
+  type UnreadMessage,
 } from "../lib/unread"
 import {
   conversationKey,
@@ -28,14 +30,21 @@ import { useSocialEvents } from "./use-social-events"
 
 const CONNECTION_ERROR = "Connexion au serveur impossible. Nouvel essai en cours…"
 
-/** Amis, groupes et invitations de groupe reçues, chargés en parallèle. */
+/** Amis, groupes, invitations de groupe reçues et messages non lus, chargés en parallèle. */
 async function fetchSocial() {
-  const [overview, groups, invitations] = await Promise.all([
+  const [overview, groups, invitations, unread] = await Promise.all([
     socialApi.getFriends(),
     socialApi.getGroups(),
     socialApi.getGroupInvitations(),
+    socialApi.getUnread(),
   ])
-  return { overview, groups, invitations }
+  return { overview, groups, invitations, unread }
+}
+
+/** Un message annoncé en direct, à compter dans cette conversation. */
+interface LiveUnread {
+  key: string
+  message: UnreadMessage
 }
 
 /** Ce qui peut être annoncé sur l'accueil : un événement social ou un nouveau message. */
@@ -61,8 +70,18 @@ export function useSocial(activeKey: string | null = null) {
   const [invitations, setInvitations] = useState<GroupInvitation[]>([])
   const [error, setError] = useState<string | null>(null)
   const [announced, setAnnounced] = useState<AnnouncedNotice | null>(null)
-  /** Messages reçus depuis l'arrivée sur l'accueil, par conversation (voir `conversationKey`). */
+  /**
+   * Messages non lus, par conversation (voir `conversationKey`) : ceux reçus
+   * pendant l'absence, chargés à la connexion, puis ceux qui arrivent en direct.
+   */
   const [unread, setUnread] = useState<UnreadByConversation>({})
+  /** La conversation ouverte, lue à jour au retour d'un chargement. */
+  const activeKeyRef = useRef(activeKey)
+  useEffect(() => {
+    activeKeyRef.current = activeKey
+  })
+  /** Messages annoncés en direct pendant le chargement en cours : la réponse a pu les manquer. */
+  const liveDuringLoadRef = useRef<LiveUnread[]>([])
   // Ouvrir une conversation la marque comme lue (état ajusté pendant le rendu).
   const [openedKey, setOpenedKey] = useState(activeKey)
   if (activeKey !== openedKey) {
@@ -84,12 +103,21 @@ export function useSocial(activeKey: string | null = null) {
 
   async function reload() {
     const load = ++latestLoadRef.current
+    liveDuringLoadRef.current = []
     try {
       const data = await fetchSocial()
       if (load !== latestLoadRef.current) return
       setOverview(data.overview)
       setGroups(data.groups)
       setInvitations(data.invitations)
+      // Le serveur fait foi ; s'y ajoutent les messages annoncés pendant le chargement.
+      const live = liveDuringLoadRef.current
+      setUnread(
+        live.reduce(
+          (current, { key, message }) => addUnread(current, key, message),
+          fromServer(data.unread, activeKeyRef.current)
+        )
+      )
       setError(null)
     } catch (loadError) {
       if (load === latestLoadRef.current) setError(getErrorMessage(loadError))
@@ -112,11 +140,13 @@ export function useSocial(activeKey: string | null = null) {
       const key = conversationKey(notice.conversation)
       if (key === activeKey) return
       const message = { id: notice.messageId, expiresAt: Date.parse(notice.expiresAt) }
+      liveDuringLoadRef.current.push({ key, message })
       setUnread((current) => addUnread(current, key, message))
       announce({ type: "message", ...notice })
     },
     // Retiré par son auteur (ou supprimé) avant d'être lu : décompté, et son annonce s'efface.
     onMessageRemoved: ({ conversation, messageId }) => {
+      liveDuringLoadRef.current = liveDuringLoadRef.current.filter((item) => item.message.id !== messageId)
       setUnread((current) => removeUnread(current, conversationKey(conversation), messageId))
       setAnnounced((current) =>
         current?.notice.type === "message" && current.notice.messageId === messageId ? null : current
