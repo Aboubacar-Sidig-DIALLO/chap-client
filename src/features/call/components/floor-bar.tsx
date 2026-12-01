@@ -23,7 +23,7 @@ import { UserAvatar } from "@/features/chat/components/user-avatar"
 import { VoiceHalo } from "@/features/chat/components/voice-halo"
 import { getInitials } from "@/features/chat/lib/format"
 import { cn } from "@/lib/utils"
-import { canModerateCall, floorStatusOf } from "../lib/participants"
+import { callAuthorityOf, canModerateCall, floorStatusOf, managesCall } from "../lib/participants"
 import type { CallFloor, CallParticipant } from "../types"
 import { useCall } from "./call-provider"
 
@@ -61,8 +61,9 @@ function FloorCard({ floor }: { floor: CallFloor }) {
   const { call, currentUserId } = useCall()
   const byUserId = new Map(call.participants.map((participant) => [participant.user.id, participant]))
   const speaker = floor.speakerId ? byUserId.get(floor.speakerId) : undefined
-  const myRole = byUserId.get(currentUserId)?.role
-  const isManager = myRole === "owner" || myRole === "admin"
+  // L'hôte gère la parole, sauf si le propriétaire ou un administrateur est là.
+  const myRole = callAuthorityOf(call.participants, currentUserId)
+  const isManager = managesCall(myRole)
   const waiting = floor.queue.length
   // Quelqu'un d'autre parle, et l'on a la main sur lui : on peut lui retirer la parole.
   const canRevoke =

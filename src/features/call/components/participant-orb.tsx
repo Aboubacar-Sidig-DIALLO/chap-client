@@ -11,6 +11,7 @@ import {
   SignalLow01Icon,
   UserIcon,
   UserRemove01Icon,
+  UserStar01Icon,
 } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 import { AnimatePresence, motion } from "motion/react"
@@ -54,14 +55,16 @@ interface ParticipantOrbProps {
   moderation?: ParticipantModeration
   /** Tour de parole : il parle, ou il attend son tour (avec son rang). */
   floorStatus?: FloorStatus
+  /** L'hôte gère le direct (ni propriétaire ni administrateur présents). */
+  isManagingHost?: boolean
 }
 
 /** Ce qu'un propriétaire ou administrateur peut faire d'un participant ; chaque action renvoie l'erreur à afficher, ou `null`. */
 export interface ParticipantModeration {
   /** Coupe et bloque son micro : lui ne pourra pas le rallumer. */
   onMute: () => Promise<string | null>
-  /** Réactive son micro bloqué. */
-  onUnmute: () => Promise<string | null>
+  /** Réactive son micro bloqué ; absent s'il a été coupé de plus haut que soi. */
+  onUnmute?: () => Promise<string | null>
   onRemove: () => Promise<string | null>
   /** Il a la parole (tour de parole) : la lui retirer, elle passe au suivant. */
   onRevokeFloor?: () => void
@@ -82,6 +85,7 @@ export function ParticipantOrb({
   isNetworkWeak = false,
   moderation,
   floorStatus = null,
+  isManagingHost = false,
 }: ParticipantOrbProps) {
   const { user, audio, video, role } = participant
   const isMuted = !audio
@@ -98,7 +102,7 @@ export function ParticipantOrb({
 
   return (
     <figure
-      aria-label={`${name}${floorStatus?.kind === "speaking" ? ", a la parole" : floorStatus?.kind === "waiting" ? `, ${floorStatus.position}${floorStatus.position === 1 ? "er" : "e"} à demander la parole` : ""}${role === "owner" ? ", propriétaire du groupe" : ""}${user.isGuest ? ", invité" : ""}${lockedBy ? `, micro coupé par ${lockedBy.name}` : isMuted ? ", micro coupé" : ""}${video ? ", caméra allumée" : ""}${isNetworkWeak ? ", réseau faible" : ""}`}
+      aria-label={`${name}${floorStatus?.kind === "speaking" ? ", a la parole" : floorStatus?.kind === "waiting" ? `, ${floorStatus.position}${floorStatus.position === 1 ? "er" : "e"} à demander la parole` : ""}${role === "owner" ? ", propriétaire du groupe" : role === "host" ? ", hôte du direct" : ""}${user.isGuest ? ", invité" : ""}${lockedBy ? `, micro coupé par ${lockedBy.name}` : isMuted ? ", micro coupé" : ""}${video ? ", caméra allumée" : ""}${isNetworkWeak ? ", réseau faible" : ""}`}
       className="relative flex flex-col items-center gap-3"
     >
       <div className="relative">
@@ -122,14 +126,17 @@ export function ParticipantOrb({
 
         {/* Le propriétaire : une couronne en haut de l'orbe (nul ne le gère : pas de menu à cette place). */}
         {role === "owner" && <OwnerCrown />}
+        {/* L'hôte : son étoile à la même place ; son menu, s'il en a un, passe en bas à gauche. */}
+        {role === "host" && <HostStar isManaging={isManagingHost} />}
 
         {moderation && (
           <ModerationMenu
+            placement={role === "host" ? "bottom" : "top"}
             name={user.name}
             isMuted={isMuted}
-            isLocked={lockedBy !== null}
+            lockedBy={lockedBy?.name ?? null}
             onMute={() => perform(moderation.onMute)}
-            onUnmute={() => perform(moderation.onUnmute)}
+            onUnmute={moderation.onUnmute && (() => perform(moderation.onUnmute!))}
             onRemove={() => perform(moderation.onRemove)}
             onRevokeFloor={floorStatus?.kind === "speaking" ? moderation.onRevokeFloor : undefined}
           />
@@ -141,11 +148,8 @@ export function ParticipantOrb({
 
       <figcaption className="flex max-w-full flex-col items-center gap-1">
         <span className="max-w-full truncate text-sm font-medium">{name}</span>
-        {role === "guest" ? (
-          <GuestBadge />
-        ) : (
-          role === "admin" && <RoleBadge role={role} className="px-1.5 text-[11px]" />
-        )}
+        {role === "guest" && <GuestBadge />}
+        {role === "admin" && <RoleBadge role={role} className="px-1.5 text-[11px]" />}
         <WeakNetworkBadge isShown={isNetworkWeak} name={isSelf ? null : user.name} />
         {error && (
           <span role="alert" className="max-w-40 text-center text-[11px] text-destructive">
@@ -234,6 +238,29 @@ function OwnerCrown() {
 }
 
 /**
+ * L'hôte (qui a lancé l'appel), en haut à droite de son orbe comme la
+ * couronne. Il gère le direct en l'absence du propriétaire et des
+ * administrateurs ; sinon, l'icône s'estompe : la main est à eux.
+ */
+function HostStar({ isManaging }: { isManaging: boolean }) {
+  return (
+    <span
+      title={
+        isManaging
+          ? "Hôte : a lancé l’appel et gère le direct en l’absence du propriétaire et des administrateurs"
+          : "Hôte : a lancé l’appel ; le propriétaire ou un administrateur gère le direct"
+      }
+      className={cn(
+        "absolute top-[4%] right-[4%] grid size-8 place-items-center rounded-full bg-background shadow-md transition-colors",
+        isManaging ? "text-voice" : "text-muted-foreground"
+      )}
+    >
+      <HugeiconsIcon icon={UserStar01Icon} size={16} strokeWidth={2} aria-hidden />
+    </span>
+  )
+}
+
+/**
  * Micro coupé, sur le bord de l'orbe. Coupé par le propriétaire ou un
  * administrateur : un cadenas le dit, et qui l'a fait.
  */
@@ -252,12 +279,15 @@ function MutedPill({ lockedBy }: { lockedBy: string | null }) {
 }
 
 interface ModerationMenuProps {
+  /** En haut à droite ; en bas à gauche quand cette place porte déjà l'étoile de l'hôte. */
+  placement: "top" | "bottom"
   name: string
   isMuted: boolean
-  /** Coupé par le propriétaire ou un administrateur. */
-  isLocked: boolean
+  /** Qui a bloqué son micro, s'il l'est. */
+  lockedBy: string | null
   onMute: () => void
-  onUnmute: () => void
+  /** Absent : coupé de plus haut que soi, on ne peut pas le réactiver. */
+  onUnmute?: () => void
   onRemove: () => void
   /** Il a la parole : la lui retirer. */
   onRevokeFloor?: () => void
@@ -268,7 +298,16 @@ interface ModerationMenuProps {
  * son micro (bloqué : lui ne peut plus le rallumer), le réactiver, ou le
  * retirer du direct (confirmé, il n'y revient pas tant qu'il dure).
  */
-function ModerationMenu({ name, isMuted, isLocked, onMute, onUnmute, onRemove, onRevokeFloor }: ModerationMenuProps) {
+function ModerationMenu({
+  placement,
+  name,
+  isMuted,
+  lockedBy,
+  onMute,
+  onUnmute,
+  onRemove,
+  onRevokeFloor,
+}: ModerationMenuProps) {
   const [isConfirmOpen, setIsConfirmOpen] = useState(false)
 
   return (
@@ -276,7 +315,11 @@ function ModerationMenu({ name, isMuted, isLocked, onMute, onUnmute, onRemove, o
       <Menu>
         <MenuTrigger
           aria-label={`Gérer ${name} dans le direct`}
-          className="press absolute top-[4%] right-[4%] grid size-8 place-items-center rounded-full bg-background text-muted-foreground shadow-md outline-none transition-colors hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 data-popup-open:text-foreground"
+          className={cn(
+            "absolute",
+            placement === "top" ? "top-[4%] right-[4%]" : "bottom-[4%] left-[4%]",
+            "press grid size-8 place-items-center rounded-full bg-background text-muted-foreground shadow-md outline-none transition-colors hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 data-popup-open:text-foreground"
+          )}
         >
           <HugeiconsIcon icon={MoreHorizontalIcon} size={16} strokeWidth={2.2} />
         </MenuTrigger>
@@ -288,10 +331,10 @@ function ModerationMenu({ name, isMuted, isLocked, onMute, onUnmute, onRemove, o
               Retirer la parole
             </MenuItem>
           )}
-          {isLocked ? (
-            <MenuItem onClick={onUnmute}>
-              <HugeiconsIcon icon={Mic01Icon} strokeWidth={2} />
-              Réactiver son micro
+          {lockedBy !== null ? (
+            <MenuItem onClick={onUnmute} disabled={!onUnmute}>
+              <HugeiconsIcon icon={onUnmute ? Mic01Icon : LockIcon} strokeWidth={2} />
+              {onUnmute ? "Réactiver son micro" : `Micro coupé par ${lockedBy}`}
             </MenuItem>
           ) : (
             // Déjà coupé par lui : le bloquer l'empêche de le rallumer.

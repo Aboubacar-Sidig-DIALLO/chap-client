@@ -10,16 +10,26 @@ export interface CallMedia {
   video: boolean
 }
 
-/** Place de chacun dans un appel de groupe : son rôle, ou invité (extérieur). */
-export type CallRole = GroupRole | "guest"
+/**
+ * Place de chacun dans un appel de groupe : son rôle dans le groupe, hôte (le
+ * simple membre qui a lancé l'appel), ou invité (extérieur).
+ */
+export type CallRole = GroupRole | "host" | "guest"
+
+/** Ceux qui peuvent gérer un direct, du plus haut au plus bas. */
+export type CallManagerRole = "owner" | "admin" | "host"
 
 /** Participant au direct. `peerId` désigne sa connexion (un onglet). */
 export interface CallParticipant extends CallMedia {
   peerId: string
   user: ChatUser
-  /** Qui peut couper son micro ou le retirer (`canModerateCall`). Entre amis : `member`. */
+  /**
+   * Qui peut couper son micro ou le retirer (`canModerateCall`). L'hôte n'a
+   * la main qu'en l'absence du propriétaire et des administrateurs
+   * (`callAuthority`). Entre amis : `member`.
+   */
   role: CallRole
-  /** Micro coupé par un propriétaire ou administrateur (qui) : seuls eux le réactivent. */
+  /** Micro coupé par qui gère le direct (qui) : seuls eux, pas moins haut, le réactivent. */
   micLockedBy: ChatUser | null
   /** Date ISO 8601 d'arrivée dans le direct. */
   joinedAt: string

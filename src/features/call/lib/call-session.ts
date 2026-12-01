@@ -12,6 +12,7 @@ import {
   MICROPHONE_CONSTRAINTS,
   REACTION_LIFETIME_MS,
 } from "./config"
+import { callAuthorityOf } from "./participants"
 import { LinkQuality, QUALITY_INTERVAL_MS } from "./link-quality"
 import { PeerLink } from "./peer-link"
 
@@ -29,7 +30,7 @@ export interface FloatingReaction {
 /** Ce qui vient de se passer, à dire sur la scène ; `tone` choisit son icône. */
 export interface CallNotice {
   text: string
-  tone: "muted" | "unmuted" | "ringing" | "floor" | "error"
+  tone: "muted" | "unmuted" | "ringing" | "floor" | "host" | "error"
 }
 
 /** Tout ce que l'interface affiche du direct ; remplacé (jamais modifié) à chaque changement. */
@@ -395,6 +396,7 @@ export class CallSession {
   // ── Signalisation ───────────────────────────────────────────────────────
 
   private handleParticipants = (participants: CallParticipant[]) => {
+    const wasManaging = this.isManagingHost(this.snapshot.participants)
     this.update({ participants, isSynced: true })
     // Appel terminé : un prochain repart de zéro, pour tout le monde.
     if (participants.length === 0 && (this.snapshot.removedBy || this.snapshot.readmittedBy)) {
@@ -408,11 +410,29 @@ export class CallSession {
     if (micLockedBy?.id !== this.snapshot.micLockedBy?.id) this.update({ micLockedBy })
     this.enforceMicRules()
 
+    // Hôte : on sait quand on prend la main sur le direct, et quand on la rend.
+    const isManaging = this.isManagingHost(participants)
+    if (self?.role === "host" && isManaging !== wasManaging) {
+      this.update({
+        notice: {
+          text: isManaging
+            ? "Vous êtes l’hôte : vous gérez le direct"
+            : "Le propriétaire ou un administrateur est là : il gère le direct",
+          tone: "host",
+        },
+      })
+    }
+
     // Ceux qui sont partis : on ferme leur liaison.
     const present = new Set(participants.map((participant) => participant.peerId))
     for (const peerId of this.links.keys()) {
       if (!present.has(peerId)) this.disconnect(peerId)
     }
+  }
+
+  /** Êtes-vous l'hôte, et le gérez-vous (ni propriétaire ni administrateur présents) ? */
+  private isManagingHost(participants: CallParticipant[]) {
+    return callAuthorityOf(participants, this.selfUserId()) === "host"
   }
 
   private handleSignal = ({ peerId, data }: CallSignal) => {

@@ -1,6 +1,6 @@
 import type { ChatUser } from "@/features/chat/types"
 import type { CallSnapshot } from "./call-session"
-import type { CallParticipant, CallRole } from "../types"
+import type { CallManagerRole, CallParticipant, CallRole } from "../types"
 
 /** « Léa », ou « Paul (invité) » pour une personne extérieure au groupe. */
 export function participantName(user: ChatUser) {
@@ -43,17 +43,46 @@ export function getParticipantStream(call: CallSnapshot, peerId: string) {
   return peerId === call.selfId ? call.cameraStream : (call.remoteStreams.get(peerId) ?? null)
 }
 
-const CALL_RANK: Record<CallRole, number> = { guest: 0, member: 1, admin: 2, owner: 3 }
+/*
+ * Qui gère le direct : propriétaire, puis administrateurs, puis hôte. Mêmes
+ * règles que le serveur (`sse/src/social/group-rights.ts`), qui les revérifie
+ * à chaque fois : ici, elles ne servent qu'à montrer les bonnes actions.
+ */
+
+const CALL_RANK: Record<CallRole, number> = { guest: 0, member: 1, host: 2, admin: 3, owner: 4 }
+
+export function managesCall(role: CallRole | undefined): role is CallManagerRole {
+  return role === "owner" || role === "admin" || role === "host"
+}
 
 /**
- * Pendant un direct de groupe, `actor` peut-il couper le micro de `target`
- * ou le retirer ? Propriétaire et administrateurs seulement, jamais sur plus
- * haut ou égal. Même règle que le serveur (`sse/src/social/group-rights.ts`),
- * qui la revérifie à chaque fois : ici, elle ne sert qu'à montrer les actions.
+ * Le rôle qui donne la main sur le direct à `userId`, selon qui y est :
+ * l'hôte ne le gère qu'en l'absence du propriétaire et des administrateurs.
  */
+export function callAuthorityOf(participants: CallParticipant[], userId: string | undefined): CallRole | undefined {
+  const role = participants.find((participant) => participant.user.id === userId)?.role
+  if (role !== "host") return role
+  const managerIsHere = participants.some((participant) => participant.role === "owner" || participant.role === "admin")
+  return managerIsHere ? "member" : role
+}
+
+/** `actor` peut-il couper le micro de `target` ou le retirer ? Jamais sur plus haut ou égal. */
 export function canModerateCall(actor: CallRole | undefined, target: CallRole) {
-  if (actor !== "owner" && actor !== "admin") return false
-  return CALL_RANK[actor] > CALL_RANK[target]
+  return managesCall(actor) && CALL_RANK[actor] > CALL_RANK[target]
+}
+
+/**
+ * `actor` peut-il défaire ce qu'a décidé `author` (micro bloqué, tour de
+ * parole) ? Pas s'il est moins haut. Auteur parti : on ne connaît plus son
+ * rôle, on laisse faire (le serveur tranche).
+ */
+export function canOverrule(actor: CallRole | undefined, author: CallRole | undefined) {
+  return managesCall(actor) && (author === undefined || CALL_RANK[actor] >= CALL_RANK[author])
+}
+
+/** Le rôle actuel de `user` dans le direct, s'il y est encore. */
+export function roleInCall(participants: CallParticipant[], user: ChatUser): CallRole | undefined {
+  return participants.find((participant) => participant.user.id === user.id)?.role
 }
 
 /** Pourquoi la touche micro ne répond pas : un libellé court, et une phrase. */
@@ -63,8 +92,8 @@ export interface MicRestriction {
 }
 
 /**
- * Votre micro est coupé et vous ne pouvez pas le rallumer : coupé par le
- * propriétaire ou un administrateur, ou ce n'est pas votre tour de parole.
+ * Votre micro est coupé et vous ne pouvez pas le rallumer : coupé par qui
+ * gère le direct, ou ce n'est pas votre tour de parole.
  * `null` : la touche est à vous.
  */
 export function micRestriction(call: CallSnapshot, userId: string): MicRestriction | null {
@@ -72,7 +101,7 @@ export function micRestriction(call: CallSnapshot, userId: string): MicRestricti
   if (call.micLockedBy) {
     return {
       label: "Micro bloqué",
-      explanation: `${call.micLockedBy.name} a coupé votre micro : seuls le propriétaire ou un administrateur peuvent le réactiver`,
+      explanation: `${call.micLockedBy.name} a coupé votre micro : seul qui gère le direct peut le réactiver`,
     }
   }
   if (call.floor && call.floor.speakerId !== userId) {

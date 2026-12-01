@@ -10,6 +10,7 @@ import {
   MicOff01Icon,
   Mic02Icon,
   UserAdd01Icon,
+  UserStar01Icon,
 } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 import { AnimatePresence, motion } from "motion/react"
@@ -29,14 +30,19 @@ import { AddToCallDialog } from "./add-to-call-dialog"
 import { DirectCallView } from "./direct-call-view"
 import { FloorBar } from "./floor-bar"
 import type { CallNotice } from "../lib/call-session"
+import type { ChatUser } from "@/features/chat/types"
 import {
+  callAuthorityOf,
   canModerateCall,
+  canOverrule,
   getLiveSince,
   getOrbSize,
   floorStatusOf,
   getParticipantStream,
   isRinging,
+  managesCall,
   orderParticipants,
+  roleInCall,
 } from "../lib/participants"
 import { CallControls } from "./call-controls"
 import { useCall } from "./call-provider"
@@ -146,19 +152,23 @@ function StageHeader({ onMinimize }: { onMinimize: () => void }) {
 }
 
 /**
- * Propriétaire ou administrateur : la parole dans le direct. Tous les micros
- * qu'il a la main sur, d'un geste (couper les bloque, réactiver les rouvre),
- * et le tour de parole : une seule personne parle à la fois.
+ * Qui gère le direct (propriétaire, administrateur, ou hôte en leur absence) :
+ * la parole. Tous les micros qu'il a la main sur, d'un geste (couper les
+ * bloque, réactiver les rouvre — sauf ceux coupés de plus haut), et le tour
+ * de parole : une seule personne parle à la fois.
  */
 function MicrophonesMenu() {
-  const { call, session } = useCall()
-  const myRole = call.participants.find((participant) => participant.peerId === call.selfId)?.role
-  if (myRole !== "owner" && myRole !== "admin") return null
+  const { call, session, currentUserId } = useCall()
+  const myRole = callAuthorityOf(call.participants, currentUserId)
+  if (!managesCall(myRole)) return null
 
   const managed = call.participants.filter((participant) => canModerateCall(myRole, participant.role))
+  const mayLift = (author: ChatUser) => canOverrule(myRole, roleInCall(call.participants, author))
 
   const canMute = managed.some((participant) => !participant.micLockedBy)
-  const canUnmute = managed.some((participant) => participant.micLockedBy)
+  const canUnmute = managed.some((participant) => participant.micLockedBy && mayLift(participant.micLockedBy))
+  // La parole organisée par plus haut que soi ne se libère pas.
+  const canToggleFloor = !call.floor || mayLift(call.floor.enabledBy)
 
   return (
     <Menu>
@@ -181,7 +191,7 @@ function MicrophonesMenu() {
         </MenuItem>
         <MenuSeparator />
         {/* Une seule personne parle à la fois ; la parole passe dans l'ordre des demandes. */}
-        <MenuItem onClick={() => void session.setFloorMode(!call.floor)}>
+        <MenuItem onClick={() => void session.setFloorMode(!call.floor)} disabled={!canToggleFloor}>
           <HugeiconsIcon icon={HandIcon} strokeWidth={2} />
           {call.floor ? "Libérer la parole" : "Organiser la parole"}
         </MenuItem>
@@ -236,6 +246,7 @@ const NOTICE_ICONS: Record<CallNotice["tone"], typeof MicOff01Icon> = {
   unmuted: Mic01Icon,
   ringing: CallRinging01Icon,
   floor: HandIcon,
+  host: UserStar01Icon,
   error: Alert02Icon,
 }
 
@@ -276,9 +287,9 @@ function StageNotice() {
 }
 
 function Participants() {
-  const { call, session, isDirect } = useCall()
+  const { call, session, isDirect, currentUserId } = useCall()
   const participants = orderParticipants(call.participants, call.selfId)
-  const myRole = participants.find((participant) => participant.peerId === call.selfId)?.role
+  const myRole = callAuthorityOf(participants, currentUserId)
   const size = getOrbSize(participants.length)
   const pop = useTempoTransition(spring.pop)
   const move = useTempoTransition(spring.reflow)
@@ -311,12 +322,18 @@ function Participants() {
                 !isDirect && participant.peerId !== call.selfId && canModerateCall(myRole, participant.role)
                   ? {
                       onMute: () => session.muteParticipant(participant.peerId),
-                      onUnmute: () => session.unmuteParticipant(participant.peerId),
+                      // Coupé de plus haut que soi : on ne le réactive pas.
+                      onUnmute:
+                        participant.micLockedBy &&
+                        !canOverrule(myRole, roleInCall(participants, participant.micLockedBy))
+                          ? undefined
+                          : () => session.unmuteParticipant(participant.peerId),
                       onRemove: () => session.removeParticipant(participant.peerId),
                       onRevokeFloor: () => void session.revokeFloor(),
                     }
                   : undefined
               }
+              isManagingHost={participant.role === "host" && callAuthorityOf(participants, participant.user.id) === "host"}
             />
           </motion.li>
         ))}
