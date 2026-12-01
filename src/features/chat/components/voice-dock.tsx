@@ -142,6 +142,10 @@ interface VoiceDockProps {
  * s'écouter (l'orbe devient lecture / pause), puis envoyer ou jeter le vocal.
  * En direct, ce geste coupe aussi le talkie : le vocal partira ensuite comme
  * un message ordinaire, après réécoute.
+ *
+ * Pause : en mains libres, le chronomètre est aussi un bouton ⏸ / ▶ pour
+ * chercher ses mots puis continuer le même vocal (la pause n'y laisse ni
+ * blanc, ni trace dans l'onde). Envoyer ou réécouter reste possible en pause.
  */
 export function VoiceDock({
   onSend,
@@ -221,7 +225,11 @@ export function VoiceDock({
   })
 
   const isActive = recorder.status !== "idle"
+  /** Le micro capte la voix (pas pendant une pause : les autres ne voient plus « enregistre… »). */
   const isRecording = recorder.status === "recording"
+  const isPaused = recorder.status === "paused"
+  /** Un vocal est en cours, capté ou en pause : il peut être envoyé ou réécouté. */
+  const hasRecording = isRecording || isPaused
   const isHolding = isActive && mode === "hold"
 
   // Fermeture pendant l'envoi : on l'annule.
@@ -390,6 +398,22 @@ export function VoiceDock({
     setReview({ recording, url: URL.createObjectURL(recording.file) })
   }
 
+  /**
+   * ⏸ pour chercher ses mots, ▶ pour reprendre le même vocal. En direct, la
+   * pause coupe le talkie (comme la réécoute) : on n'entendrait qu'un silence,
+   * et le vocal partira ensuite comme un message ordinaire, avec son propre id.
+   */
+  function togglePause() {
+    navigator.vibrate?.(10)
+    if (isPaused) {
+      recorder.resume()
+      return
+    }
+    talkieSession.end({ cancelled: true })
+    takeTalkId()
+    recorder.pause()
+  }
+
   /** Jette le vocal réécouté. */
   function discardReview() {
     preview.pause()
@@ -458,7 +482,9 @@ export function VoiceDock({
       ? "recording"
       : "voice"
   const getLevel = isActive
-    ? microphoneLevel
+    ? isPaused
+      ? undefined // En pause, l'orbe se fige : le micro est muet.
+      : microphoneLevel
     : isHearingLive
       ? talkieSession.getIncomingLevel
       : isSpeaking
@@ -486,6 +512,7 @@ export function VoiceDock({
     : getCaption({
         isSending,
         isStarting: recorder.status === "starting",
+        isPaused,
         isHolding,
         isActive,
         isCancelArmed,
@@ -512,7 +539,7 @@ export function VoiceDock({
           : "idle"
   // En mains libres : un casque pour s'arrêter et se réécouter avant d'envoyer
   // (inutile si l'orbe y mène déjà).
-  const canReview = view === "locked" && isRecording && !alwaysReview
+  const canReview = view === "locked" && hasRecording && !alwaysReview
   const visibleProblem = recorder.error
     ? ({ kind: "restart", message: recorder.error } as const)
     : problem
@@ -572,7 +599,17 @@ export function VoiceDock({
                     <Delete02 size={18} />
                   </Button>
                 </AnimateIcon>
-                {view === "locked" && <RecordingTimer elapsedMs={recorder.elapsedMs} isLive={isLive} />}
+                {view === "locked" &&
+                  (hasRecording ? (
+                    <PausableTimer
+                      elapsedMs={recorder.elapsedMs}
+                      isLive={isLive}
+                      isPaused={isPaused}
+                      onToggle={togglePause}
+                    />
+                  ) : (
+                    <RecordingTimer elapsedMs={recorder.elapsedMs} isLive={isLive} />
+                  ))}
               </div>
             )}
           </DockSide>
@@ -642,7 +679,7 @@ export function VoiceDock({
                   type="button"
                   size="icon"
                   aria-label={isSending ? "Envoi du message vocal…" : "Envoyer le message vocal"}
-                  disabled={view === "review" ? false : !isRecording}
+                  disabled={view === "review" ? false : !hasRecording}
                   onClick={() => void (view === "review" ? sendReview() : finish())}
                   className="size-10"
                 >
@@ -660,6 +697,8 @@ export function VoiceDock({
 interface CaptionState {
   isSending: boolean
   isStarting: boolean
+  /** En mains libres, l'enregistrement est suspendu le temps de chercher ses mots. */
+  isPaused: boolean
   isHolding: boolean
   isActive: boolean
   isCancelArmed: boolean
@@ -686,6 +725,10 @@ function getCaption(state: CaptionState) {
 
   if (isSending) return "Envoi…"
   if (isStarting) return "Ouverture du micro…"
+  if (state.isPaused) {
+    if (state.alwaysReview) return "En pause · reprenez ou réécoutez"
+    return state.isScheduled ? "En pause · reprenez ou programmez" : "En pause · reprenez ou envoyez"
+  }
   if (isHolding && isCancelArmed) return "Relâchez pour annuler"
   if (isLive && outgoing) {
     // Certains sont en heures calmes : ils recevront le vocal, à écouter plus tard.
@@ -856,22 +899,28 @@ function MicButton({
 
       </motion.div>
 
-      <span className="relative grid h-4 place-items-center">
-        <AnimatePresence mode="popLayout" initial={false}>
-          <motion.span
-            key={caption}
-            role="status"
-            initial={{ opacity: 0, filter: blur.icon }}
-            animate={{ opacity: 1, filter: "blur(0px)", transition: swap }}
-            exit={{ opacity: 0, filter: blur.icon, transition: swap }}
-            className={cn(
-              "text-[11px] font-medium whitespace-nowrap",
-              isCancelArmed ? "text-destructive" : "text-muted-foreground"
-            )}
-          >
-            {caption}
-          </motion.span>
-        </AnimatePresence>
+      {/*
+        La consigne déborde de l'orbe sans élargir sa colonne : sinon, invisible, la
+        colonne recouvrirait les boutons voisins (le chronomètre ⏸ / ▶) et volerait leurs clics.
+      */}
+      <span className="pointer-events-none relative h-4 w-full">
+        <span className="absolute inset-y-0 left-1/2 grid -translate-x-1/2 place-items-center">
+          <AnimatePresence mode="popLayout" initial={false}>
+            <motion.span
+              key={caption}
+              role="status"
+              initial={{ opacity: 0, filter: blur.icon }}
+              animate={{ opacity: 1, filter: "blur(0px)", transition: swap }}
+              exit={{ opacity: 0, filter: blur.icon, transition: swap }}
+              className={cn(
+                "text-[11px] font-medium whitespace-nowrap",
+                isCancelArmed ? "text-destructive" : "text-muted-foreground"
+              )}
+            >
+              {caption}
+            </motion.span>
+          </AnimatePresence>
+        </span>
       </span>
     </div>
   )
@@ -1044,17 +1093,94 @@ function ReviewListenButton({ onClick }: { onClick: () => void }) {
   )
 }
 
-/** Chronomètre de l'enregistrement ; en direct, la mention « Direct » s'y ajoute. */
-function RecordingTimer({ elapsedMs, isLive }: { elapsedMs: number; isLive: boolean }) {
+/**
+ * Le chronomètre des mains libres, qui sert aussi de bouton pause : ⏸ pour
+ * chercher ses mots, ▶ pour reprendre le même vocal. Une large cible, à
+ * l'écart de la corbeille comme de l'orbe (qui envoie).
+ */
+function PausableTimer({
+  elapsedMs,
+  isLive,
+  isPaused,
+  onToggle,
+}: {
+  elapsedMs: number
+  isLive: boolean
+  isPaused: boolean
+  onToggle: () => void
+}) {
+  const swap = useTempoTransition(transition.swap)
+  const label = isPaused ? "Reprendre l'enregistrement" : "Mettre l'enregistrement en pause"
+
+  return (
+    <AnimateIcon animateOnHover animateOnTap asChild>
+      <Button
+        type="button"
+        variant="ghost"
+        aria-label={label}
+        title={label}
+        onClick={onToggle}
+        // Une pastille, même pendant l'enregistrement : on voit que le chronomètre se touche.
+        className={cn(
+          "h-10 gap-1 rounded-full pr-3 pl-1.5",
+          isPaused ? "bg-muted hover:bg-muted" : "bg-muted/50 hover:bg-muted"
+        )}
+      >
+        <RecordingTimer elapsedMs={elapsedMs} isLive={isLive} isPaused={isPaused} />
+        <span className="relative inline-flex">
+          <AnimatePresence mode="popLayout" initial={false}>
+            <motion.span
+              key={isPaused ? "resume" : "pause"}
+              className="inline-flex"
+              initial={{ opacity: 0, scale: scale.icon, filter: blur.icon }}
+              animate={{ opacity: 1, scale: 1, filter: "blur(0px)", transition: swap }}
+              exit={{ opacity: 0, scale: scale.icon, filter: blur.icon, transition: swap }}
+            >
+              {isPaused ? (
+                <Play size={16} fill="currentColor" className="translate-x-px text-voice" />
+              ) : (
+                <Pause size={16} fill="currentColor" className="text-muted-foreground" />
+              )}
+            </motion.span>
+          </AnimatePresence>
+        </span>
+      </Button>
+    </AnimateIcon>
+  )
+}
+
+/**
+ * Chronomètre de l'enregistrement ; en direct, la mention « Direct » s'y
+ * ajoute. En pause, le voyant s'éteint et le temps, figé, clignote doucement.
+ */
+function RecordingTimer({
+  elapsedMs,
+  isLive,
+  isPaused = false,
+}: {
+  elapsedMs: number
+  isLive: boolean
+  isPaused?: boolean
+}) {
   const swap = useTempoTransition(transition.swap)
 
   return (
     <span className="flex items-center gap-2 px-1">
       <span
         aria-hidden
-        className="size-2.5 shrink-0 rounded-full bg-destructive motion-safe:animate-pulse"
+        className={cn(
+          "size-2.5 shrink-0 rounded-full transition-colors",
+          isPaused ? "bg-muted-foreground/50" : "bg-destructive motion-safe:animate-pulse"
+        )}
       />
-      <time className="text-sm font-medium tabular-nums">{formatDuration(elapsedMs)}</time>
+      <time
+        className={cn(
+          "text-sm font-medium tabular-nums transition-colors",
+          isPaused && "text-muted-foreground motion-safe:animate-pulse"
+        )}
+      >
+        {formatDuration(elapsedMs)}
+      </time>
       <AnimatePresence initial={false}>
         {isLive && (
           <motion.span

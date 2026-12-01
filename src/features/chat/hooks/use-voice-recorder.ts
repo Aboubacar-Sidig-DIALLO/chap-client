@@ -8,7 +8,7 @@ import {
   type VoiceRecordingSession,
 } from "../lib/voice-recording"
 
-export type RecorderStatus = "idle" | "starting" | "recording"
+export type RecorderStatus = "idle" | "starting" | "recording" | "paused"
 
 interface UseVoiceRecorderOptions {
   maxDurationMs: number
@@ -85,7 +85,21 @@ export function useVoiceRecorder({ maxDurationMs, onMaxDuration }: UseVoiceRecor
     }
   }
 
-  /** Termine l'enregistrement ; `null` s'il n'avait pas encore commencé. */
+  /** Suspend l'enregistrement (micro muet, chronomètre arrêté), sans rien perdre. */
+  function pause() {
+    if (status !== "recording") return
+    sessionRef.current?.pause()
+    setStatus("paused")
+  }
+
+  /** Reprend l'enregistrement suspendu, dans le même vocal. */
+  function resume() {
+    if (status !== "paused") return
+    sessionRef.current?.resume()
+    setStatus("recording")
+  }
+
+  /** Termine l'enregistrement (même en pause) ; `null` s'il n'avait pas encore commencé. */
   async function stop(): Promise<VoiceRecording | null> {
     const session = sessionRef.current
     if (!session) return null
@@ -109,6 +123,8 @@ export function useVoiceRecorder({ maxDurationMs, onMaxDuration }: UseVoiceRecor
     error,
     clearError: () => setError(null),
     start,
+    pause,
+    resume,
     stop,
     cancel,
   }

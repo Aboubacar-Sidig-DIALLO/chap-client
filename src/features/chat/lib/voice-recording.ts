@@ -20,6 +20,7 @@ export interface VoiceRecording extends VoiceMetadata {
 }
 
 export interface RecordingTick {
+  /** Temps réellement enregistré, pauses exclues. */
   elapsedMs: number
   /** Volume instantané, de 0 à 1. */
   level: number
@@ -28,6 +29,13 @@ export interface RecordingTick {
 export interface VoiceRecordingSession {
   /** Le flux du micro, pour une visualisation en direct (l'orbe vocal). */
   stream: MediaStream
+  /**
+   * Met l'enregistrement en pause, le temps de chercher ses mots : le micro
+   * reste ouvert (reprise instantanée) mais muet, et le chronomètre s'arrête.
+   */
+  pause: () => void
+  /** Reprend le même enregistrement, à la suite. */
+  resume: () => void
   /** Termine l'enregistrement et renvoie le fichier, sa durée et sa forme d'onde. */
   stop: () => Promise<VoiceRecording>
   /** Abandonne l'enregistrement et libère le micro. */
@@ -132,15 +140,30 @@ export async function startVoiceRecording({
   const samples = new Uint8Array(analyser.fftSize)
   const levels: number[] = []
 
-  const startedAt = performance.now()
+  /** Temps enregistré avant la dernière reprise (les pauses n'y comptent pas). */
+  let recordedMs = 0
+  /** Début du passage en cours ; `null` pendant une pause. */
+  let resumedAt: number | null = performance.now()
+  const getElapsedMs = () => recordedMs + (resumedAt === null ? 0 : performance.now() - resumedAt)
+
   recorder.start()
 
-  const timer = setInterval(() => {
-    analyser.getByteTimeDomainData(samples)
-    const level = measureLevel(samples)
-    levels.push(level)
-    onTick({ elapsedMs: performance.now() - startedAt, level })
-  }, TICK_MS)
+  // Mesuré seulement pendant l'enregistrement : l'onde ne garde aucune trace des pauses.
+  let timer: ReturnType<typeof setInterval> | undefined
+  function startTicking() {
+    timer = setInterval(() => {
+      analyser.getByteTimeDomainData(samples)
+      const level = measureLevel(samples)
+      levels.push(level)
+      onTick({ elapsedMs: getElapsedMs(), level })
+    }, TICK_MS)
+  }
+  startTicking()
+
+  /** Micro muet pendant la pause : plus rien n'est capté, ni pour l'orbe ni pour le direct. */
+  function setMicrophoneEnabled(isEnabled: boolean) {
+    stream.getAudioTracks().forEach((track) => (track.enabled = isEnabled))
+  }
 
   /** Coupe le micro (son voyant s'éteint) et libère l'analyse ; sans effet si déjà fait. */
   function release() {
@@ -152,9 +175,26 @@ export async function startVoiceRecording({
   return {
     stream,
 
+    pause: () => {
+      if (recorder.state !== "recording") return
+      recorder.pause()
+      clearInterval(timer)
+      recordedMs = getElapsedMs()
+      resumedAt = null
+      setMicrophoneEnabled(false)
+    },
+
+    resume: () => {
+      if (recorder.state !== "paused") return
+      setMicrophoneEnabled(true)
+      recorder.resume()
+      resumedAt = performance.now()
+      startTicking()
+    },
+
     stop: () =>
       new Promise((resolve, reject) => {
-        const durationMs = Math.round(performance.now() - startedAt)
+        const durationMs = Math.round(getElapsedMs())
 
         recorder.onstop = () => {
           release()

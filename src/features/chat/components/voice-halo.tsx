@@ -50,25 +50,31 @@ export function VoiceHalo({
       className={cn("relative grid shrink-0 place-items-center", className)}
       style={{ width: size, height: size }}
     >
-      {/* Ondes du volume : la proche suit la voix, la lointaine l'amplifie. */}
+      {/*
+        Ondes du volume : la proche suit la voix, la lointaine l'amplifie. Décoratives,
+        elles ignorent les clics : en débordant, elles ne volent pas ceux des boutons voisins.
+      */}
       <span
         aria-hidden
         className={cn(
-          "voice-ring absolute inset-0 rounded-full opacity-15 [--ring-gain:1.4]",
+          "voice-ring pointer-events-none absolute inset-0 rounded-full opacity-15 [--ring-gain:1.4]",
           RING[tone]
         )}
       />
       <span
         aria-hidden
         className={cn(
-          "voice-ring absolute inset-0 rounded-full opacity-25 [--ring-gain:0.7]",
+          "voice-ring pointer-events-none absolute inset-0 rounded-full opacity-25 [--ring-gain:0.7]",
           RING[tone]
         )}
       />
       {isBreathing && (
         <span
           aria-hidden
-          className={cn("absolute inset-0 rounded-full motion-safe:animate-voice-breathe", RING[tone])}
+          className={cn(
+            "pointer-events-none absolute inset-0 rounded-full motion-safe:animate-voice-breathe",
+            RING[tone]
+          )}
         />
       )}
 
