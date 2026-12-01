@@ -15,6 +15,7 @@ import { PhotoError } from "../../lib/group-photo"
 import type { GroupSummary } from "../../types"
 import { GroupIdentity } from "./group-identity"
 import { MemberList } from "./group-members"
+import { GroupLockedBanner, GroupLockRow } from "./group-lock"
 import { GroupVisibilityRow } from "./group-visibility"
 import { InviteFriends } from "./invite-friends"
 import { JoinRequests } from "./join-requests"
@@ -276,15 +277,22 @@ function GroupInfoView({ view, group, details, currentUserId, error, run, go, ba
             onPhotoRemove={details.removePhoto}
           />
           {errorNotice}
+          {/* Verrouillé : c'est la première chose à savoir. */}
+          <GroupLockedBanner group={group} isOwner={isOwner} />
           {/* Une réponse est attendue : les demandes passent avant tout le reste. */}
           <JoinRequests
             requests={group.joinRequests}
+            isLocked={group.lockedAt !== null}
             run={run}
             onAccept={details.acceptJoinRequest}
             onDecline={details.declineJoinRequest}
           />
-          <GroupVisibilityRow group={group} isOwner={isOwner} run={run} onChange={details.setVisibility} />
-          {isOwner && <PermissionsRow group={group} onClick={() => go({ name: "permissions" })} />}
+          {/* Les réglages du groupe, réunis : qui le trouve, s'il vit, qui peut quoi. */}
+          <div className="flex flex-col gap-1.5">
+            <GroupVisibilityRow group={group} isOwner={isOwner} run={run} onChange={details.setVisibility} />
+            {isOwner && <GroupLockRow group={group} run={run} onChange={details.setLocked} />}
+            {isOwner && <PermissionsRow group={group} onClick={() => go({ name: "permissions" })} />}
+          </div>
           <MemberList
             group={group}
             currentUserId={currentUserId}

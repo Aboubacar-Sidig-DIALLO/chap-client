@@ -61,6 +61,16 @@ function NoticeText({ notice }: { notice: HomeNotice }) {
           {name} vous a accepté dans « {notice.group.name} »
         </>
       )
+    case "group-locked":
+      return notice.locked ? (
+        <>
+          {name} a verrouillé « {notice.group.name} » pour le moment
+        </>
+      ) : (
+        <>
+          {name} a déverrouillé « {notice.group.name} »
+        </>
+      )
     case "group-deleted":
       return (
         <>
@@ -78,6 +88,7 @@ function noticeHref(notice: HomeNotice) {
     case "invite-accepted":
       return notice.group ? ROUTES.group(notice.group.id) : ROUTES.friend(notice.user.id)
     case "group-join-accepted":
+    case "group-locked":
       return ROUTES.group(notice.group.id)
     default:
       return null

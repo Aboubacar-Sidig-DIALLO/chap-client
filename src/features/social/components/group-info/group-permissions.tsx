@@ -31,7 +31,7 @@ export function PermissionsRow({ group, onClick }: { group: GroupSummary; onClic
     <button
       type="button"
       onClick={onClick}
-      className="-mx-2 flex min-h-14 items-center gap-3 rounded-2xl px-2 text-left transition-colors outline-none hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50"
+      className="flex min-h-14 items-center gap-3 rounded-2xl border bg-card px-3 py-2.5 text-left transition-colors outline-none hover:bg-muted/50 focus-visible:ring-[3px] focus-visible:ring-ring/50"
     >
       <span className="grid size-8 shrink-0 place-items-center rounded-full bg-muted text-foreground/70">
         <HugeiconsIcon icon={SlidersHorizontalIcon} size={16} strokeWidth={2} />

@@ -88,6 +88,8 @@ export type Restriction =
   | "blocking"
   /** Entre amis : il m'a bloqué. */
   | "blocked"
+  /** Groupe verrouillé par son propriétaire : plus rien n'y passe, pour personne. */
+  | "locked"
 
 /** Qui a bloqué l'autre, entre deux amis : moi (`by-me`), ou lui. */
 export type Blocking = "by-me" | "by-them"
@@ -153,6 +155,8 @@ export interface GroupSummary {
   /** Invités qui n'ont pas encore répondu, du plus ancien au plus récent. */
   pendingInvitations: PendingGroupInvitation[]
   visibility: GroupVisibility
+  /** Verrouillé par son propriétaire (date ISO 8601) : rien n'y passe, introuvable ; `null` sinon. */
+  lockedAt: string | null
   /** Demandes pour rejoindre (propriétaire et administrateurs seulement ; vide sinon). */
   joinRequests: GroupJoinRequest[]
   /** Ce que tous les simples membres peuvent faire. */
@@ -194,6 +198,8 @@ export type SocialNotice =
   | { type: "group-join-request"; user: PublicUser; group: { id: string; name: string } }
   /** `user` a accepté votre demande : vous faites partie du groupe. */
   | { type: "group-join-accepted"; user: PublicUser; group: { id: string; name: string } }
+  /** `user`, son propriétaire, a verrouillé (`locked`) ou déverrouillé ce groupe. */
+  | { type: "group-locked"; user: PublicUser; group: { id: string; name: string }; locked: boolean }
   | { type: "group-deleted"; user: PublicUser; group: { id: string; name: string } }
 
 /** Événements Socket.io de l'espace `/social` (serveur → client). */

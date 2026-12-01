@@ -15,7 +15,7 @@ import { ScheduleProvider } from "@/features/scheduled/components/schedule-provi
 import { TalkieProvider } from "@/features/talkie/components/talkie-provider"
 import { clearNotifications } from "@/features/push/lib/push-store"
 import { conversationKey } from "@/features/social/types"
-import { isBlocked, restrictionNotice } from "@/features/social/lib/group-rights"
+import { isCutOff, restrictionNotice } from "@/features/social/lib/group-rights"
 import { socialApi } from "@/features/social/lib/api"
 import { PersonMenu } from "@/features/social/components/person-menu"
 import { getErrorMessage } from "@/lib/api"
@@ -103,9 +103,19 @@ export function ChatRoom({
    * rouvre d'elle-même : le serveur renvoie ses nouveaux droits.
    */
   async function setBlocked(userId: string, blocked: boolean) {
+    await attempt(() => (blocked ? socialApi.blockFriend(userId) : socialApi.unblockFriend(userId)))
+  }
+
+  /** Déverrouille (`false`) votre groupe ; la conversation se rouvre d'elle-même. */
+  async function setLocked(groupId: string, locked: boolean) {
+    await attempt(() => socialApi.setGroupLocked(groupId, locked))
+  }
+
+  /** Lance l'action ; son échec s'affiche en bandeau sous l'en-tête. */
+  async function attempt(action: () => Promise<unknown>) {
     setBlockError(null)
     try {
-      await (blocked ? socialApi.blockFriend(userId) : socialApi.unblockFriend(userId))
+      await action()
     } catch (error) {
       setBlockError(getErrorMessage(error))
     }
@@ -122,13 +132,22 @@ export function ChatRoom({
 
   const title = conversationInfo?.title ?? PENDING_TITLE[conversation.type]
   const isDirect = conversation.type === "direct"
-  // Ce que le propriétaire du groupe vous a retiré, avec la raison en clair.
-  const restrictions = {
-    write: restrictionNotice(rights, "write"),
-    voice: restrictionNotice(rights, "voice"),
-  }
   // Vous avez bloqué cet ami : la conversation reste lisible, mais verrouillée.
   const isBlockedByMe = rights.restrictions.write === "blocking"
+  // Votre groupe, que vous avez verrouillé : vous seul pouvez le rouvrir, d'ici même.
+  const isLockedByMe =
+    conversation.type === "group" && rights.restrictions.write === "locked" && conversationInfo?.role === "owner"
+  // Ce que le groupe ou l'ami vous retire, avec la raison en clair (vous : ce que vous avez fait).
+  const restrictions = {
+    write: isLockedByMe ? "Vous avez verrouillé ce groupe" : restrictionNotice(rights, "write"),
+    voice: restrictionNotice(rights, "voice"),
+  }
+  const restrictedAction =
+    conversation.type === "direct" && isBlockedByMe
+      ? { label: "Débloquer", onClick: () => void setBlocked(conversation.userId, false) }
+      : conversation.type === "group" && isLockedByMe
+        ? { label: "Déverrouiller", onClick: () => void setLocked(conversation.groupId, false) }
+        : undefined
 
   // Entre amis : l'ami et sa présence ; en groupe : qui est là.
   const audience =
@@ -243,7 +262,7 @@ export function ChatRoom({
                       moderate: deleteMessage,
                       openViewOnce,
                       react: toggleReaction,
-                      canReact: !isBlocked(rights),
+                      canReact: !isCutOff(rights),
                     }}
                   >
                     <MessageList
@@ -273,11 +292,7 @@ export function ChatRoom({
                     onRecordingChange={setRecording}
                     attachments={attachments}
                     restrictions={restrictions}
-                    onUnblock={
-                      isBlockedByMe && conversation.type === "direct"
-                        ? () => void setBlocked(conversation.userId, false)
-                        : undefined
-                    }
+                    restrictedAction={restrictedAction}
                   />
                 </ScheduleProvider>
 

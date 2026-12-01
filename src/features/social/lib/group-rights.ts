@@ -36,31 +36,36 @@ export const FULL_RIGHTS: ConversationRights = {
   restrictions: { write: null, voice: null, call: null },
 }
 
+const GROUP_LOCKED = "Ce groupe est verrouillé par son propriétaire pour le moment"
+
 const RESTRICTION_NOTICES: Record<GroupAction, Record<Restriction, string>> = {
   write: {
     group: "Seuls les administrateurs peuvent écrire dans ce groupe",
     personal: "Vous ne pouvez plus écrire dans ce groupe",
     blocking: "Vous avez bloqué cette personne",
     blocked: "Vous ne pouvez pas écrire à cette personne pour le moment",
+    locked: GROUP_LOCKED,
   },
   voice: {
     group: "Seuls les administrateurs peuvent envoyer des vocaux",
     personal: "Vous ne pouvez plus envoyer de vocaux dans ce groupe",
     blocking: "Vous avez bloqué cette personne",
     blocked: "Vous ne pouvez pas envoyer de vocal à cette personne pour le moment",
+    locked: GROUP_LOCKED,
   },
   call: {
     group: "Seuls les administrateurs peuvent lancer un appel",
     personal: "Vous ne pouvez plus lancer d'appel dans ce groupe",
     blocking: "Vous avez bloqué cette personne : débloquez-la pour l'appeler",
     blocked: "Vous ne pouvez pas appeler cette personne pour le moment",
+    locked: GROUP_LOCKED,
   },
 }
 
-/** La communication est-elle bloquée entre amis (par vous, ou par lui) ? */
-export function isBlocked(rights: ConversationRights) {
+/** Plus rien ne passe, pas même une réaction : amis bloqués, ou groupe verrouillé. */
+export function isCutOff(rights: ConversationRights) {
   const restriction = rights.restrictions.write
-  return restriction === "blocking" || restriction === "blocked"
+  return restriction === "blocking" || restriction === "blocked" || restriction === "locked"
 }
 
 /** Pourquoi l'action est indisponible, en clair ; `null` si elle est permise. */

@@ -14,6 +14,8 @@ import { toAvatarUser, type RunAction } from "./shared"
 
 interface JoinRequestsProps {
   requests: GroupJoinRequest[]
+  /** Groupe verrouillé : personne n'y entre, les demandes attendent. */
+  isLocked: boolean
   run: RunAction
   onAccept: (userId: string) => Promise<void>
   onDecline: (userId: string) => Promise<void>
@@ -23,7 +25,7 @@ interface JoinRequestsProps {
  * Ceux qui demandent à rejoindre le groupe (propriétaire et administrateurs),
  * en tête de fiche : une réponse est attendue. Refuser ne prévient personne.
  */
-export function JoinRequests({ requests, run, onAccept, onDecline }: JoinRequestsProps) {
+export function JoinRequests({ requests, isLocked, run, onAccept, onDecline }: JoinRequestsProps) {
   const now = useNow()
   const [busy, setBusy] = useState<{ userId: string; action: "accept" | "decline" } | null>(null)
 
@@ -72,7 +74,8 @@ export function JoinRequests({ requests, run, onAccept, onDecline }: JoinRequest
                   <Button
                     size="sm"
                     onClick={() => void answer(user.id, "accept")}
-                    disabled={busy !== null}
+                    disabled={busy !== null || isLocked}
+                    title={isLocked ? "Déverrouillez le groupe pour l'accepter" : undefined}
                     aria-label={`Accepter ${user.name} dans le groupe`}
                     className="h-9 shrink-0 px-3.5"
                   >

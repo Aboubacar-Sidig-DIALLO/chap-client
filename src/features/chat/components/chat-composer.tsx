@@ -69,8 +69,11 @@ interface ChatComposerProps {
    * en clair : l'écrit (texte, fichiers, selfie) ou les vocaux.
    */
   restrictions?: { write: string | null; voice: string | null }
-  /** Vous avez bloqué cet ami : le débloquer, depuis la saisie verrouillée. */
-  onUnblock?: () => void
+  /**
+   * Rien ne passe, mais vous pouvez le défaire (débloquer un ami,
+   * déverrouiller votre groupe) : le geste, à la place de la saisie.
+   */
+  restrictedAction?: { label: string; onClick: () => void }
 }
 
 const NO_RESTRICTIONS = { write: null, voice: null }
@@ -93,7 +96,7 @@ export function ChatComposer({
   attachments,
   disabled,
   restrictions = NO_RESTRICTIONS,
-  onUnblock,
+  restrictedAction,
 }: ChatComposerProps) {
   const [value, setValue] = useState("")
   /** Incrémenté à chaque envoi (clic ou Entrée) pour faire s'envoler la flèche. */
@@ -276,7 +279,7 @@ export function ChatComposer({
   }
 
   // Ni écrit ni vocal : à la place de la saisie, la raison.
-  if (!canWrite && !canSendVoice) return <RestrictedComposer notice={restrictions.write} onUnblock={onUnblock} />
+  if (!canWrite && !canSendVoice) return <RestrictedComposer notice={restrictions.write} action={restrictedAction} />
 
   // Fichiers et selfie comptent comme de l'écrit. Présents dans les deux modes,
   // ils glissent d'une place à l'autre (même `layoutId`).
@@ -580,8 +583,14 @@ function SendButton({
   )
 }
 
-/** Le propriétaire du groupe ne vous laisse rien envoyer : la raison, à la place de la saisie. */
-function RestrictedComposer({ notice, onUnblock }: { notice: string | null; onUnblock?: () => void }) {
+/** Rien ne peut être envoyé : la raison, à la place de la saisie (et le geste pour le défaire). */
+function RestrictedComposer({
+  notice,
+  action,
+}: {
+  notice: string | null
+  action?: { label: string; onClick: () => void }
+}) {
   return (
     <div className="border-t bg-background px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:px-(--reading-gutter) md:pb-4">
       <div className="flex min-h-12 items-center justify-center gap-3 rounded-3xl bg-muted py-2 pr-2 pl-4 text-sm text-muted-foreground">
@@ -589,10 +598,10 @@ function RestrictedComposer({ notice, onUnblock }: { notice: string | null; onUn
           <HugeiconsIcon icon={LockIcon} size={16} strokeWidth={2} aria-hidden className="shrink-0" />
           {notice}
         </p>
-        {/* Bloqué par vous : la levée est à portée de main, là où l'on voulait écrire. */}
-        {onUnblock && (
-          <Button size="sm" variant="outline" onClick={onUnblock} className="h-9 shrink-0 rounded-full bg-background px-3.5">
-            Débloquer
+        {/* Le geste qui rouvre tout, à portée de main, là où l'on voulait écrire. */}
+        {action && (
+          <Button size="sm" variant="outline" onClick={action.onClick} className="h-9 shrink-0 rounded-full bg-background px-3.5">
+            {action.label}
           </Button>
         )}
       </div>

@@ -56,6 +56,7 @@ export function useGroupDetails(groupId: string) {
     removePhoto: () => apply(socialApi.removeGroupPhoto(groupId)),
     setPermissions: (permissions: GroupPermissions) => apply(socialApi.setGroupPermissions(groupId, permissions)),
     setVisibility: (visibility: GroupVisibility) => apply(socialApi.setGroupVisibility(groupId, visibility)),
+    setLocked: (locked: boolean) => apply(socialApi.setGroupLocked(groupId, locked)),
     acceptJoinRequest: async (userId: string) => {
       await socialApi.acceptJoinRequest(groupId, userId)
       await reload()

@@ -77,6 +77,10 @@ export const socialApi = {
   setGroupVisibility: (groupId: string, visibility: GroupVisibility) =>
     apiFetch<GroupSummary>(`${groupPath(groupId)}/visibility`, { method: "PUT", body: { visibility } }),
 
+  /** Verrouille (`true`) ou déverrouille le groupe (propriétaire). */
+  setGroupLocked: (groupId: string, locked: boolean) =>
+    apiFetch<GroupSummary>(`${groupPath(groupId)}/lock`, { method: "PUT", body: { locked } }),
+
   /** Ce que tous les simples membres peuvent faire. */
   setGroupPermissions: (groupId: string, permissions: GroupPermissions) =>
     apiFetch<GroupSummary>(`${groupPath(groupId)}/permissions`, { method: "PUT", body: permissions }),

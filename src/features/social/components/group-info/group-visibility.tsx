@@ -28,6 +28,8 @@ export function GroupVisibilityRow({ group, isOwner, run, onChange }: GroupVisib
   const [isSaving, setIsSaving] = useState(false)
   const isPublic = group.visibility === "public"
   const pending = group.joinRequests.length
+  // Verrouillé : introuvable quoi qu'il en soit ; le réglage attend le déverrouillage.
+  const isLocked = group.lockedAt !== null
 
   async function toggle(next: boolean) {
     setIsSaving(true)
@@ -49,12 +51,14 @@ export function GroupVisibilityRow({ group, isOwner, run, onChange }: GroupVisib
       icon={isPublic ? GlobeIcon : LockKeyIcon}
       label="Groupe public"
       hint={
-        isPublic && pending > 0
-          ? `${HINTS.public}. Le rendre privé effacera ${pending > 1 ? `les ${pending} demandes` : "la demande"} en attente`
-          : HINTS[group.visibility]
+        isLocked
+          ? "Verrouillé : introuvable tant qu'il l'est, quel que soit ce réglage"
+          : isPublic && pending > 0
+            ? `${HINTS.public}. Le rendre privé effacera ${pending > 1 ? `les ${pending} demandes` : "la demande"} en attente`
+            : HINTS[group.visibility]
       }
       checked={isPublic}
-      disabled={isSaving}
+      disabled={isSaving || isLocked}
       onCheckedChange={(next) => void toggle(next)}
       tone={isPublic ? "voice" : "default"}
     />

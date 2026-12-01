@@ -1,5 +1,5 @@
 import type { CallSummary } from "@/features/call/types"
-import type { ConversationRights } from "@/features/social/types"
+import type { ConversationRights, GroupRole } from "@/features/social/types"
 import type { ReactionEmoji } from "./lib/config"
 
 /** État d'envoi local d'un message (côté expéditeur). */
@@ -234,6 +234,8 @@ export interface ConversationInfo {
   photoUrl: string | null
   /** Ce que l'utilisateur peut y faire (écrire, parler, appeler, modérer). */
   rights: ConversationRights
+  /** Son rôle (entre amis : `member`) : le propriétaire peut déverrouiller le groupe d'ici. */
+  role: GroupRole
 }
 
 /** Pourquoi la conversation n'est pas (ou plus) accessible. */

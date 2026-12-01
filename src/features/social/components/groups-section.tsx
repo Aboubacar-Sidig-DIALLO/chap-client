@@ -1,7 +1,7 @@
 "use client"
 
 import { useState } from "react"
-import { InformationCircleIcon, UserGroupIcon } from "@hugeicons/core-free-icons"
+import { InformationCircleIcon, LockIcon, UserGroupIcon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 import { AutoHeight } from "@/components/motion/auto-height"
 import { Swap } from "@/components/motion/swap"
@@ -96,6 +96,11 @@ export function GroupsSection({
                 description={
                   group.call ? (
                     <OngoingCallLabel call={group.call} />
+                  ) : group.lockedAt ? (
+                    <span className="flex items-center gap-1">
+                      <HugeiconsIcon icon={LockIcon} size={13} strokeWidth={2} aria-hidden />
+                      Verrouillé
+                    </span>
                   ) : requests > 0 ? (
                     // Propriétaire ou administrateur : une réponse est attendue.
                     <span className="font-medium text-voice">
