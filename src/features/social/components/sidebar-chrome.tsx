@@ -7,9 +7,7 @@ import { buttonVariants } from "@/components/ui/button"
 import { ROUTES } from "@/features/auth/lib/routes"
 import { UserAvatar } from "@/features/chat/components/user-avatar"
 import { QuietModeButton, QuietStatus } from "@/features/quiet-mode/components/quiet-mode-button"
-import { ThemeMenuButton } from "@/features/theme/components/theme-menu-button"
 import { APP_NAME } from "@/lib/config"
-import { SignOutButton } from "./sign-out-button"
 
 /** Lien de la barre latérale : surface entière qui s'enfonce légèrement à l'appui. */
 const SIDEBAR_LINK =
@@ -37,7 +35,8 @@ export function SidebarBrand() {
 
 /**
  * Bas de la barre latérale sur grand écran : son compte (vers le profil),
- * l'administration pour un administrateur, l'apparence, « Ne pas déranger » et la déconnexion.
+ * l'administration pour un administrateur, et « Ne pas déranger », seul réglage qu'on
+ * touche souvent. Apparence et déconnexion se trouvent dans le profil, derrière le compte.
  */
 export function AccountBar({ user }: { user: SessionUser }) {
   return (
@@ -47,7 +46,7 @@ export function AccountBar({ user }: { user: SessionUser }) {
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-medium">{user.name}</span>
           <span className="block truncate text-xs text-muted-foreground">
-            <QuietStatus fallback="Voir mon profil" />
+            <QuietStatus fallback="Profil et réglages" />
           </span>
         </span>
         <HugeiconsIcon
@@ -68,9 +67,7 @@ export function AccountBar({ user }: { user: SessionUser }) {
           <HugeiconsIcon icon={UserShield01Icon} size={18} strokeWidth={2} />
         </Link>
       )}
-      <ThemeMenuButton />
       <QuietModeButton />
-      <SignOutButton />
     </div>
   )
 }

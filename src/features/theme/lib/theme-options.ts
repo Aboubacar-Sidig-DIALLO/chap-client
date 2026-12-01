@@ -8,7 +8,7 @@ interface ThemeOption {
   icon: IconSvgElement
 }
 
-/** Les choix d'apparence, dans l'ordre où ils sont proposés (profil, menu de l'accueil). */
+/** Les choix d'apparence, dans l'ordre où ils sont proposés dans le profil. */
 export const THEME_OPTIONS: readonly ThemeOption[] = [
   { value: "system", label: "Automatique", icon: ComputerPhoneSyncIcon },
   { value: "light", label: "Clair", icon: Sun03Icon },

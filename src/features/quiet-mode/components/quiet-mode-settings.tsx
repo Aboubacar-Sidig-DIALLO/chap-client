@@ -1,13 +1,14 @@
 "use client"
 
 import { useId } from "react"
-import { Mic01Icon, Moon02Icon, Notification01Icon } from "@hugeicons/core-free-icons"
+import { Mic01Icon, Notification01Icon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react"
 import { Reveal } from "@/components/motion/reveal"
 import { Spinner } from "@/components/ui/spinner"
 import { Switch } from "@/components/ui/switch"
 import { cn } from "@/lib/utils"
 import { useQuietMode } from "../hooks/use-quiet-mode"
+import { QUIET_ICON } from "../lib/quiet-icon"
 import { quietStore } from "../lib/quiet-store"
 import { describeUntil, deviceTimeZone, formatMinute, nextMorning, parseMinute } from "../lib/rules"
 import type { QuietSchedule } from "../types"
@@ -101,7 +102,7 @@ function SettingCard({ title, description, checked, onCheckedChange, children }:
       <div className="flex items-start gap-4">
         <div className="min-w-0 flex-1 space-y-1">
           <p id={labelId} className="flex items-center gap-1.5 text-sm font-medium">
-            {checked && <HugeiconsIcon icon={Moon02Icon} size={14} strokeWidth={2} fill="currentColor" aria-hidden className="text-voice" />}
+            {checked && <HugeiconsIcon icon={QUIET_ICON} size={14} strokeWidth={2} aria-hidden className="text-voice" />}
             {title}
           </p>
           <p id={descriptionId} className="text-sm text-pretty text-muted-foreground">

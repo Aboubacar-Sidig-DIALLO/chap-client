@@ -1,12 +1,13 @@
 "use client"
 
 import { useRouter } from "next/navigation"
-import { Clock01Icon, Moon02Icon, Notification01Icon } from "@hugeicons/core-free-icons"
+import { Clock01Icon, Notification01Icon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@/components/ui/menu"
 import { ROUTES } from "@/features/auth/lib/routes"
 import { cn } from "@/lib/utils"
 import { useQuietMode } from "../hooks/use-quiet-mode"
+import { QUIET_ICON } from "../lib/quiet-icon"
 import { quietStore } from "../lib/quiet-store"
 import { describeUntil, nextMorning } from "../lib/rules"
 
@@ -18,8 +19,8 @@ export const QUIET_SETTINGS_ANCHOR = "heures-calmes"
 const timeFormatter = new Intl.DateTimeFormat("fr-FR", { hour: "numeric", minute: "2-digit" })
 
 /**
- * « Ne pas déranger » en un geste, depuis l'accueil : la lune s'allume tant
- * que rien ne doit sonner. Pour une heure, jusqu'au matin, ou sans fin ; et
+ * « Ne pas déranger » en un geste, depuis l'accueil : la cloche endormie
+ * s'allume tant que rien ne doit sonner. Pour une heure, jusqu'au matin, ou sans fin ; et
  * le chemin vers les heures calmes de chaque jour.
  */
 export function QuietModeButton({ className }: { className?: string }) {
@@ -40,12 +41,12 @@ export function QuietModeButton({ className }: { className?: string }) {
           reason ? "bg-voice/12 text-voice" : "text-muted-foreground hover:bg-muted hover:text-foreground"
         )}
       >
-        <HugeiconsIcon icon={Moon02Icon} size={18} strokeWidth={2} fill={reason ? "currentColor" : "none"} />
+        <HugeiconsIcon icon={QUIET_ICON} size={18} strokeWidth={2} />
       </MenuTrigger>
       <MenuContent className={cn("w-72", className)}>
         <div className="flex flex-col gap-1 px-2.5 pt-2 pb-2">
           <p className="flex items-center gap-1.5 font-medium">
-            <HugeiconsIcon icon={Moon02Icon} size={15} strokeWidth={2} aria-hidden className="text-voice" />
+            <HugeiconsIcon icon={QUIET_ICON} size={15} strokeWidth={2} aria-hidden className="text-voice" />
             {reason ? `Mode calme ${describeUntil(reason, now)}` : "Ne pas déranger"}
           </p>
           <p className="text-xs text-pretty text-muted-foreground">
@@ -74,7 +75,7 @@ export function QuietModeButton({ className }: { className?: string }) {
               {timeFormatter.format(morning)}
             </MenuItem>
             <MenuItem onClick={() => void quietStore.setManual(true, null)}>
-              <HugeiconsIcon icon={Moon02Icon} strokeWidth={2} />
+              <HugeiconsIcon icon={QUIET_ICON} strokeWidth={2} />
               Jusqu&apos;à ce que je le désactive
             </MenuItem>
           </>
