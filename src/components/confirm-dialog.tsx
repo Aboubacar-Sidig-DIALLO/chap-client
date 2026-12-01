@@ -46,6 +46,10 @@ type ConfirmDialogProps = ConfirmDialogOpening & {
   confirmLabel: string
   /** `destructive` (par défaut) pour ce qui supprime ou retire. */
   tone?: "destructive" | "default"
+  /** Réglage lié à l'action (ex. une option), entre l'explication et les boutons. */
+  children?: React.ReactNode
+  /** Confirmation impossible tant que le réglage n'est pas rempli (ex. un mot de passe). */
+  isConfirmDisabled?: boolean
   onConfirm: () => void
 }
 
@@ -60,6 +64,8 @@ export function ConfirmDialog({
   description,
   confirmLabel,
   tone = "destructive",
+  children,
+  isConfirmDisabled = false,
   onConfirm,
 }: ConfirmDialogProps) {
   return (
@@ -90,6 +96,8 @@ export function ConfirmDialog({
             </AlertDialog.Description>
           </div>
 
+          {children}
+
           <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
             <AlertDialog.Close
               className={buttonVariants({ variant: "outline", size: "lg", className: "h-11 sm:h-9" })}
@@ -98,6 +106,7 @@ export function ConfirmDialog({
             </AlertDialog.Close>
             <AlertDialog.Close
               onClick={onConfirm}
+              disabled={isConfirmDisabled}
               className={buttonVariants({
                 variant: tone === "destructive" ? "destructive" : "default",
                 size: "lg",

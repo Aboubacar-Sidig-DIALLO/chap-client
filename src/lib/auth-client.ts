@@ -1,5 +1,7 @@
 import { devicesClient } from "@/features/auth/lib/devices-client"
 import { emailOnlyClient } from "@/features/auth/lib/email-only-client"
+import { knownDeviceClient } from "@/features/auth/lib/known-device-client"
+import { passwordClient } from "@/features/auth/lib/password-client"
 import { qrLoginClient } from "@/features/auth/lib/qr-login-client"
 import { passkeyClient } from "@better-auth/passkey/client"
 import { adminClient, inferAdditionalFields } from "better-auth/client/plugins"
@@ -20,6 +22,10 @@ export const authClient = createAuthClient({
     passkeyClient(),
     // Mes appareils connectés : la liste de ses sessions, et « Déconnecter ».
     devicesClient(),
+    // Appareils de confiance : connectés une fois avec le mot de passe, l'email y suffit.
+    knownDeviceClient(),
+    // Mot de passe du compte : statut, et premier mot de passe d'un ancien compte.
+    passwordClient(),
     adminClient(),
     // Préférences du compte, renvoyées avec la session. À garder synchronisé
     // avec le serveur (`sse/src/auth/auth.ts`, `user.additionalFields`).

@@ -1,7 +1,6 @@
 "use client"
 
 import { useState } from "react"
-import { Reveal } from "@/components/motion/reveal"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Spinner } from "@/components/ui/spinner"
@@ -18,7 +17,7 @@ export interface UserFormValues {
   name: string
   email: string
   role: AdminRole
-  /** Administrateur uniquement : son mot de passe de connexion. */
+  /** À la création : son mot de passe de connexion. */
   password: string
 }
 
@@ -31,9 +30,8 @@ interface UserFormDialogProps {
 }
 
 /**
- * Création ou modification d'un compte : nom et adresse (et rôle, à la
- * création). Un utilisateur se connecte avec son adresse seule ; un
- * administrateur reçoit aussi un mot de passe.
+ * Création ou modification d'un compte : nom et adresse (et, à la création,
+ * rôle et mot de passe, à transmettre à la personne).
  */
 export function UserFormDialog({ open, onOpenChange, user, onSubmit }: UserFormDialogProps) {
   return (
@@ -44,7 +42,7 @@ export function UserFormDialog({ open, onOpenChange, user, onSubmit }: UserFormD
       description={
         user
           ? "Son nom est visible de ses amis ; son adresse lui sert à se connecter."
-          : "Un utilisateur se connecte avec son adresse seule ; un administrateur, avec un mot de passe."
+          : "Il se connectera avec son adresse et ce mot de passe ; ensuite, sur cet appareil, son adresse suffira."
       }
     >
       <UserForm user={user} onSubmit={onSubmit} onDone={() => onOpenChange(false)} />
@@ -71,7 +69,7 @@ function UserForm({ user, onSubmit, onDone }: UserFormProps) {
   const [error, setError] = useState<string | null>(null)
   const [isSaving, setIsSaving] = useState(false)
 
-  const needsPassword = !user && role === "admin"
+  const needsPassword = !user
   const values = { name: normalizeName(name), email: normalizeEmail(email), role, password: needsPassword ? password : "" }
   const isChanged = !user || values.name !== user.name || values.email !== user.email
   const canSubmit =
@@ -149,8 +147,7 @@ function UserForm({ user, onSubmit, onDone }: UserFormProps) {
         </fieldset>
       )}
 
-      {/* Rôle administrateur choisi : son mot de passe se dévoile. */}
-      <Reveal show={needsPassword} gap={16}>
+      {needsPassword && (
         <PasswordField
           label="Mot de passe"
           canGenerate
@@ -159,7 +156,7 @@ function UserForm({ user, onSubmit, onDone }: UserFormProps) {
           autoComplete="new-password"
           hint={`Au moins ${MIN_PASSWORD_LENGTH} caractères. Transmettez-le de façon sûre ; il pourra le changer dans son profil.`}
         />
-      </Reveal>
+      )}
 
       <FormError message={error} />
 

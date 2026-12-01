@@ -5,6 +5,7 @@ import { Mail01Icon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 import { ConfirmDialog } from "@/components/confirm-dialog"
 import { Input } from "@/components/ui/input"
+import { PasswordField } from "@/features/auth/components/password-field"
 import { type AuthError, getAuthErrorMessage } from "@/features/auth/lib/errors"
 import { ROUTES } from "@/features/auth/lib/routes"
 import { endSessionsThenGo } from "@/features/auth/lib/session-signal"
@@ -16,12 +17,18 @@ import { FIELD_CLASS } from "./profile-styles"
 const ERROR_ID = "email-error"
 const HINT_ID = "email-hint"
 
+interface EmailFieldProps {
+  currentEmail: string
+  /** Le changement se confirme avec le mot de passe du compte, s'il en a un. */
+  hasPassword: boolean
+}
+
 /**
  * Adresse du compte, jamais montrée aux amis. La changer ferme toutes les
  * sessions : on se reconnecte avec la nouvelle adresse, d'où une confirmation
- * avant d'envoyer.
+ * (avec le mot de passe) avant d'envoyer.
  */
-export function EmailField({ currentEmail }: { currentEmail: string }) {
+export function EmailField({ currentEmail, hasPassword }: EmailFieldProps) {
   const [isEditing, setIsEditing] = useState(false)
 
   return (
@@ -36,13 +43,14 @@ export function EmailField({ currentEmail }: { currentEmail: string }) {
       value={currentEmail}
       isEditing={isEditing}
       onEdit={() => setIsEditing(true)}
-      editor={<EmailEditor currentEmail={currentEmail} onCancel={() => setIsEditing(false)} />}
+      editor={<EmailEditor currentEmail={currentEmail} hasPassword={hasPassword} onCancel={() => setIsEditing(false)} />}
     />
   )
 }
 
-function EmailEditor({ currentEmail, onCancel }: { currentEmail: string; onCancel: () => void }) {
+function EmailEditor({ currentEmail, hasPassword, onCancel }: EmailFieldProps & { onCancel: () => void }) {
   const [email, setEmail] = useState(currentEmail)
+  const [password, setPassword] = useState("")
   const [isConfirming, setIsConfirming] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [error, setError] = useState<AuthError | null>(null)
@@ -55,6 +63,7 @@ function EmailEditor({ currentEmail, onCancel }: { currentEmail: string; onCance
       setError({ code: "INVALID_EMAIL" })
       return
     }
+    setPassword("")
     setIsConfirming(true)
   }
 
@@ -63,7 +72,7 @@ function EmailEditor({ currentEmail, onCancel }: { currentEmail: string; onCance
     setError(null)
     // Toutes les sessions sont fermées : retour à la connexion, nouvelle adresse pré-remplie.
     const serverError = await endSessionsThenGo(
-      () => authClient.changeEmail({ newEmail: cleanEmail }),
+      () => authClient.changeEmail({ newEmail: cleanEmail, ...(hasPassword && { password }) }),
       `${ROUTES.signIn}?email=${encodeURIComponent(cleanEmail)}`
     )
     if (serverError) {
@@ -80,7 +89,8 @@ function EmailEditor({ currentEmail, onCancel }: { currentEmail: string; onCance
         error={error && getAuthErrorMessage(error)}
         hint={
           <span id={HINT_ID}>
-            Vous serez ensuite déconnecté de tous vos appareils, pour vous reconnecter avec la nouvelle adresse.
+            Vous serez ensuite déconnecté de tous vos appareils, pour vous reconnecter avec la nouvelle adresse (vos
+            appareils restent de confiance).
           </span>
         }
         submitLabel="Changer"
@@ -124,8 +134,19 @@ function EmailEditor({ currentEmail, onCancel }: { currentEmail: string; onCance
         }
         confirmLabel="Changer et me déconnecter"
         tone="default"
+        isConfirmDisabled={hasPassword && password === ""}
         onConfirm={() => void changeEmail()}
-      />
+      >
+        {hasPassword && (
+          <PasswordField
+            label="Votre mot de passe, pour confirmer"
+            autoFocus
+            value={password}
+            onChange={setPassword}
+            autoComplete="current-password"
+          />
+        )}
+      </ConfirmDialog>
     </>
   )
 }

@@ -231,33 +231,30 @@ function ActionDialog({ dialog, open, onOpenChange, run, onImpersonate, onDone }
     case "sessions":
       return <UserSessionsDialog {...dialogProps} user={user} onRevoked={onDone} />
     case "role":
-      // Nommer administrateur exige un mot de passe ; retirer les droits le supprime.
       return user.role === "admin" ? (
         <ConfirmDialog
           {...dialogProps}
           title={`Retirer ses droits à ${user.name} ?`}
-          description="Il n'aura plus accès à l'administration, et son mot de passe sera supprimé : il se connectera avec son adresse seule, comme tout utilisateur."
+          description="Il n'aura plus accès à l'administration. Il garde son mot de passe, et pourra de nouveau se connecter par son adresse seule sur ses appareils de confiance."
           confirmLabel="Retirer les droits"
           onConfirm={() =>
             void run(() => adminApi.demoteToUser(user.id), `${user.name} n'est plus administrateur`)
           }
         />
       ) : (
-        <AdminPasswordDialog
+        <ConfirmDialog
           {...dialogProps}
-          mode="promote"
-          user={user}
-          onSubmit={async (password) => {
-            await adminApi.promoteToAdmin(user.id, password)
-            onDone(`${user.name} est administrateur`)
-          }}
+          title={`Nommer ${user.name} administrateur ?`}
+          description="Il pourra gérer tous les comptes. Ses sessions se ferment : il se reconnecte avec son mot de passe, qu'il saisira désormais à chaque connexion."
+          confirmLabel="Nommer administrateur"
+          tone="default"
+          onConfirm={() => void run(() => adminApi.promoteToAdmin(user.id), `${user.name} est administrateur`)}
         />
       )
     case "password":
       return (
         <AdminPasswordDialog
           {...dialogProps}
-          mode="reset"
           user={user}
           onSubmit={async (password) => {
             await adminApi.setPassword(user.id, password)

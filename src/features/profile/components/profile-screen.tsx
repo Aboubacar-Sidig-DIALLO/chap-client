@@ -5,13 +5,12 @@ import Link from "next/link"
 import { ArrowLeft01Icon, ArrowRight01Icon, Logout01Icon, UserShield01Icon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 import { Effect } from "@animate-ui/react/primitives/effects/effect"
-import { ConfirmDialog } from "@/components/confirm-dialog"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { isAdmin } from "@/features/admin/lib/roles"
 import { SessionGate, type SessionUser } from "@/features/auth/components/session-gate"
 import { ROUTES } from "@/features/auth/lib/routes"
 import { Section } from "@/features/social/components/section"
-import { signOut } from "@/features/auth/lib/sign-out"
+import { SignOutDialog } from "@/features/auth/components/sign-out-dialog"
 import { NotificationSettings } from "@/features/push/components/notification-settings"
 import { QUIET_SETTINGS_ANCHOR } from "@/features/quiet-mode/components/quiet-mode-button"
 import { QuietModeSettings } from "@/features/quiet-mode/components/quiet-mode-settings"
@@ -22,8 +21,9 @@ import { DeleteAccountDialog } from "./delete-account-dialog"
 import { EmailField } from "./email-field"
 import { NameField } from "./name-field"
 import { PasskeySettings } from "./passkey-settings"
-import { PasswordForm } from "./password-form"
+import { PasswordSettings } from "./password-settings"
 import { VoiceSettings } from "./voice-settings"
+import { usePasswordStatus } from "../hooks/use-password-status"
 
 /** Une colonne de réglages : ses sections, espacées régulièrement. */
 const COLUMN_CLASS = "flex flex-col gap-5"
@@ -36,6 +36,7 @@ const COLUMN_CLASS = "flex flex-col gap-5"
  */
 export function ProfileScreen({ user }: { user: SessionUser }) {
   const [isSigningOut, setIsSigningOut] = useState(false)
+  const { hasPassword, markSet } = usePasswordStatus()
 
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-lg flex-col gap-5 px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(2rem,env(safe-area-inset-bottom))] lg:max-w-5xl lg:px-8">
@@ -56,15 +57,12 @@ export function ProfileScreen({ user }: { user: SessionUser }) {
           {/* Identité : le nom (ce que voient vos amis) et l'adresse (jamais montrée), modifiables sur place. */}
           <section aria-label="Identité" className="divide-y overflow-hidden rounded-3xl border bg-card">
             <NameField user={user} />
-            <EmailField currentEmail={user.email} />
+            <EmailField currentEmail={user.email} hasPassword={hasPassword === true} />
           </section>
 
-          {/* Seuls les administrateurs ont un mot de passe. */}
-          {isAdmin(user) && (
-            <Section title="Mot de passe">
-              <PasswordForm />
-            </Section>
-          )}
+          <Section title="Mot de passe">
+            <PasswordSettings hasPassword={hasPassword} onPasswordSet={markSet} />
+          </Section>
 
           <Section title="Clés d'accès">
             <PasskeySettings user={user} />
@@ -115,7 +113,7 @@ export function ProfileScreen({ user }: { user: SessionUser }) {
                 <HugeiconsIcon icon={Logout01Icon} size={18} strokeWidth={2} aria-hidden />
                 Se déconnecter
               </Button>
-              <DeleteAccountDialog email={user.email} />
+              <DeleteAccountDialog email={user.email} hasPassword={hasPassword === true} />
             </div>
             <p className="px-1 text-sm text-muted-foreground">
               Vos messages, photos et fichiers ne sont jamais conservés : ils disparaissent d&apos;eux-mêmes une
@@ -125,14 +123,7 @@ export function ProfileScreen({ user }: { user: SessionUser }) {
         </div>
       </Effect>
 
-      <ConfirmDialog
-        open={isSigningOut}
-        onOpenChange={setIsSigningOut}
-        title="Se déconnecter ?"
-        description="Vous pourrez vous reconnecter à tout moment avec votre adresse email."
-        confirmLabel="Se déconnecter"
-        onConfirm={() => void signOut()}
-      />
+      <SignOutDialog open={isSigningOut} onOpenChange={setIsSigningOut} />
     </main>
   )
 }

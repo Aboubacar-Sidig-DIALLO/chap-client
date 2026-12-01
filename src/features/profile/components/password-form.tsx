@@ -6,7 +6,7 @@ import { Spinner } from "@/components/ui/spinner"
 import { FormError } from "@/features/auth/components/form-error"
 import { PasswordField } from "@/features/auth/components/password-field"
 import { type AuthError, getAuthErrorMessage } from "@/features/auth/lib/errors"
-import { MIN_PASSWORD_LENGTH, passwordProblem } from "@/features/auth/lib/password"
+import { NEW_PASSWORD_HINT, passwordProblem } from "@/features/auth/lib/password"
 import { authClient } from "@/lib/auth-client"
 import { FORM_CARD_CLASS } from "./profile-styles"
 import { SavedStatus } from "./saved-status"
@@ -14,9 +14,9 @@ import { SavedStatus } from "./saved-status"
 const ERROR_ID = "password-error"
 
 /**
- * Mot de passe d'un administrateur (les autres comptes n'en ont pas). Le
- * changer déconnecte ses autres appareils : une session ouverte avec l'ancien
- * mot de passe, peut-être compromis, ne survit pas.
+ * Changer son mot de passe. Les autres appareils sont déconnectés et perdent
+ * leur confiance : une session ouverte avec l'ancien mot de passe, peut-être
+ * compromis, ne survit pas, et l'adresse seule n'y suffit plus.
  */
 export function PasswordForm() {
   const [currentPassword, setCurrentPassword] = useState("")
@@ -75,7 +75,7 @@ export function PasswordForm() {
         value={newPassword}
         onChange={edit(setNewPassword)}
         autoComplete="new-password"
-        hint={`Au moins ${MIN_PASSWORD_LENGTH} caractères.`}
+        hint={NEW_PASSWORD_HINT}
       />
       <PasswordField
         label="Confirmez le nouveau mot de passe"

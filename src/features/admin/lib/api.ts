@@ -22,10 +22,12 @@ const ERROR_MESSAGES: Record<string, string> = {
   YOU_CANNOT_BAN_YOURSELF: "Vous ne pouvez pas suspendre votre propre compte.",
   YOU_CANNOT_REMOVE_YOURSELF: "Vous ne pouvez pas supprimer votre propre compte d'ici.",
   CANNOT_CHANGE_OWN_ROLE: "Vous ne pouvez pas changer votre propre rôle.",
-  ADMIN_PASSWORD_REQUIRED: "Un administrateur doit avoir un mot de passe.",
-  PASSWORD_ADMIN_ONLY: "Seuls les administrateurs ont un mot de passe.",
+  ADMIN_PASSWORD_REQUIRED:
+    "Ce compte n'a pas encore de mot de passe : définissez-en un d'abord (menu « Définir un nouveau mot de passe »).",
+  ACCOUNT_PASSWORD_REQUIRED: "Un compte se crée avec son mot de passe.",
   PASSWORD_TOO_SHORT: "Ce mot de passe est trop court (12 caractères au moins).",
   PASSWORD_TOO_LONG: "Ce mot de passe est trop long.",
+  PASSWORD_COMPROMISED: "Ce mot de passe figure dans une fuite de données connue : choisissez-en un autre.",
   YOU_CANNOT_IMPERSONATE_ADMINS: "Impossible de se connecter en tant qu'un autre administrateur.",
   NO_DATA_TO_UPDATE: "Aucune modification à enregistrer.",
   USER_NOT_FOUND: "Ce compte n'existe plus.",
@@ -83,29 +85,23 @@ export const adminApi = {
     return apiFetch<AdminUserPage>(`/admin/users?${params}`, { signal })
   },
 
-  /**
-   * Un utilisateur se connecte avec son adresse seule ; un administrateur,
-   * avec le mot de passe fourni ici (exigé par le serveur).
-   */
-  createUser: ({ password, ...input }: { name: string; email: string; role: AdminRole; password: string }) =>
-    unwrap(authClient.admin.createUser({ ...input, password: input.role === "admin" ? password : undefined })),
+  /** Le compte se crée avec son mot de passe (exigé par le serveur), à lui transmettre. */
+  createUser: (input: { name: string; email: string; role: AdminRole; password: string }) =>
+    unwrap(authClient.admin.createUser(input)),
 
   updateUser: (userId: string, data: { name: string; email: string }) =>
     unwrap(authClient.admin.updateUser({ userId, data })),
 
-  /**
-   * Nomme administrateur : d'abord son mot de passe (le serveur l'exige),
-   * puis le rôle. Ses sessions se ferment ; il se reconnecte avec ce mot de passe.
-   */
-  promoteToAdmin: async (userId: string, password: string) => {
-    await unwrap(authClient.admin.setUserPassword({ userId, newPassword: password }))
-    return unwrap(authClient.admin.setRole({ userId, role: "admin" }))
-  },
+  /** Nomme administrateur ; ses sessions se ferment, il se reconnecte avec son mot de passe. */
+  promoteToAdmin: (userId: string) => unwrap(authClient.admin.setRole({ userId, role: "admin" })),
 
-  /** Retire les droits ; le serveur supprime aussi son mot de passe. */
+  /** Retire les droits ; il garde son mot de passe. */
   demoteToUser: (userId: string) => unwrap(authClient.admin.setRole({ userId, role: "user" })),
 
-  /** Nouveau mot de passe d'un administrateur (oubli, compromission). */
+  /**
+   * Nouveau mot de passe (oubli, compromission) : ses sessions se ferment et
+   * ses appareils perdent leur confiance (côté serveur).
+   */
   setPassword: (userId: string, password: string) =>
     unwrap(authClient.admin.setUserPassword({ userId, newPassword: password })),
 

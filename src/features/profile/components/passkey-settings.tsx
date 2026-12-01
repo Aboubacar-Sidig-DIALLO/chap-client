@@ -140,7 +140,7 @@ function PasskeyRow({ passkey, onRemove }: { passkey: PasskeyRowData; onRemove: 
         triggerLabel={`Supprimer la clé « ${name} »`}
         triggerClassName="hover:text-destructive"
         title="Supprimer cette clé d'accès ?"
-        description={`« ${name} » ne permettra plus de vous connecter. Vous pourrez toujours le faire par email, ou créer une nouvelle clé.`}
+        description={`« ${name} » ne permettra plus de vous connecter. Sur vos appareils de confiance, votre adresse email suffit ; ailleurs, votre mot de passe.`}
         confirmLabel="Supprimer"
         onConfirm={onRemove}
       />

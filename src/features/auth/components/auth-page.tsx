@@ -6,22 +6,26 @@ import { useRouter, useSearchParams } from "next/navigation"
 import { Effect } from "@animate-ui/react/primitives/effects/effect"
 import { UserAdd01Icon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
+import { Spinner } from "@/components/ui/spinner"
 import { authClient } from "@/lib/auth-client"
 import { authHref, NEXT_PARAM, ROUTES, safeNextPath } from "../lib/routes"
-import { AuthForm, type AuthMode } from "./auth-form"
 import { AuthShell } from "./auth-shell"
 import { usePasskeySignIn } from "../hooks/use-passkey-sign-in"
 import { SignInAlternatives } from "./sign-in-alternatives"
+import { SignInMethods } from "./sign-in-methods"
+import { SignUpForm } from "./sign-up-form"
+
+export type AuthMode = "sign-up" | "sign-in"
 
 const COPY = {
   "sign-up": {
     title: "Ici, on se parle.",
-    description: "Un nom, une adresse email, et c'est parti. Pas de mot de passe à retenir.",
+    description: "Un nom, une adresse email, un mot de passe : vous êtes connecté dans la foulée.",
     footer: { text: "Déjà un compte ?", link: "Se connecter", href: ROUTES.signIn },
   },
   "sign-in": {
     title: "Content de vous revoir",
-    description: "Indiquez l'adresse email de votre compte pour reprendre la conversation.",
+    description: "Reprenez la conversation là où vous l'aviez laissée.",
     footer: { text: "Pas encore de compte ?", link: "Créer un compte", href: ROUTES.signUp },
   },
 } as const
@@ -73,6 +77,18 @@ function AuthContent({ mode }: { mode: AuthMode }) {
     if (session) router.replace(next ?? ROUTES.home)
   }, [session, router, next])
 
+  // Next garde cette page en mémoire après la redirection : sans ce démontage,
+  // la déconnexion ramènerait le formulaire tel qu'on l'a quitté (bouton en
+  // attente, appareil d'avant).
+  if (session) {
+    return (
+      <div role="status" className="flex h-32 items-center justify-center text-muted-foreground">
+        <Spinner size={20} />
+        <span className="sr-only">Connexion…</span>
+      </div>
+    )
+  }
+
   return (
     <div className="flex w-full flex-col gap-5">
       {next?.startsWith(ROUTES.invite("")) && (
@@ -87,7 +103,11 @@ function AuthContent({ mode }: { mode: AuthMode }) {
         </p>
       )}
       {/* `key` : le formulaire repart de zéro en passant d'une page à l'autre. */}
-      <AuthForm key={mode} mode={mode} initialEmail={searchParams.get("email") ?? ""} next={next} />
+      {mode === "sign-up" ? (
+        <SignUpForm key={mode} initialEmail={searchParams.get("email") ?? ""} next={next} />
+      ) : (
+        <SignInMethods key={mode} initialEmail={searchParams.get("email") ?? ""} next={next} />
+      )}
       {/* L'email d'abord, puis les autres façons d'entrer, réduites à des boutons. */}
       {mode === "sign-in" && <SignInAlternatives passkey={passkey} />}
     </div>

@@ -64,12 +64,10 @@ export function UserActionsMenu({ user, isSelf, onAction }: UserActionsMenuProps
               {isAdmin ? "Retirer les droits d'administration" : "Nommer administrateur…"}
             </MenuItem>
             {/* Son propre mot de passe se change dans le profil. */}
-            {isAdmin && (
-              <MenuItem onClick={act("password")}>
-                <HugeiconsIcon icon={ResetPasswordIcon} strokeWidth={2} />
-                Définir un nouveau mot de passe…
-              </MenuItem>
-            )}
+            <MenuItem onClick={act("password")}>
+              <HugeiconsIcon icon={ResetPasswordIcon} strokeWidth={2} />
+              Définir un nouveau mot de passe…
+            </MenuItem>
             {!isAdmin && !user.banned && (
               <MenuItem onClick={act("impersonate")}>
                 <HugeiconsIcon icon={Login03Icon} strokeWidth={2} />

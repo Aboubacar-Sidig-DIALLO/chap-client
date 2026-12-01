@@ -6,51 +6,51 @@ import { Delete02Icon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 import { SHEET_BACKDROP_CLASS, SHEET_POPUP_CLASS, SheetHandle } from "@/components/confirm-dialog"
 import { Button, buttonVariants } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
 import { Spinner } from "@/components/ui/spinner"
 import { FormError } from "@/features/auth/components/form-error"
 import { type AuthError, getAuthErrorMessage } from "@/features/auth/lib/errors"
 import { ROUTES } from "@/features/auth/lib/routes"
 import { endSessionsThenGo } from "@/features/auth/lib/session-signal"
-import { normalizeEmail } from "@/features/auth/lib/validation"
 import { authClient } from "@/lib/auth-client"
+import { DeleteConfirmationField, useDeleteConfirmation } from "./delete-confirmation-field"
 
 const ERROR_ID = "delete-account-error"
 
+interface DeleteAccountDialogProps {
+  email: string
+  /** Confirmée par le mot de passe ; à défaut (ancien compte), en tapant son adresse. */
+  hasPassword: boolean
+}
+
 /**
- * Suppression définitive du compte. Taper son adresse email confirme la
- * demande (le serveur le vérifie aussi) : impossible de supprimer par mégarde.
+ * Suppression définitive du compte, confirmée par le mot de passe (le serveur
+ * le vérifie) : une session laissée ouverte ne suffit pas à tout effacer.
  */
-export function DeleteAccountDialog({ email }: { email: string }) {
+export function DeleteAccountDialog({ email, hasPassword }: DeleteAccountDialogProps) {
   const [open, setOpen] = useState(false)
-  const [typedEmail, setTypedEmail] = useState("")
   const [isDeleting, setIsDeleting] = useState(false)
   const [error, setError] = useState<AuthError | null>(null)
-
-  // Comparées normalisées des deux côtés, comme le fait le serveur.
-  const isConfirmed = normalizeEmail(typedEmail) === normalizeEmail(email)
+  const confirmation = useDeleteConfirmation({ email, hasPassword })
 
   function handleOpenChange(next: boolean) {
     // Pendant la suppression, la feuille reste ouverte.
     if (isDeleting) return
     setOpen(next)
     if (!next) {
-      setTypedEmail("")
+      confirmation.reset()
       setError(null)
     }
   }
 
   async function handleSubmit(event: React.SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!isConfirmed || isDeleting) return
+    if (!confirmation.payload || isDeleting) return
 
     setIsDeleting(true)
     setError(null)
+    const payload = confirmation.payload
     // Compte et sessions supprimés : l'application repart de zéro, sur l'inscription.
-    const serverError = await endSessionsThenGo(
-      () => authClient.deleteAccount({ email: normalizeEmail(typedEmail) }),
-      ROUTES.signUp
-    )
+    const serverError = await endSessionsThenGo(() => authClient.deleteAccount(payload), ROUTES.signUp)
     if (serverError) {
       setError(serverError)
       setIsDeleting(false)
@@ -83,29 +83,13 @@ export function DeleteAccountDialog({ email }: { email: string }) {
           </div>
 
           <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
-            <label className="flex flex-col gap-1.5">
-              <span className="px-1 text-sm font-medium">
-                Pour confirmer, tapez <span className="font-semibold">{email}</span>
-              </span>
-              <Input
-                type="email"
-                inputMode="email"
-                value={typedEmail}
-                onChange={(event) => {
-                  setTypedEmail(event.target.value)
-                  setError(null)
-                }}
-                placeholder={email}
-                autoComplete="off"
-                autoCapitalize="none"
-                autoCorrect="off"
-                spellCheck={false}
-                disabled={isDeleting}
-                aria-invalid={error ? true : undefined}
-                aria-describedby={error ? ERROR_ID : undefined}
-                className="h-12 px-4 text-base sm:h-11"
-              />
-            </label>
+            <DeleteConfirmationField
+              {...confirmation.field}
+              disabled={isDeleting}
+              onEdit={() => setError(null)}
+              aria-invalid={error ? true : undefined}
+              aria-describedby={error ? ERROR_ID : undefined}
+            />
             <FormError id={ERROR_ID}>{error && getAuthErrorMessage(error)}</FormError>
 
             <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
@@ -119,7 +103,7 @@ export function DeleteAccountDialog({ email }: { email: string }) {
                 type="submit"
                 variant="destructive"
                 size="lg"
-                disabled={!isConfirmed || isDeleting}
+                disabled={!confirmation.payload || isDeleting}
                 className="h-11 sm:h-9"
               >
                 {isDeleting ? (

@@ -161,7 +161,7 @@ function RevokeAllButton({ name, count, onConfirm }: { name: string; count: numb
         open={open}
         onOpenChange={setOpen}
         title={`Déconnecter ${name} partout ?`}
-        description="Toutes ses sessions se ferment ; il pourra se reconnecter avec son adresse."
+        description="Toutes ses sessions se ferment ; il pourra se reconnecter depuis ses appareils de confiance."
         confirmLabel="Tout fermer"
         onConfirm={onConfirm}
       />

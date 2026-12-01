@@ -101,8 +101,8 @@ export function ConnectedDevices() {
         }
         description={
           pending?.type === "one"
-            ? "Il devra se reconnecter pour accéder à votre compte. Ses messages et ses notifications s'arrêtent aussitôt."
-            : `Les ${pending?.count ?? 0} autres appareils devront se reconnecter. Celui-ci reste connecté.`
+            ? "Ses messages et ses notifications s'arrêtent aussitôt. Il ne sera plus un appareil de confiance : pour revenir, il faudra votre mot de passe."
+            : `Les ${pending?.count ?? 0} autres appareils sont déconnectés et ne sont plus de confiance : pour revenir, il leur faudra votre mot de passe. Celui-ci reste connecté.`
         }
         confirmLabel="Déconnecter"
         onConfirm={confirm}

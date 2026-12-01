@@ -1,9 +1,12 @@
 /**
- * Mots de passe, réservés aux administrateurs — à garder synchronisés avec le
- * serveur (`sse/src/auth/auth.constants.ts`).
+ * Mots de passe de tous les comptes — à garder synchronisés avec le serveur
+ * (`chap-api/src/auth/auth.constants.ts`).
  */
 export const MIN_PASSWORD_LENGTH = 12
 export const MAX_PASSWORD_LENGTH = 128
+
+/** Aide sous un nouveau mot de passe. */
+export const NEW_PASSWORD_HINT = `Au moins ${MIN_PASSWORD_LENGTH} caractères. Une courte phrase se retient facilement.`
 
 /** Sans caractères ambigus (0/O, 1/l/I) : facile à recopier ou à dicter. */
 const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789"

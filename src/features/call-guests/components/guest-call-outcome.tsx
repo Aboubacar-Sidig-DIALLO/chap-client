@@ -71,8 +71,8 @@ export function GuestCallOutcome({ screen, onRetry }: GuestCallOutcomeProps) {
           <div className="flex flex-col gap-2 rounded-2xl border bg-card/60 p-4">
             <p className="text-sm text-balance text-muted-foreground">
               {screen.kind === "ended" && screen.groupName
-                ? `Pour continuer à échanger avec « ${screen.groupName} », créez votre compte : c'est gratuit, et sans mot de passe.`
-                : "Envie de continuer à échanger ? Créez votre compte : c'est gratuit, et sans mot de passe."}
+                ? `Pour continuer à échanger avec « ${screen.groupName} », créez votre compte : c'est gratuit, et ça prend une minute.`
+                : "Envie de continuer à échanger ? Créez votre compte : c'est gratuit, et ça prend une minute."}
             </p>
             <Link
               href={ROUTES.signUp}
