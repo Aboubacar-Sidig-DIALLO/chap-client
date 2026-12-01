@@ -1,7 +1,7 @@
 "use client"
 
 import { useRef, useState } from "react"
-import { SmilePlusIcon } from "@hugeicons/core-free-icons"
+import { MoreHorizontalCircle01Icon, SmilePlusIcon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 import { AnimatePresence, motion } from "motion/react"
 import { SlidingNumber } from "@animate-ui/react/primitives/texts/sliding-number"
@@ -17,12 +17,13 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { cn } from "@/lib/utils"
 import { useLongPress } from "../hooks/use-long-press"
 import { REACTION_EMOJIS, type ReactionEmoji } from "../lib/config"
-import { formatNameList } from "../lib/format"
+import { formatDuration, formatNameList } from "../lib/format"
+import { canReact, findReaction } from "../lib/reactions"
 import { formatMoment } from "../lib/replies"
 import type { ChatMessage } from "../types"
 import { Emoji } from "./emoji"
 import type { MessageActions, MessageRemoval } from "./message-actions"
-import { MessageMenu } from "./message-menu"
+import { hasMessageActions, MessageMenu } from "./message-menu"
 
 interface ReactableMessageProps {
   message: ChatMessage
@@ -49,7 +50,16 @@ const REMOVAL_CONFIRMATIONS: Record<MessageRemoval, { description: string; confi
   },
 }
 
+/** Ce que propose le bouton du menu, pour les lecteurs d'écran. */
+function menuLabel(isReactable: boolean, hasActions: boolean) {
+  if (!isReactable) return "Agir sur le message"
+  return hasActions ? "Réagir ou agir sur le message" : "Réagir au message"
+}
+
 /**
+ * Seuls ses destinataires y réagissent : son auteur voit les réactions, sans
+ * pouvoir y réagir lui-même (son menu ne garde que ses actions).
+ *
  * Rend un message réactif : au survol (souris), un bouton ouvre le menu ; au
  * doigt, un appui long. On y réagit, et selon ses droits on y modifie,
  * supprime ou allège le message. Les réactions s'affichent sous le message.
@@ -69,7 +79,12 @@ export function ReactableMessage({
   const [actionError, setActionError] = useState<string | null>(null)
   const anchorRef = useRef<HTMLDivElement>(null)
   const longPress = useLongPress(() => setIsOpen(true))
-  const myReaction = message.reactions.find((item) => item.user.id === currentUserId)?.emoji
+  // Seuls les destinataires réagissent ; l'auteur n'a, au plus, que ses actions.
+  const isReactable = canReact(message, currentUserId)
+  const hasActions = actions !== null && hasMessageActions(actions)
+  const hasMenu = isReactable || hasActions
+  // Celle posée sur tout le message ; celles des moments d'un vocal se gèrent sur son onde.
+  const myReaction = findReaction(message.reactions, currentUserId)?.emoji
 
   function react(emoji: ReactionEmoji) {
     onReact(message, emoji)
@@ -90,7 +105,7 @@ export function ReactableMessage({
           Pas de loupe ni de menu « copier l'image » d'iOS pendant l'appui long. */}
       <div
         ref={anchorRef}
-        {...longPress}
+        {...(hasMenu && longPress)}
         className="group/reactable relative flex max-w-full flex-col items-start gap-1 [-webkit-touch-callout:none] group-data-[align=end]/message:items-end"
       >
         {children}
@@ -105,15 +120,21 @@ export function ReactableMessage({
             )}
           >
             {sideAction}
-            <PopoverTrigger
-              aria-label={actions?.removal ? "Réagir ou agir sur le message" : "Réagir au message"}
-              className={cn(
-                "hidden size-8 place-items-center rounded-full text-muted-foreground outline-none pointer-fine:grid",
-                "opacity-0 transition-opacity group-hover/reactable:opacity-100 hover:bg-muted hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring/50 data-popup-open:opacity-100"
-              )}
-            >
-              <HugeiconsIcon icon={SmilePlusIcon} size={18} strokeWidth={1.8} />
-            </PopoverTrigger>
+            {hasMenu && (
+              <PopoverTrigger
+                aria-label={menuLabel(isReactable, hasActions)}
+                className={cn(
+                  "hidden size-8 place-items-center rounded-full text-muted-foreground outline-none pointer-fine:grid",
+                  "opacity-0 transition-opacity group-hover/reactable:opacity-100 hover:bg-muted hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring/50 data-popup-open:opacity-100"
+                )}
+              >
+                <HugeiconsIcon
+                  icon={isReactable ? SmilePlusIcon : MoreHorizontalCircle01Icon}
+                  size={18}
+                  strokeWidth={1.8}
+                />
+              </PopoverTrigger>
+            )}
           </div>
           <PopoverContent
             anchor={anchorRef}
@@ -121,9 +142,10 @@ export function ReactableMessage({
             align={isOwn ? "end" : "start"}
             className="flex w-auto flex-col rounded-3xl p-1 shadow-lg"
           >
-            <ReactionBar selected={myReaction} onSelect={react} />
+            {isReactable && <ReactionBar selected={myReaction} onSelect={react} />}
             {actions && (
               <MessageMenu
+                isFirst={!isReactable}
                 actions={actions}
                 onEdit={() => {
                   setIsOpen(false)
@@ -162,7 +184,7 @@ export function ReactableMessage({
       <ReactionChips
         message={message}
         currentUserId={currentUserId}
-        onToggle={(emoji) => onReact(message, emoji)}
+        onToggle={isReactable ? (emoji) => onReact(message, emoji) : undefined}
       />
     </div>
   )
@@ -212,21 +234,39 @@ export function ReactionBar({ selected, onSelect }: ReactionBarProps) {
 
 interface ReactionGroup {
   emoji: ReactionEmoji
-  /** « Léa », ou « Léa à 0:42 » pour une réaction posée sur un moment du vocal. */
+  /** Une entrée par personne : « Léa », ou « Léa à 0:12, 0:42 » pour des moments du vocal. */
   names: string[]
+  /** Ma réaction à tout le message (ce que la pastille ajoute ou retire). */
   isMine: boolean
 }
 
-/** Réactions regroupées par emoji (sur tout le message ou sur un moment), les plus nombreuses d'abord. */
+/** Qui a donné cet emoji, et où : « Léa », « Léa à 0:12, 0:42 », « Léa, et à 0:42 ». */
+function describeReactor(name: string, isWhole: boolean, moments: number[]) {
+  if (moments.length === 0) return name
+  const times = formatMoment(moments[0]) + moments.slice(1).map((ms) => `, ${formatDuration(ms)}`).join("")
+  return isWhole ? `${name}, et ${times}` : `${name} ${times}`
+}
+
+/**
+ * Réactions regroupées par emoji (sur tout le message ou sur des moments du
+ * vocal), une fois par personne, les plus partagées d'abord.
+ */
 function groupReactions(message: ChatMessage, currentUserId: string): ReactionGroup[] {
   return REACTION_EMOJIS.map((emoji) => {
     const reactions = message.reactions.filter((item) => item.emoji === emoji)
+    const byUser = new Map<string, { name: string; isWhole: boolean; moments: number[] }>()
+    for (const { user, atMs } of reactions) {
+      const entry = byUser.get(user.id) ?? { name: user.name, isWhole: false, moments: [] }
+      if (atMs === undefined) entry.isWhole = true
+      else entry.moments.push(atMs)
+      byUser.set(user.id, entry)
+    }
     return {
       emoji,
-      names: reactions.map(({ user, atMs }) =>
-        atMs === undefined ? user.name : `${user.name} ${formatMoment(atMs)}`
+      names: [...byUser.values()].map(({ name, isWhole, moments }) =>
+        describeReactor(name, isWhole, moments.sort((a, b) => a - b))
       ),
-      isMine: reactions.some((item) => item.user.id === currentUserId),
+      isMine: findReaction(reactions, currentUserId) !== undefined,
     }
   })
     .filter((group) => group.names.length > 0)
@@ -236,10 +276,14 @@ function groupReactions(message: ChatMessage, currentUserId: string): ReactionGr
 interface ReactionChipsProps {
   message: ChatMessage
   currentUserId: string
-  onToggle: (emoji: ReactionEmoji) => void
+  /** Absent : pastilles à lire seulement (l'auteur voit qui a réagi, sans réagir lui-même). */
+  onToggle?: (emoji: ReactionEmoji) => void
 }
 
-/** Pastilles sous la bulle : un appui ajoute (ou retire) sa propre réaction. */
+/**
+ * Pastilles sous la bulle : qui a réagi, et comment. Pour un destinataire, un
+ * appui ajoute (ou retire) sa propre réaction.
+ */
 function ReactionChips({ message, currentUserId, onToggle }: ReactionChipsProps) {
   const pop = useTempoTransition(spring.pop)
   const popOut = useTempoTransition(transition.popOut)
@@ -257,6 +301,22 @@ function ReactionChips({ message, currentUserId, onToggle }: ReactionChipsProps)
           {groups.map(({ emoji, names: reactors, isMine }) => {
             const count = reactors.length
             const names = formatNameList(reactors)
+            const label = `${emoji} ${count} : ${names}${isMine ? " (vous)" : ""}`
+            const chipClassName = cn(
+              "flex h-6 items-center gap-1 rounded-full border bg-background px-1.5 text-xs font-semibold shadow-xs ring-2 ring-background",
+              // Fond opaque (la pastille chevauche la bulle) : seule la bordure se teinte.
+              isMine && "border-voice/60 text-voice"
+            )
+            const content = (
+              <>
+                <Emoji emoji={emoji} size={15} />
+                {count > 1 && (
+                  <span className="tabular-nums">
+                    <SlidingNumber number={count} />
+                  </span>
+                )}
+              </>
+            )
             return (
               <motion.li
                 key={emoji}
@@ -266,25 +326,22 @@ function ReactionChips({ message, currentUserId, onToggle }: ReactionChipsProps)
                 exit={{ opacity: 0, scale: scale.icon, transition: popOut }}
                 transition={move}
               >
-                <button
-                  type="button"
-                  aria-pressed={isMine}
-                  aria-label={`${emoji} ${count} : ${names}${isMine ? " (vous)" : ""}`}
-                  title={names}
-                  onClick={() => onToggle(emoji)}
-                  className={cn(
-                    "press flex h-6 items-center gap-1 rounded-full border bg-background px-1.5 text-xs font-semibold shadow-xs ring-2 ring-background outline-none focus-visible:ring-ring/50",
-                    // Fond opaque (la pastille chevauche la bulle) : seule la bordure se teinte.
-                    isMine && "border-voice/60 text-voice"
-                  )}
-                >
-                  <Emoji emoji={emoji} size={15} />
-                  {count > 1 && (
-                    <span className="tabular-nums">
-                      <SlidingNumber number={count} />
-                    </span>
-                  )}
-                </button>
+                {onToggle ? (
+                  <button
+                    type="button"
+                    aria-pressed={isMine}
+                    aria-label={label}
+                    title={names}
+                    onClick={() => onToggle(emoji)}
+                    className={cn(chipClassName, "press outline-none focus-visible:ring-ring/50")}
+                  >
+                    {content}
+                  </button>
+                ) : (
+                  <span role="img" aria-label={label} title={names} className={chipClassName}>
+                    {content}
+                  </span>
+                )}
               </motion.li>
             )
           })}

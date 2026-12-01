@@ -32,6 +32,9 @@ export const PLAYABLE_VIDEO_TYPES: ReadonlySet<string> = new Set([
 export const REACTION_EMOJIS = ["❤️", "😂", "🔥", "👏", "😮", "🙏"] as const
 export type ReactionEmoji = (typeof REACTION_EMOJIS)[number]
 
+/** Réactions qu'un participant peut poser sur les moments d'un même vocal (comme le serveur). */
+export const MAX_MOMENT_REACTIONS = 12
+
 /** Formats affichés en aperçu ; les autres fichiers sont proposés au téléchargement. */
 export const PREVIEWABLE_IMAGE_TYPES: ReadonlySet<string> = new Set([
   "image/jpeg",

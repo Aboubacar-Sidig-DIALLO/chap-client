@@ -9,24 +9,31 @@ import type { MessageActions } from "./message-actions"
 
 interface MessageMenuProps {
   actions: MessageActions
+  /** Seul dans le menu (pas de barre de réactions au-dessus, ex. son propre message). */
+  isFirst?: boolean
   onEdit: () => void
   /** Demande la suppression (confirmée ensuite). */
   onRemove: () => void
   onRemoveAttachment: (attachment: Attachment) => void
 }
 
+/** Y a-t-il au moins une action permise sur ce message ? */
+export function hasMessageActions({ canEdit, removal, removableAttachments }: MessageActions) {
+  return canEdit || removal !== null || removableAttachments.length > 0
+}
+
 /**
  * Actions sous la barre de réactions : modifier, supprimer, retirer une
  * pièce jointe. Rien ne s'affiche s'il n'y a rien de permis.
  */
-export function MessageMenu({ actions, onEdit, onRemove, onRemoveAttachment }: MessageMenuProps) {
+export function MessageMenu({ actions, isFirst = false, onEdit, onRemove, onRemoveAttachment }: MessageMenuProps) {
   const { canEdit, removal, removableAttachments, isChangeable } = actions
-  if (!canEdit && !removal && removableAttachments.length === 0) return null
+  if (!hasMessageActions(actions)) return null
 
   const images = removableAttachments.filter((item) => isPreviewableImage(item.mimeType))
 
   return (
-    <div className="mt-1 flex flex-col border-t pt-1">
+    <div className={cn("flex flex-col", !isFirst && "mt-1 border-t pt-1")}>
       {canEdit && <MenuAction icon={PencilEdit02Icon} label="Modifier" onClick={onEdit} />}
       {removableAttachments.map((attachment) => (
         <MenuAction

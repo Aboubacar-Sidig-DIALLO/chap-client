@@ -4,6 +4,7 @@ import { useEffect, useEffectEvent, useRef, useState } from "react"
 import { type ReactionEmoji, UNSEEN_MESSAGE_TTL_MS } from "../lib/config"
 import { lifetimeFor } from "../lib/expiry"
 import { createId } from "../lib/id"
+import { applyReaction, canReact, findReaction } from "../lib/reactions"
 import {
   countUnread,
   getLatestIncomingSeq,
@@ -378,22 +379,19 @@ export function useChat(
 
   /**
    * Réagit à un message, ou à un moment de son vocal (`atMs`, « 🔥 à 0:42 ») :
-   * une réaction différente remplace la sienne, la même la retire. Affiché
-   * tout de suite, puis confirmé par le serveur (diffusion à tous).
+   * à la même place, une réaction différente remplace la sienne, la même la
+   * retire (`lib/reactions.ts`). Affiché tout de suite, puis confirmé par le
+   * serveur (diffusion à tous).
    */
   function toggleReaction(message: ChatMessage, emoji: ReactionEmoji, atMs?: number) {
-    const current = message.reactions.find((item) => item.user.id === userId)
-    // Sans moment (pastille, barre de réactions), le même emoji retire la sienne, où qu'elle soit.
-    const isSame = current?.emoji === emoji && (atMs === undefined || current.atMs === atMs)
-    const others = message.reactions.filter((item) => item.user.id !== userId)
-    const next = isSame ? null : { user: currentUser, emoji, ...(atMs !== undefined && { atMs }) }
+    if (!canReact(message, userId)) return
+    const isSame = findReaction(message.reactions, userId, atMs)?.emoji === emoji
+    const next = isSame ? null : emoji
+    const reactions = applyReaction(message.reactions, currentUser, next, atMs)
+    if (!reactions) return
 
-    updateMessage(message.id, { reactions: next ? [...others, next] : others })
-    socket.emit("message:react", {
-      messageId: message.id,
-      emoji: next?.emoji ?? null,
-      atMs: next?.atMs,
-    })
+    updateMessage(message.id, { reactions })
+    socket.emit("message:react", { messageId: message.id, emoji: next, atMs })
   }
 
   /**

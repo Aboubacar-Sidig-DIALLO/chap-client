@@ -20,6 +20,7 @@ import { useHoldStill } from "../hooks/use-hold-still"
 import { getAttachmentUrl } from "../lib/attachments"
 import { WAVEFORM_BARS } from "../lib/config"
 import { formatDuration } from "../lib/format"
+import { canAddMoment, canReact, findReaction } from "../lib/reactions"
 import { formatMoment, voiceOf } from "../lib/replies"
 import type { Attachment, ChatMessage } from "../types"
 import { useImmersivePlayer } from "./immersive-player"
@@ -27,7 +28,16 @@ import { ImportantBadge } from "./important-flag"
 import { getListenState, LISTEN_TONE, ListenStatus } from "./listen-status"
 import { useReactions } from "./message-actions"
 import { PlaybackRateButton } from "./playback-rate-button"
-import { MomentMarkers, MomentMenu } from "./voice-moments"
+import {
+  type MomentMarker,
+  MomentMarkers,
+  MomentMenu,
+  MomentsReelButton,
+  type Passage,
+  snapToMoment,
+  toMarkers,
+  toPassages,
+} from "./voice-moments"
 import { useVoicePlayback } from "./voice-playback"
 import { Waveform } from "./waveform"
 
@@ -63,6 +73,11 @@ export function VoiceMessage({ attachment, message, isOwn }: VoiceMessageProps) 
   const momentHintId = useId()
   /** Le passage visé par le menu « moment » (ms) ; `null` : menu fermé. */
   const [moment, setMoment] = useState<number | null>(null)
+  /**
+   * Écoute de passages qui ont fait réagir : un seul (appui sur un repère) ou
+   * tous, enchaînés. La lecture saute de l'un à l'autre, puis s'arrête.
+   */
+  const [reel, setReel] = useState<{ passages: Passage[]; index: number } | null>(null)
   const {
     audioProps,
     progressRef,
@@ -80,9 +95,18 @@ export function VoiceMessage({ attachment, message, isOwn }: VoiceMessageProps) 
     knownDurationMs: attachment.voice?.durationMs,
     rate: playback.rate,
     onPlay: (element) => playback.handlePlay(attachment.id, element),
-    onPause: () => playback.handlePause(attachment.id),
-    onEnded: () => playback.handleEnded(attachment.id),
-    onProgress: (ratio) => playback.handleProgress(attachment.id, ratio),
+    onPause: () => {
+      playback.handlePause(attachment.id)
+      setReel(null)
+    },
+    onEnded: () => {
+      playback.handleEnded(attachment.id)
+      setReel(null)
+    },
+    onProgress: (ratio) => {
+      playback.handleProgress(attachment.id, ratio)
+      followReel(ratio * durationMs)
+    },
   })
 
   // Le coordinateur peut lancer ce vocal (enchaînement), le mettre en pause,
@@ -104,22 +128,56 @@ export function VoiceMessage({ attachment, message, isOwn }: VoiceMessageProps) 
     [register, attachment.id, play, pause, seekTo, getPositionMs]
   )
 
-  // On réagit à un passage d'un vocal arrivé au serveur, jamais à un simple
-  // fichier audio (sans durée connue d'avance).
+  // Les passages d'un vocal arrivé au serveur, jamais d'un simple fichier audio
+  // (sans durée connue d'avance). Tous voient les réactions et écoutent leurs
+  // passages ; seuls les destinataires y réagissent, jamais l'auteur.
   const hasMoments =
     message.status === "sent" &&
     voiceOf(message) !== null &&
     attachment.voice !== undefined &&
     reactions !== null
-  const myReaction = reactions
-    ? message.reactions.find((item) => item.user.id === reactions.currentUserId)
-    : undefined
+  const currentUserId = reactions?.currentUserId ?? ""
+  const canReactToMoments = hasMoments && canReact(message, currentUserId)
+  const markers = hasMoments ? toMarkers(message.reactions, durationMs, currentUserId) : []
+  const passage = reel ? reel.passages[reel.index] : null
 
   /** Ouvre le menu « moment » sur ce passage (le lecteur s'y place). */
   function openMoment(ms: number) {
-    const atMs = Math.round(Math.min(Math.max(ms, 0), durationMs))
+    const clamped = Math.round(Math.min(Math.max(ms, 0), durationMs))
+    const atMs = snapToMoment(clamped, message.reactions, durationMs, currentUserId)
+    setReel(null)
     seekTo(atMs)
     setMoment(atMs)
+  }
+
+  /** Écoute ces passages l'un après l'autre, puis s'arrête. */
+  function listenTo(passages: Passage[]) {
+    if (passages.length === 0) return
+    seekTo(passages[0].startMs)
+    setReel({ passages, index: 0 })
+    play()
+  }
+
+  /** La lecture atteint la fin du passage : au suivant, ou c'est fini. */
+  function followReel(positionMs: number) {
+    if (!reel || positionMs < reel.passages[reel.index].endMs) return
+    const next = reel.index + 1
+    if (next < reel.passages.length) {
+      seekTo(reel.passages[next].startMs)
+      setReel({ ...reel, index: next })
+    } else {
+      pause()
+    }
+  }
+
+  function listenToMarker(marker: MomentMarker) {
+    listenTo(toPassages([marker], durationMs))
+  }
+
+  // Se déplacer soi-même met fin à l'écoute des passages.
+  function moveTo(move: () => void) {
+    setReel(null)
+    move()
   }
 
   function ratioAt(clientX: number, element: HTMLElement) {
@@ -157,15 +215,15 @@ export function VoiceMessage({ attachment, message, isOwn }: VoiceMessageProps) 
 
   function handleKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
     const actions: Record<string, () => void> = {
-      ArrowRight: () => skip(KEYBOARD_STEP_MS),
-      ArrowUp: () => skip(KEYBOARD_STEP_MS),
-      ArrowLeft: () => skip(-KEYBOARD_STEP_MS),
-      ArrowDown: () => skip(-KEYBOARD_STEP_MS),
-      Home: () => seek(0),
-      End: () => seek(1),
+      ArrowRight: () => moveTo(() => skip(KEYBOARD_STEP_MS)),
+      ArrowUp: () => moveTo(() => skip(KEYBOARD_STEP_MS)),
+      ArrowLeft: () => moveTo(() => skip(-KEYBOARD_STEP_MS)),
+      ArrowDown: () => moveTo(() => skip(-KEYBOARD_STEP_MS)),
+      Home: () => moveTo(() => seek(0)),
+      End: () => moveTo(() => seek(1)),
       " ": toggle,
       // Au clavier : réagir au passage où l'on est.
-      ...(hasMoments && { Enter: () => openMoment(currentMs) }),
+      ...(canReactToMoments && { Enter: () => openMoment(currentMs) }),
     }
     const action = actions[event.key]
     if (!action) return
@@ -209,19 +267,16 @@ export function VoiceMessage({ attachment, message, isOwn }: VoiceMessageProps) 
       />
 
       <div className="min-w-0 flex-1">
-        {hasMoments && reactions && (
-          <MomentMarkers
-            reactions={message.reactions}
-            durationMs={durationMs}
-            currentUserId={reactions.currentUserId}
-            onPlayFrom={(atMs) => {
-              seekTo(atMs)
-              play()
-            }}
-          />
-        )}
+        <MomentMarkers
+          markers={markers}
+          currentMs={currentMs}
+          isPlaying={isPlaying}
+          passage={passage}
+          onListen={listenToMarker}
+          onReactAt={canReactToMoments ? openMoment : undefined}
+        />
 
-        {hasMoments && (
+        {canReactToMoments && (
           <span id={momentHintId} hidden>
             Entrée ou appui maintenu : réagir à ce passage
           </span>
@@ -232,30 +287,31 @@ export function VoiceMessage({ attachment, message, isOwn }: VoiceMessageProps) 
           role="slider"
           tabIndex={0}
           aria-label="Position de lecture"
-          aria-describedby={hasMoments ? momentHintId : undefined}
-          aria-keyshortcuts={hasMoments ? "Enter" : undefined}
+          aria-describedby={canReactToMoments ? momentHintId : undefined}
+          aria-keyshortcuts={canReactToMoments ? "Enter" : undefined}
           aria-valuemin={0}
           aria-valuemax={Math.round(durationMs / 1000)}
           aria-valuenow={Math.round(currentMs / 1000)}
           aria-valuetext={`${formatDuration(currentMs)} sur ${formatDuration(durationMs)}`}
-          title={hasMoments ? "Maintenez sur un passage pour y réagir" : undefined}
+          title={canReactToMoments ? "Maintenez sur un passage pour y réagir" : undefined}
           onPointerDown={(event) => {
             // L'appui long du message (son menu) ne s'en mêle pas : ici, on vise un passage.
             if (hasMoments) event.stopPropagation()
+            setReel(null)
             event.currentTarget.setPointerCapture(event.pointerId)
             seekFromPointer(event)
-            if (hasMoments) hold.onPointerDown(event)
+            if (canReactToMoments) hold.onPointerDown(event)
           }}
           onPointerMove={(event) => {
             if (event.currentTarget.hasPointerCapture(event.pointerId)) {
               seekFromPointer(event)
-              if (hasMoments) hold.onPointerMove(event)
+              if (canReactToMoments) hold.onPointerMove(event)
             }
           }}
           onPointerUp={hold.onPointerUp}
           onPointerCancel={hold.onPointerCancel}
           onContextMenu={(event) => {
-            if (!hasMoments) return
+            if (!canReactToMoments) return
             // Clic droit à la souris ; au doigt, l'appui maintenu s'en charge déjà.
             event.preventDefault()
             event.stopPropagation()
@@ -270,6 +326,17 @@ export function VoiceMessage({ attachment, message, isOwn }: VoiceMessageProps) 
             className="absolute inset-0"
             style={{ clipPath: "inset(0 calc((1 - var(--progress)) * 100%) 0 0)" }}
           />
+          {/* Le passage en cours d'écoute, éclairé sur l'onde. */}
+          {passage && durationMs > 0 && (
+            <span
+              aria-hidden
+              className="pointer-events-none absolute -inset-y-1 rounded-md bg-current/12 transition-[left,width] duration-300 ease-out motion-reduce:transition-none"
+              style={{
+                left: `${(passage.startMs / durationMs) * 100}%`,
+                width: `${((passage.endMs - passage.startMs) / durationMs) * 100}%`,
+              }}
+            />
+          )}
           {/* Le passage visé, marqué sur l'onde le temps du menu ; le menu s'y accroche. */}
           <span
             ref={momentAnchorRef}
@@ -287,7 +354,7 @@ export function VoiceMessage({ attachment, message, isOwn }: VoiceMessageProps) 
             <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-read" />
           )}
           {/* Avant la lecture : la durée totale ; pendant : la position, à laquelle on peut réagir. */}
-          {hasMoments && hasStarted ? (
+          {canReactToMoments && hasStarted ? (
             <button
               type="button"
               onClick={() => openMoment(currentMs)}
@@ -303,6 +370,16 @@ export function VoiceMessage({ attachment, message, isOwn }: VoiceMessageProps) 
             </span>
           )}
           {isUnheard && <span className="sr-only">Pas encore écouté</span>}
+
+          {/* Plusieurs passages ont fait réagir : les écouter à la suite. */}
+          {markers.length > 1 && (
+            <MomentsReelButton
+              count={markers.length}
+              position={reel && reel.passages.length > 1 ? reel.index + 1 : null}
+              onStart={() => listenTo(toPassages(markers, durationMs))}
+              onStop={pause}
+            />
+          )}
 
           {/* L'accusé d'écoute n'a de sens qu'une fois le vocal parti. */}
           {listenState && <ListenStatus state={listenState} />}
@@ -330,14 +407,15 @@ export function VoiceMessage({ attachment, message, isOwn }: VoiceMessageProps) 
         </div>
       </div>
 
-      {hasMoments && reactions && (
+      {canReactToMoments && reactions && (
         <MomentMenu
           atMs={moment}
           onClose={() => setMoment(null)}
           anchor={momentAnchorRef}
           selected={
-            myReaction?.atMs !== undefined && myReaction.atMs === moment ? myReaction.emoji : undefined
+            moment === null ? undefined : findReaction(message.reactions, currentUserId, moment)?.emoji
           }
+          isFull={!canAddMoment(message.reactions, currentUserId)}
           onReact={(emoji) => {
             if (moment !== null) reactions.react(message, emoji, moment)
             setMoment(null)
