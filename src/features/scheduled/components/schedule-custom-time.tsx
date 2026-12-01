@@ -3,17 +3,9 @@
 import { useId, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
-import {
-  MINUTE_STEP,
-  addMinutes,
-  clampToWindow,
-  defaultScheduleTime,
-  scheduleDays,
-  withDay,
-} from "../lib/schedule-calendar"
+import { defaultScheduleTime } from "../lib/schedule-calendar"
 import { formatScheduledAt, scheduleError } from "../lib/schedule-time"
-import { ScheduleDayGrid } from "./schedule-day-grid"
-import { TimeSpinner } from "./time-spinner"
+import { DateTimeFields } from "./date-time-fields"
 
 interface ScheduleCustomTimeProps {
   /** L'heure déjà choisie, sinon une proposition dans deux heures. */
@@ -45,31 +37,14 @@ export function ScheduleCustomTime({ initial, now, onPick }: ScheduleCustomTimeP
 
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-3 px-3 pt-1 pb-3" noValidate>
-      <ScheduleDayGrid
-        days={scheduleDays(new Date(now))}
-        selected={draft}
-        onSelect={(day) => setDraft(clampToWindow(withDay(draft, day), new Date(now)))}
-        label="Jour d'envoi"
+      <DateTimeFields
+        value={draft}
+        onChange={setDraft}
+        now={new Date(now)}
+        dayLabel="Jour d'envoi"
+        timeLabel="Heure d'envoi"
+        describedBy={summaryId}
       />
-
-      <fieldset aria-describedby={summaryId} className="flex items-center justify-center gap-1 rounded-2xl bg-muted/50 py-1">
-        <legend className="sr-only">Heure d&apos;envoi</legend>
-        <TimeSpinner
-          label="Heure"
-          value={draft.getHours()}
-          max={23}
-          onStep={(by) => setDraft(addMinutes(draft, by * 60))}
-        />
-        <span aria-hidden className="pb-0.5 text-2xl font-semibold text-muted-foreground">
-          :
-        </span>
-        <TimeSpinner
-          label="Minutes"
-          value={draft.getMinutes()}
-          max={60 - MINUTE_STEP}
-          onStep={(by) => setDraft(addMinutes(draft, by * MINUTE_STEP))}
-        />
-      </fieldset>
 
       <div className="flex items-center justify-between gap-3">
         <p

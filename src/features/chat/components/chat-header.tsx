@@ -18,6 +18,7 @@ import { AvatarGroupCount } from "@/components/ui/avatar"
 import { buttonVariants } from "@/components/ui/button"
 import { ROUTES } from "@/features/auth/lib/routes"
 import { GroupAvatar } from "@/features/social/components/group-avatar"
+import { LifetimeCountdown } from "@/features/social/components/lifetime-countdown"
 import { PresenceAvatar } from "@/features/social/components/presence-avatar"
 import { useNow } from "@/features/social/hooks/use-now"
 import { formatPresence } from "@/features/social/lib/presence"
@@ -55,6 +56,8 @@ interface GroupHeader {
   type: "group"
   groupId: string
   photoUrl: string | null
+  /** Groupe éphémère : sa date de dissolution (ISO 8601) ; `null` sinon. */
+  expiresAt: string | null
   onlineUsers: ChatUser[]
   /** Ouvre la fiche du groupe (membres, photo, nom). */
   onOpenDetails: () => void
@@ -129,7 +132,12 @@ export function ChatHeader(props: ChatHeaderProps) {
               <span className="sr-only"> : les messages disparaissent une heure après avoir été vus</span>
             </span>
           </div>
-          <StatusText status={status} />
+          {/* Groupe éphémère : son compte à rebours, à la place du nombre de présents (montrés par leurs avatars). */}
+          {props.type === "group" && props.expiresAt && connectionStatus === "connected" ? (
+            <LifetimeCountdown expiresAt={props.expiresAt} variant="sentence" className="min-h-4 text-xs" />
+          ) : (
+            <StatusText status={status} />
+          )}
         </div>
       </div>
 

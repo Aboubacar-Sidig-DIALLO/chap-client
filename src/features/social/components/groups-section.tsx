@@ -8,10 +8,11 @@ import { Swap } from "@/components/motion/swap"
 import { Button } from "@/components/ui/button"
 import { ROUTES } from "@/features/auth/lib/routes"
 import { cn } from "@/lib/utils"
-import { conversationKey, type GroupSummary, type PublicUser } from "../types"
+import { conversationKey, type GroupSummary, type NewGroupInput, type PublicUser } from "../types"
 import { CreateGroupDialog, type DialogState } from "./create-group-dialog"
 import { GroupAvatar } from "./group-avatar"
 import { GroupInfoDialog } from "./group-info/group-info-dialog"
+import { LifetimeCountdown } from "./lifetime-countdown"
 import { ListRow, REVEAL_ON_HOVER } from "./list-row"
 import { JoinCallLink, OngoingCallLabel } from "./ongoing-call"
 import { Section, SectionEmpty, SectionList } from "./section"
@@ -36,7 +37,7 @@ interface GroupsSectionProps {
   currentUserId: string
   groups: GroupSummary[]
   friends: PublicUser[]
-  onCreate: (input: { name: string; memberIds: string[] }) => Promise<unknown>
+  onCreate: (input: NewGroupInput) => Promise<unknown>
   /** Messages non lus reçus d'une conversation (voir `conversationKey`). */
   unreadCount: (key: string) => number
   /** Conversation ouverte à l'écran (voir `conversationKey`). */
@@ -105,6 +106,12 @@ export function GroupsSection({
                     // Propriétaire ou administrateur : une réponse est attendue.
                     <span className="font-medium text-voice">
                       {requests} {requests > 1 ? "demandes" : "demande"} pour rejoindre
+                    </span>
+                  ) : group.expiresAt ? (
+                    // Éphémère : le temps qui lui reste, avant ses membres.
+                    <span className="flex min-w-0 items-center gap-1.5">
+                      <LifetimeCountdown expiresAt={group.expiresAt} />
+                      <span className="truncate">{membersLabel(others, group.pendingInvitations.length)}</span>
                     </span>
                   ) : (
                     membersLabel(others, group.pendingInvitations.length)

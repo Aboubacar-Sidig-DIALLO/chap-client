@@ -68,7 +68,11 @@ export function scheduleError(date: Date, now: Date): string | null {
 export function formatScheduledAt(date: Date, now: Date): string {
   const delay = date.getTime() - now.getTime()
   if (delay < HOUR_MS) return `dans ${Math.max(1, Math.round(delay / MINUTE_MS))} min`
+  return formatDayAndTime(date, now)
+}
 
+/** Toujours une heure fixe : « aujourd'hui à 20:00 », « demain à 09:00 », « samedi à 09:00 »… */
+export function formatDayAndTime(date: Date, now: Date): string {
   const time = timeFormatter.format(date)
   const days = calendarDaysBetween(now, date)
   if (days === 0) return `aujourd'hui à ${time}`

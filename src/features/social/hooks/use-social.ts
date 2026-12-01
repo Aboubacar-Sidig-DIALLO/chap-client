@@ -23,6 +23,7 @@ import {
   type GroupSummary,
   type JoinStatus,
   type MessageNotice,
+  type NewGroupInput,
   type Relation,
   type SocialNotice,
 } from "../types"
@@ -232,7 +233,7 @@ export function useSocial(activeKey: string | null = null) {
   }
 
   /** Crée un groupe ; lève l'erreur pour que le formulaire l'affiche sur place. */
-  async function createGroup(input: { name: string; memberIds: string[] }) {
+  async function createGroup(input: NewGroupInput) {
     const group = await socialApi.createGroup(input)
     setGroups((current) => [group, ...(current ?? [])])
     return group

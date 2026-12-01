@@ -3,7 +3,7 @@
 import { useEffect, useEffectEvent } from "react"
 import Link from "next/link"
 import { AnimatePresence, motion, useReducedMotion } from "motion/react"
-import { Cancel01Icon } from "@hugeicons/core-free-icons"
+import { Cancel01Icon, HourglassIcon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { ROUTES } from "@/features/auth/lib/routes"
@@ -15,13 +15,32 @@ import type { PublicUser } from "../types"
 /** Assez long pour lire et agir, assez court pour ne pas encombrer. */
 const VISIBLE_MS = 6000
 
-/** Personne à l'origine de l'annonce. */
-function authorOf(notice: HomeNotice): PublicUser {
-  return notice.type === "message" ? notice.from : notice.user
+/** Personne à l'origine de l'annonce ; `null` pour ce qui arrive de soi-même (un groupe qui se dissout). */
+function authorOf(notice: HomeNotice): PublicUser | null {
+  if (notice.type === "message") return notice.from
+  return "user" in notice ? notice.user : null
+}
+
+/** L'avatar de l'auteur, ou un sablier pour un groupe éphémère arrivé à son terme. */
+function NoticeVisual({ notice }: { notice: HomeNotice }) {
+  const author = authorOf(notice)
+  if (author) return <UserAvatar user={{ id: author.id, name: author.name, avatarUrl: author.image ?? undefined }} />
+  return (
+    <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground">
+      <HugeiconsIcon icon={HourglassIcon} size={16} strokeWidth={2} />
+    </span>
+  )
 }
 
 function NoticeText({ notice }: { notice: HomeNotice }) {
-  const name = <strong className="font-semibold">{authorOf(notice).name}</strong>
+  if (notice.type === "group-dissolved") {
+    return (
+      <>
+        Le groupe « {notice.group.name} » s&apos;est dissous, comme prévu
+      </>
+    )
+  }
+  const name = <strong className="font-semibold">{authorOf(notice)?.name}</strong>
   switch (notice.type) {
     case "message":
       return notice.conversation.type === "direct" ? (
@@ -136,13 +155,7 @@ export function SocialToast({ announced, onDismiss, onAccept, onOpenInvitation }
             transition={{ type: "spring", stiffness: 420, damping: 32 }}
             className="pointer-events-auto flex w-full max-w-sm items-center gap-3 rounded-3xl border bg-background/95 p-2.5 pl-3 shadow-xl backdrop-blur-lg"
           >
-            <UserAvatar
-              user={{
-                id: authorOf(announced.notice).id,
-                name: authorOf(announced.notice).name,
-                avatarUrl: authorOf(announced.notice).image ?? undefined,
-              }}
-            />
+            <NoticeVisual notice={announced.notice} />
             <p className="min-w-0 flex-1 text-sm">
               <NoticeText notice={announced.notice} />
             </p>
@@ -160,7 +173,7 @@ export function SocialToast({ announced, onDismiss, onAccept, onOpenInvitation }
                 size="sm"
                 className="h-8 shrink-0"
                 onClick={() => {
-                  void onAccept(authorOf(announced.notice).id)
+                  if (announced.notice.type === "friend-request") void onAccept(announced.notice.user.id)
                   onDismiss()
                 }}
               >

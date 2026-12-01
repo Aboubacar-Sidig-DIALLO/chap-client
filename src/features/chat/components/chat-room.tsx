@@ -157,6 +157,7 @@ export function ChatRoom({
           type: "group" as const,
           groupId: conversation.groupId,
           photoUrl: conversationInfo?.photoUrl ?? null,
+          expiresAt: conversationInfo?.expiresAt ?? null,
           onlineUsers,
           onOpenDetails: () => setIsGroupInfoOpen(true),
         }

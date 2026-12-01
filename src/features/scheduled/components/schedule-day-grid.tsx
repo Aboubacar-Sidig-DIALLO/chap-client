@@ -6,9 +6,11 @@ import { spring, useTempoTransition } from "@animate-ui/react/utils/motion"
 import { cn } from "@/lib/utils"
 import { isSameDay, type ScheduleDay } from "../lib/schedule-calendar"
 
-const COLUMNS = 4
-/** Déplacement de la sélection au clavier, en nombre de jours. */
-const KEY_STEPS: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -COLUMNS, ArrowDown: COLUMNS }
+/** Déplacement de la sélection au clavier, en nombre de jours : une ligne vaut `columns` jours. */
+function keyStep(key: string, columns: number) {
+  const steps: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -columns, ArrowDown: columns }
+  return steps[key]
+}
 
 interface ScheduleDayGridProps {
   days: ScheduleDay[]
@@ -16,6 +18,8 @@ interface ScheduleDayGridProps {
   onSelect: (day: Date) => void
   /** Nom accessible du groupe. */
   label: string
+  /** Jours par ligne : 4 pour une semaine, 7 pour un mois (une ligne par semaine). */
+  columns?: number
 }
 
 /**
@@ -24,14 +28,14 @@ interface ScheduleDayGridProps {
  * jour, la sélection glisse de l'une à l'autre. Un seul arrêt de tabulation,
  * puis les flèches (comme un groupe de boutons radio).
  */
-export function ScheduleDayGrid({ days, selected, onSelect, label }: ScheduleDayGridProps) {
+export function ScheduleDayGrid({ days, selected, onSelect, label, columns = 4 }: ScheduleDayGridProps) {
   const highlightId = useId()
   const buttonsRef = useRef<(HTMLButtonElement | null)[]>([])
   const highlight = useTempoTransition(spring.highlight)
   const selectedIndex = days.findIndex((day) => isSameDay(day.date, selected))
 
   function handleKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
-    const step = KEY_STEPS[event.key]
+    const step = keyStep(event.key, columns)
     if (step === undefined) return
     event.preventDefault()
     const next = Math.min(days.length - 1, Math.max(0, selectedIndex + step))
@@ -42,7 +46,13 @@ export function ScheduleDayGrid({ days, selected, onSelect, label }: ScheduleDay
   }
 
   return (
-    <div role="radiogroup" aria-label={label} onKeyDown={handleKeyDown} className="grid grid-cols-4 gap-1.5">
+    <div
+      role="radiogroup"
+      aria-label={label}
+      onKeyDown={handleKeyDown}
+      className="grid gap-1.5"
+      style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
+    >
       {days.map((day, index) => {
         const isSelected = index === selectedIndex
         return (

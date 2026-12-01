@@ -28,9 +28,29 @@ function describePermissions(permissions: GroupPermissions) {
 /** Propriétaire : accès aux autorisations de tous les membres, avec leur résumé. */
 export function PermissionsRow({ group, onClick }: { group: GroupSummary; onClick: () => void }) {
   return (
+    <SettingLinkRow
+      icon={SlidersHorizontalIcon}
+      label="Autorisations des membres"
+      hint={describePermissions(group.permissions)}
+      onClick={onClick}
+    />
+  )
+}
+
+interface SettingLinkRowProps {
+  icon: IconSvgElement
+  label: string
+  hint: string
+  tone?: SettingTone
+  onClick: () => void
+}
+
+/** Une ligne de réglage qui ouvre son propre écran (une flèche l'annonce). */
+export function SettingLinkRow({ icon, label, hint, tone, onClick }: SettingLinkRowProps) {
+  return (
     <button type="button" onClick={onClick} className={cn(SETTING_ROW_CLASS, "w-full text-left")}>
-      <SettingIcon icon={SlidersHorizontalIcon} />
-      <SettingText label="Autorisations des membres" hint={describePermissions(group.permissions)} />
+      <SettingIcon icon={icon} tone={tone} />
+      <SettingText label={label} hint={hint} />
       <HugeiconsIcon icon={ArrowRight01Icon} size={16} strokeWidth={2} aria-hidden className="shrink-0 text-muted-foreground" />
     </button>
   )

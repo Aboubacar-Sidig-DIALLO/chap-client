@@ -8,6 +8,7 @@ import type {
   GroupSearchResult,
   GroupVisibility,
   JoinStatus,
+  NewGroupInput,
   SearchResult,
   UnreadConversation,
 } from "../types"
@@ -59,7 +60,8 @@ export const socialApi = {
 
   getGroups: () => apiFetch<GroupSummary[]>("/groups"),
 
-  createGroup: (input: { name: string; memberIds: string[] }) =>
+  /** `expiresAt` (ISO 8601) : groupe éphémère, dissous tout seul à cette date. */
+  createGroup: (input: NewGroupInput) =>
     apiFetch<GroupSummary>("/groups", { method: "POST", body: input }),
 
   getGroup: (groupId: string) => apiFetch<GroupSummary>(groupPath(groupId)),
@@ -84,6 +86,10 @@ export const socialApi = {
   /** Verrouille (`true`) ou déverrouille le groupe (propriétaire). */
   setGroupLocked: (groupId: string, locked: boolean) =>
     apiFetch<GroupSummary>(`${groupPath(groupId)}/lock`, { method: "PUT", body: { locked } }),
+
+  /** Nouvelle date de dissolution (ISO 8601), ou `null` pour garder le groupe (propriétaire). */
+  setGroupLifetime: (groupId: string, expiresAt: string | null) =>
+    apiFetch<GroupSummary>(`${groupPath(groupId)}/lifetime`, { method: "PUT", body: { expiresAt } }),
 
   /** Ce que tous les simples membres peuvent faire. */
   setGroupPermissions: (groupId: string, permissions: GroupPermissions) =>

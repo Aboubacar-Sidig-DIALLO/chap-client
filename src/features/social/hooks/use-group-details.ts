@@ -57,6 +57,9 @@ export function useGroupDetails(groupId: string) {
     setPermissions: (permissions: GroupPermissions) => apply(socialApi.setGroupPermissions(groupId, permissions)),
     setVisibility: (visibility: GroupVisibility) => apply(socialApi.setGroupVisibility(groupId, visibility)),
     setLocked: (locked: boolean) => apply(socialApi.setGroupLocked(groupId, locked)),
+    /** Nouvelle date de dissolution, ou `null` pour garder le groupe. */
+    setLifetime: (expiresAt: Date | null) =>
+      apply(socialApi.setGroupLifetime(groupId, expiresAt?.toISOString() ?? null)),
     acceptJoinRequest: async (userId: string) => {
       await socialApi.acceptJoinRequest(groupId, userId)
       await reload()

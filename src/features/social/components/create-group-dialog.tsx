@@ -11,8 +11,11 @@ import { Spinner } from "@/components/ui/spinner"
 import { getErrorMessage } from "@/lib/api"
 import { cn } from "@/lib/utils"
 import { GROUP_MAX_MEMBERS, GROUP_NAME_MAX_LENGTH } from "../lib/config"
-import type { PublicUser } from "../types"
+import { useNow } from "../hooks/use-now"
+import { defaultCustomLifetime, type LifetimeChoice, lifetimeChoices, lifetimeError } from "../lib/group-lifetime"
+import type { NewGroupInput, PublicUser } from "../types"
 import { FriendPicker, toggleId } from "./friend-picker"
+import { LifetimePicker, type LifetimeValue } from "./lifetime-picker"
 
 /** Ouverture d'une fenêtre, tenue par le parent. */
 export interface DialogState {
@@ -22,11 +25,11 @@ export interface DialogState {
 
 interface CreateGroupFormProps {
   friends: PublicUser[]
-  onCreate: (input: { name: string; memberIds: string[] }) => Promise<unknown>
+  onCreate: (input: NewGroupInput) => Promise<unknown>
 }
 
 /**
- * Création d'un groupe : un nom, des amis cochés, c'est fait.
+ * Création d'un groupe : un nom, une durée s'il est éphémère, des amis cochés, c'est fait.
  * Feuille ancrée en bas sur mobile, fenêtre centrée sur grand écran.
  * L'ouverture est pilotée par le parent : elle peut aussi venir du panneau de bienvenue.
  */
@@ -52,7 +55,7 @@ export function CreateGroupDialog({ open, onOpenChange, friends, onCreate }: Dia
             <Dialog.Title className="text-lg font-semibold">Nouveau groupe</Dialog.Title>
             <Dialog.Description className="text-sm text-muted-foreground">
               {friends.length > 0
-                ? "Donnez-lui un nom et choisissez qui en fait partie."
+                ? "Un nom, une durée si c'est pour une soirée, et les amis à inviter."
                 : "Un groupe réunit vos amis. Ajoutez d'abord des amis grâce à la recherche."}
             </Dialog.Description>
           </div>
@@ -78,24 +81,50 @@ function CreateGroupForm({
 }: CreateGroupFormProps & { onDone: () => void }) {
   const [name, setName] = useState("")
   const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(new Set())
+  const [lifetime, setLifetime] = useState<LifetimeValue>(null)
   const [error, setError] = useState<string | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const now = new Date(useNow())
+  const choices = lifetimeChoices(now)
+  const [customDate, setCustomDate] = useState(() => defaultCustomLifetime(now))
 
+  // Une date libre hors de la plage permise : son problème s'affiche sous le calendrier.
+  const isCustomInvalid = lifetime === "custom" && lifetimeError(customDate, now) !== null
   const isFull = selectedIds.size >= GROUP_MAX_MEMBERS - 1
-  const canSubmit = name.trim() !== "" && selectedIds.size > 0 && !isSubmitting
+  const canSubmit = name.trim() !== "" && selectedIds.size > 0 && !isCustomInvalid && !isSubmitting
 
   function toggle(userId: string) {
     setError(null)
     setSelectedIds((current) => toggleId(current, userId))
   }
 
+  /**
+   * La date de fin, lue à l'envoi : « 24 h » part de la création, pas de
+   * l'ouverture du formulaire ; un choix qui n'est plus proposé (minuit passé)
+   * garde la date affichée.
+   */
+  function chosenExpiry(): Date | null {
+    if (lifetime === null) return null
+    if (lifetime === "custom") return customDate
+    const isChosen = (choice: LifetimeChoice) => choice.id === lifetime
+    return (lifetimeChoices(new Date()).find(isChosen) ?? choices.find(isChosen))?.date ?? null
+  }
+
   async function handleSubmit(event: React.SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!canSubmit) return
 
+    const expiresAt = chosenExpiry()
+    // La date libre a pu devenir trop proche depuis qu'on l'a choisie.
+    const problem = expiresAt && lifetimeError(expiresAt, new Date())
+    if (problem) {
+      setError(problem)
+      return
+    }
+
     setIsSubmitting(true)
     try {
-      await onCreate({ name: name.trim(), memberIds: [...selectedIds] })
+      await onCreate({ name: name.trim(), memberIds: [...selectedIds], expiresAt: expiresAt?.toISOString() ?? null })
       onDone()
     } catch (createError) {
       setError(getErrorMessage(createError))
@@ -105,35 +134,55 @@ function CreateGroupForm({
 
   return (
     <form onSubmit={handleSubmit} className="flex min-h-0 flex-col gap-4">
-      <label className="flex flex-col gap-1.5">
-        <span className="px-1 text-sm font-medium">Nom du groupe</span>
-        <Input
-          autoFocus
-          value={name}
-          onChange={(event) => {
-            setName(event.target.value)
+      {/* Le calendrier ouvert, la feuille peut déborder : tout défile d'un bloc (rien ne se
+          comprime), le bouton reste en bas. */}
+      <div className="-mx-1 flex min-h-0 flex-col gap-4 overflow-y-auto overscroll-contain px-1 [&>*]:shrink-0">
+        <label className="flex flex-col gap-1.5">
+          <span className="px-1 text-sm font-medium">Nom du groupe</span>
+          <Input
+            autoFocus
+            value={name}
+            onChange={(event) => {
+              setName(event.target.value)
+              setError(null)
+            }}
+            maxLength={GROUP_NAME_MAX_LENGTH}
+            placeholder="Ex. La famille, Les collègues…"
+            autoCapitalize="sentences"
+            enterKeyHint="done"
+            className="h-12 px-4 text-base sm:h-11"
+          />
+        </label>
+
+        {/* Une soirée, un week-end : le groupe peut se dissoudre tout seul, comme les messages. */}
+        <LifetimePicker
+          choices={choices}
+          value={lifetime}
+          onChange={(next) => {
+            setLifetime(next)
             setError(null)
           }}
-          maxLength={GROUP_NAME_MAX_LENGTH}
-          placeholder="Ex. La famille, Les collègues…"
-          autoCapitalize="sentences"
-          enterKeyHint="done"
-          className="h-12 px-4 text-base sm:h-11"
+          customDate={customDate}
+          onCustomDateChange={(date) => {
+            setCustomDate(date)
+            setError(null)
+          }}
+          now={now}
         />
-      </label>
 
-      <FriendPicker friends={friends} selectedIds={selectedIds} onToggle={toggle} isFull={isFull} />
-      <Reveal show={selectedIds.size > 0} gap={16}>
-        <p className="px-1 text-xs text-muted-foreground">
-          Vos amis recevront une invitation et rejoindront le groupe s&apos;ils l&apos;acceptent.
-        </p>
-      </Reveal>
+        <FriendPicker friends={friends} selectedIds={selectedIds} onToggle={toggle} isFull={isFull} />
+        <Reveal show={selectedIds.size > 0} gap={16}>
+          <p className="px-1 text-xs text-muted-foreground">
+            Vos amis recevront une invitation et rejoindront le groupe s&apos;ils l&apos;acceptent.
+          </p>
+        </Reveal>
 
-      <Reveal show={error !== null} gap={16}>
-        <p role="alert" className="text-sm text-destructive">
-          {error}
-        </p>
-      </Reveal>
+        <Reveal show={error !== null} gap={16}>
+          <p role="alert" className="text-sm text-destructive">
+            {error}
+          </p>
+        </Reveal>
+      </div>
 
       <Button type="submit" size="lg" disabled={!canSubmit} className="h-12 shrink-0 text-base sm:h-11">
         {isSubmitting ? (

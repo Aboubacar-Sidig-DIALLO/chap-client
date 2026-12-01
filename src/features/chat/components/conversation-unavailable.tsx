@@ -12,7 +12,8 @@ const COPY: Record<ConversationUnavailableReason, { title: string; description: 
   },
   closed: {
     title: "Conversation fermée",
-    description: "Vous n'êtes plus amis, ou vous avez quitté ce groupe : cette conversation n'est plus accessible.",
+    description:
+      "Vous n'êtes plus amis, ou ce groupe n'existe plus pour vous (quitté, supprimé ou arrivé à sa date de fin) : cette conversation n'est plus accessible.",
   },
 }
 

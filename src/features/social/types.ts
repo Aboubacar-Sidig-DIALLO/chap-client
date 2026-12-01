@@ -141,6 +141,14 @@ export interface GroupSearchResult {
   status: JoinStatus
 }
 
+/** Un groupe à créer : son nom, les amis invités, et sa date de fin s'il est éphémère. */
+export interface NewGroupInput {
+  name: string
+  memberIds: string[]
+  /** Date ISO 8601 de dissolution ; `null` : le groupe dure. */
+  expiresAt: string | null
+}
+
 export interface GroupSummary {
   id: string
   name: string
@@ -157,6 +165,8 @@ export interface GroupSummary {
   visibility: GroupVisibility
   /** Verrouillé par son propriétaire (date ISO 8601) : rien n'y passe, introuvable ; `null` sinon. */
   lockedAt: string | null
+  /** Groupe éphémère : il se dissout tout seul à cette date (ISO 8601), avec sa conversation ; `null` s'il dure. */
+  expiresAt: string | null
   /** Demandes pour rejoindre (propriétaire et administrateurs seulement ; vide sinon). */
   joinRequests: GroupJoinRequest[]
   /** Ce que tous les simples membres peuvent faire. */
@@ -193,14 +203,16 @@ export type SocialNotice =
   | { type: "group-invitation"; user: PublicUser; group: { id: string; name: string } }
   /** `user` a accepté votre invitation : vous êtes amis, ou il a rejoint ce groupe. */
   | { type: "invite-accepted"; user: PublicUser; group: { id: string; name: string } | null }
-  /** `user`, son propriétaire, a supprimé ce groupe : vous n'en faites plus partie. */
   /** `user` demande à rejoindre votre groupe public. */
   | { type: "group-join-request"; user: PublicUser; group: { id: string; name: string } }
   /** `user` a accepté votre demande : vous faites partie du groupe. */
   | { type: "group-join-accepted"; user: PublicUser; group: { id: string; name: string } }
   /** `user`, son propriétaire, a verrouillé (`locked`) ou déverrouillé ce groupe. */
   | { type: "group-locked"; user: PublicUser; group: { id: string; name: string }; locked: boolean }
+  /** `user`, son propriétaire, a supprimé ce groupe : vous n'en faites plus partie. */
   | { type: "group-deleted"; user: PublicUser; group: { id: string; name: string } }
+  /** Ce groupe éphémère est arrivé à sa date de fin : il s'est dissous, comme prévu. */
+  | { type: "group-dissolved"; group: { id: string; name: string } }
 
 /** Événements Socket.io de l'espace `/social` (serveur → client). */
 export interface SocialServerEvents {

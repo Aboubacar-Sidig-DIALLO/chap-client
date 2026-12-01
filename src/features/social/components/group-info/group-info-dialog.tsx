@@ -15,6 +15,7 @@ import { PhotoError } from "../../lib/group-photo"
 import type { GroupSummary } from "../../types"
 import { GroupIdentity } from "./group-identity"
 import { MemberList } from "./group-members"
+import { GroupCountdownCard, GroupLifetimeRow, GroupLifetimeView } from "./group-lifetime"
 import { GroupLockedBanner, GroupLockRow } from "./group-lock"
 import { GroupVisibilityRow } from "./group-visibility"
 import { InviteFriends } from "./invite-friends"
@@ -29,7 +30,9 @@ type GroupDetails = ReturnType<typeof useGroupDetails>
 
 /** Vue affichée dans la fiche : la fiche elle-même, ou l'un de ses écrans. */
 type View =
-  | { name: "info" }
+  | { name: "permissions" }
+  | { name: "lifetime" }
+| { name: "info" }
   | { name: "add" }
   | { name: "invite" }
   | { name: "permissions" }
@@ -160,6 +163,7 @@ function allowedView(view: View, group: GroupSummary, userId: string): View {
     case "invite":
       return canAddMembers(role) ? view : INFO
     case "permissions":
+    case "lifetime":
       return isOwner ? view : INFO
     case "member":
       return isOwner && view.memberId !== userId && group.members.some((member) => member.id === view.memberId)
@@ -221,6 +225,11 @@ function GroupInfoView({ view, group, details, currentUserId, error, run, go, ba
         <GroupPermissionsView group={group} run={run} error={errorNotice} onSave={details.setPermissions} onBack={back} />
       )
 
+    case "lifetime":
+      return (
+        <GroupLifetimeView group={group} run={run} error={errorNotice} onChange={details.setLifetime} onBack={back} />
+      )
+
     case "member": {
       const member = group.members.find((item) => item.id === view.memberId)
       if (!member) return null
@@ -279,6 +288,13 @@ function GroupInfoView({ view, group, details, currentUserId, error, run, go, ba
           {errorNotice}
           {/* Verrouillé : c'est la première chose à savoir. */}
           <GroupLockedBanner group={group} isOwner={isOwner} />
+          {/* Éphémère : le temps qui lui reste, avant tout le reste de sa vie de groupe. */}
+          {group.expiresAt && (
+            <GroupCountdownCard
+              expiresAt={group.expiresAt}
+              onEdit={isOwner ? () => go({ name: "lifetime" }) : undefined}
+            />
+          )}
           {/* Une réponse est attendue : les demandes passent avant tout le reste. */}
           <JoinRequests
             requests={group.joinRequests}
@@ -295,6 +311,7 @@ function GroupInfoView({ view, group, details, currentUserId, error, run, go, ba
               </h3>
               <SettingsCard label="Réglages du groupe">
                 <GroupVisibilityRow group={group} isOwner run={run} onChange={details.setVisibility} />
+                <GroupLifetimeRow group={group} onClick={() => go({ name: "lifetime" })} />
                 <GroupLockRow group={group} run={run} onChange={details.setLocked} />
                 <PermissionsRow group={group} onClick={() => go({ name: "permissions" })} />
               </SettingsCard>
