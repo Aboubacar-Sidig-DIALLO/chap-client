@@ -56,10 +56,40 @@ export function canModerateCall(actor: CallRole | undefined, target: CallRole) {
   return CALL_RANK[actor] > CALL_RANK[target]
 }
 
+/** Pourquoi la touche micro ne répond pas : un libellé court, et une phrase. */
+export interface MicRestriction {
+  label: string
+  explanation: string
+}
+
 /**
- * Votre micro, coupé par le propriétaire ou un administrateur : pourquoi la
- * touche ne répond plus, en une phrase (libellé et infobulle).
+ * Votre micro est coupé et vous ne pouvez pas le rallumer : coupé par le
+ * propriétaire ou un administrateur, ou ce n'est pas votre tour de parole.
+ * `null` : la touche est à vous.
  */
-export function lockedMicExplanation(by: ChatUser) {
-  return `${by.name} a coupé votre micro : seuls le propriétaire ou un administrateur peuvent le réactiver`
+export function micRestriction(call: CallSnapshot, userId: string): MicRestriction | null {
+  if (!call.isMuted) return null
+  if (call.micLockedBy) {
+    return {
+      label: "Micro bloqué",
+      explanation: `${call.micLockedBy.name} a coupé votre micro : seuls le propriétaire ou un administrateur peuvent le réactiver`,
+    }
+  }
+  if (call.floor && call.floor.speakerId !== userId) {
+    return {
+      label: "Pas votre tour",
+      explanation: "Tour de parole : demandez la parole pour parler",
+    }
+  }
+  return null
+}
+
+/** Où en est `userId` au tour de parole : il parle, il attend (rang 1, 2…), ou rien. */
+export type FloorStatus = { kind: "speaking" } | { kind: "waiting"; position: number } | null
+
+export function floorStatusOf(call: CallSnapshot, userId: string): FloorStatus {
+  if (!call.floor) return null
+  if (call.floor.speakerId === userId) return { kind: "speaking" }
+  const index = call.floor.queue.indexOf(userId)
+  return index === -1 ? null : { kind: "waiting", position: index + 1 }
 }

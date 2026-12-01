@@ -3,8 +3,9 @@
 import { useState } from "react"
 import {
   LockIcon,
-  Mic01Icon,
   Crown02Icon,
+  HandIcon,
+  Mic01Icon,
   MicOff01Icon,
   MoreHorizontalIcon,
   SignalLow01Icon,
@@ -29,6 +30,7 @@ import { getInitials } from "@/features/chat/lib/format"
 import { RoleBadge } from "@/features/social/components/group-info/shared"
 import { REACTION_LIFETIME_MS } from "../lib/config"
 import type { FloatingReaction } from "../lib/call-session"
+import type { FloorStatus } from "../lib/participants"
 import type { CallParticipant } from "../types"
 
 interface ParticipantOrbProps {
@@ -50,6 +52,8 @@ interface ParticipantOrbProps {
    * son micro, le retirer du direct.
    */
   moderation?: ParticipantModeration
+  /** Tour de parole : il parle, ou il attend son tour (avec son rang). */
+  floorStatus?: FloorStatus
 }
 
 /** Ce qu'un propriétaire ou administrateur peut faire d'un participant ; chaque action renvoie l'erreur à afficher, ou `null`. */
@@ -75,6 +79,7 @@ export function ParticipantOrb({
   size,
   isNetworkWeak = false,
   moderation,
+  floorStatus = null,
 }: ParticipantOrbProps) {
   const { user, audio, video, role } = participant
   const isMuted = !audio
@@ -91,7 +96,7 @@ export function ParticipantOrb({
 
   return (
     <figure
-      aria-label={`${name}${role === "owner" ? ", propriétaire du groupe" : ""}${user.isGuest ? ", invité" : ""}${lockedBy ? `, micro coupé par ${lockedBy.name}` : isMuted ? ", micro coupé" : ""}${video ? ", caméra allumée" : ""}${isNetworkWeak ? ", réseau faible" : ""}`}
+      aria-label={`${name}${floorStatus?.kind === "speaking" ? ", a la parole" : floorStatus?.kind === "waiting" ? `, ${floorStatus.position}${floorStatus.position === 1 ? "er" : "e"} à demander la parole` : ""}${role === "owner" ? ", propriétaire du groupe" : ""}${user.isGuest ? ", invité" : ""}${lockedBy ? `, micro coupé par ${lockedBy.name}` : isMuted ? ", micro coupé" : ""}${video ? ", caméra allumée" : ""}${isNetworkWeak ? ", réseau faible" : ""}`}
       className="relative flex flex-col items-center gap-3"
     >
       <div className="relative">
@@ -110,6 +115,9 @@ export function ParticipantOrb({
         </VoiceHalo>
 
         {/* Propriétaire ou administrateur : la main sur ce participant, en haut de l'orbe. */}
+        {/* Tour de parole, en haut à gauche : il parle, ou sa main est levée (avec son rang). */}
+        {floorStatus && <FloorBadge status={floorStatus} />}
+
         {/* Le propriétaire : une couronne en haut de l'orbe (nul ne le gère : pas de menu à cette place). */}
         {role === "owner" && <OwnerCrown />}
 
@@ -189,6 +197,23 @@ function GuestBadge() {
     <span className={GUEST_BADGE_CLASS}>
       <HugeiconsIcon icon={UserIcon} size={11} strokeWidth={2.2} aria-hidden />
       Invité
+    </span>
+  )
+}
+
+/** Au tour de parole : le micro de l'orateur, ou la main levée de qui attend, avec son rang. */
+function FloorBadge({ status }: { status: NonNullable<FloorStatus> }) {
+  const isSpeaking = status.kind === "speaking"
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        "absolute top-[4%] left-[4%] flex h-8 min-w-8 items-center justify-center gap-0.5 rounded-full px-1.5 shadow-md",
+        isSpeaking ? "bg-voice text-voice-foreground" : "bg-background text-amber-700 dark:text-amber-300"
+      )}
+    >
+      <HugeiconsIcon icon={isSpeaking ? Mic01Icon : HandIcon} size={15} strokeWidth={2} />
+      {!isSpeaking && <span className="text-xs font-semibold tabular-nums">{status.position}</span>}
     </span>
   )
 }

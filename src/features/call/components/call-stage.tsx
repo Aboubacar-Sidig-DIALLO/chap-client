@@ -4,6 +4,7 @@ import { useEffect, useState } from "react"
 import {
   Alert02Icon,
   CallRinging01Icon,
+  HandIcon,
   ArrowShrink02Icon,
   Mic01Icon,
   MicOff01Icon,
@@ -20,17 +21,19 @@ import {
   useTempoTransition,
 } from "@animate-ui/react/utils/motion"
 import { Button, buttonVariants } from "@/components/ui/button"
-import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu"
+import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@/components/ui/menu"
 import { cn } from "@/lib/utils"
 import { Spinner } from "@/components/ui/spinner"
 import { useElapsed } from "../hooks/use-elapsed"
 import { AddToCallDialog } from "./add-to-call-dialog"
 import { DirectCallView } from "./direct-call-view"
+import { FloorBar } from "./floor-bar"
 import type { CallNotice } from "../lib/call-session"
 import {
   canModerateCall,
   getLiveSince,
   getOrbSize,
+  floorStatusOf,
   getParticipantStream,
   isRinging,
   orderParticipants,
@@ -87,6 +90,8 @@ export function CallStage() {
               )}
             </div>
 
+            {/* Tour de parole : qui parle, qui attend, et votre geste. */}
+            {!isDirect && <FloorBar />}
             <CallControls />
           </motion.section>
         )}
@@ -141,15 +146,16 @@ function StageHeader({ onMinimize }: { onMinimize: () => void }) {
 }
 
 /**
- * Propriétaire ou administrateur : tous les micros qu'il a la main sur, d'un
- * geste. Couper les bloque (eux seuls pourront les réactiver) ; réactiver
- * les rouvre. N'apparaît que s'il y a quelqu'un à gérer.
+ * Propriétaire ou administrateur : la parole dans le direct. Tous les micros
+ * qu'il a la main sur, d'un geste (couper les bloque, réactiver les rouvre),
+ * et le tour de parole : une seule personne parle à la fois.
  */
 function MicrophonesMenu() {
   const { call, session } = useCall()
   const myRole = call.participants.find((participant) => participant.peerId === call.selfId)?.role
+  if (myRole !== "owner" && myRole !== "admin") return null
+
   const managed = call.participants.filter((participant) => canModerateCall(myRole, participant.role))
-  if (managed.length === 0) return null
 
   const canMute = managed.some((participant) => !participant.micLockedBy)
   const canUnmute = managed.some((participant) => participant.micLockedBy)
@@ -157,8 +163,8 @@ function MicrophonesMenu() {
   return (
     <Menu>
       <MenuTrigger
-        aria-label="Gérer les micros du direct"
-        title="Gérer les micros"
+        aria-label="Gérer la parole dans le direct"
+        title="Gérer la parole"
         disabled={call.status !== "joined"}
         className={buttonVariants({ variant: "ghost", size: "icon", className: "size-10 data-popup-open:bg-muted" })}
       >
@@ -172,6 +178,12 @@ function MicrophonesMenu() {
         <MenuItem onClick={() => void session.unmuteAll()} disabled={!canUnmute}>
           <HugeiconsIcon icon={Mic01Icon} strokeWidth={2} />
           Réactiver tous les micros
+        </MenuItem>
+        <MenuSeparator />
+        {/* Une seule personne parle à la fois ; la parole passe dans l'ordre des demandes. */}
+        <MenuItem onClick={() => void session.setFloorMode(!call.floor)}>
+          <HugeiconsIcon icon={HandIcon} strokeWidth={2} />
+          {call.floor ? "Libérer la parole" : "Organiser la parole"}
         </MenuItem>
       </MenuContent>
     </Menu>
@@ -223,6 +235,7 @@ const NOTICE_ICONS: Record<CallNotice["tone"], typeof MicOff01Icon> = {
   muted: MicOff01Icon,
   unmuted: Mic01Icon,
   ringing: CallRinging01Icon,
+  floor: HandIcon,
   error: Alert02Icon,
 }
 
@@ -293,6 +306,7 @@ function Participants() {
               isNetworkWeak={
                 participant.peerId === call.selfId ? call.isOwnNetworkWeak : call.weakPeerIds.has(participant.peerId)
               }
+              floorStatus={floorStatusOf(call, participant.user.id)}
               moderation={
                 !isDirect && participant.peerId !== call.selfId && canModerateCall(myRole, participant.role)
                   ? {

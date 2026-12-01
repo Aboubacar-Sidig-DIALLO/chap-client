@@ -2,6 +2,7 @@ import type { Socket } from "socket.io-client"
 import type { ReactionEmoji } from "@/features/chat/lib/config"
 import type { MessageActionAck } from "@/features/chat/lib/socket"
 import type {
+  CallFloor,
   CallJoinAck,
   CallMedia,
   CallModeration,
@@ -36,6 +37,8 @@ export interface CallServerEvents {
   "call:removed": (event: CallModeration) => void
   /** `by` vous a rajouté au direct dont vous aviez été retiré : vous pouvez le rejoindre. */
   "call:readmitted": (event: CallModeration) => void
+  /** Le tour de parole (qui parle, qui attend) ; `null` : chacun parle librement. */
+  "call:floor": (floor: CallFloor | null) => void
 }
 
 export interface CallClientEvents {
@@ -62,6 +65,15 @@ export interface CallClientEvents {
   "call:remove": (peerId: string, ack: (response: MessageActionAck) => void) => void
   /** Fait sonner ces membres du groupe pour le direct en cours ; ils le rejoignent d'un geste. */
   "call:ring": (userIds: string[], ack: (response: CallRingAck) => void) => void
+  /** Tour de parole : l'activer ou le désactiver (propriétaire et administrateurs). */
+  "call:floor-mode": (enabled: boolean, ack: (response: MessageActionAck) => void) => void
+  /** Demander la parole, retirer sa demande, rendre la parole (chacun, invités compris). */
+  "call:floor-request": (ack: (response: MessageActionAck) => void) => void
+  "call:floor-cancel": (ack: (response: MessageActionAck) => void) => void
+  "call:floor-release": (ack: (response: MessageActionAck) => void) => void
+  /** Donner la parole à quelqu'un, ou mettre fin au tour en cours (propriétaire et administrateurs). */
+  "call:floor-give": (peerId: string, ack: (response: MessageActionAck) => void) => void
+  "call:floor-end": (ack: (response: MessageActionAck) => void) => void
 }
 
 /** Une connexion qui porte un appel : celle du chat, ou celle d'un invité. */

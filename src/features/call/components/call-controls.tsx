@@ -15,7 +15,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Spinner } from "@/components/ui/spinner"
 import { cn } from "@/lib/utils"
 import { ReactionBar } from "@/features/chat/components/message-reactions"
-import { lockedMicExplanation } from "../lib/participants"
+import { micRestriction } from "../lib/participants"
 import { useCall } from "./call-provider"
 
 /** Le temps de lire pourquoi la caméra n'a pas pu s'ouvrir. */
@@ -31,20 +31,20 @@ const ROUND_KEY =
  * administrateur reste bloqué : la touche le dit, et ne le rallume pas.
  */
 export function CallControls() {
-  const { call, session, isDirect } = useCall()
+  const { call, session, isDirect, currentUserId } = useCall()
   const isJoined = call.status === "joined"
-  const lockedBy = call.isMuted ? call.micLockedBy : null
+  const restriction = micRestriction(call, currentUserId)
 
   return (
     <div role="toolbar" aria-label={isDirect ? "Commandes de l'appel" : "Commandes du direct"} className="flex items-start justify-center gap-5 sm:gap-7">
-      <ControlItem label={lockedBy ? "Micro bloqué" : call.isMuted ? "Micro coupé" : "Micro"}>
+      <ControlItem label={restriction?.label ?? (call.isMuted ? "Micro coupé" : "Micro")}>
         <button
           type="button"
           role="switch"
           aria-checked={!call.isMuted}
-          aria-label={lockedBy ? lockedMicExplanation(lockedBy) : "Micro"}
-          title={lockedBy ? lockedMicExplanation(lockedBy) : undefined}
-          disabled={!isJoined || lockedBy !== null}
+          aria-label={restriction ? restriction.explanation : "Micro"}
+          title={restriction?.explanation}
+          disabled={!isJoined || restriction !== null}
           onClick={session.toggleMute}
           className={cn(
             ROUND_KEY,
@@ -53,11 +53,11 @@ export function CallControls() {
               ? "bg-destructive/12 text-destructive"
               : "border bg-background text-foreground shadow-sm",
             // Bloqué, pas indisponible : la touche reste lisible.
-            lockedBy && "disabled:opacity-100"
+            restriction && "disabled:opacity-100"
           )}
         >
           <HugeiconsIcon icon={call.isMuted ? MicOff01Icon : Mic01Icon} size={22} strokeWidth={1.8} />
-          {lockedBy && (
+          {restriction && (
             <span
               aria-hidden
               className="absolute -top-0.5 -right-0.5 grid size-5 place-items-center rounded-full border bg-background text-destructive shadow-sm"

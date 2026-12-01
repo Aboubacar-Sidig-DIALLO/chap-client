@@ -52,6 +52,20 @@ export interface CallSignal {
   data: SignalData
 }
 
+/**
+ * Tour de parole d'un direct de groupe : une seule personne parle à la fois,
+ * les autres attendent leur tour dans l'ordre de leurs demandes
+ * (identifiants d'utilisateurs).
+ */
+export interface CallFloor {
+  /** Le propriétaire ou l'administrateur qui l'a activé. */
+  enabledBy: ChatUser
+  /** Celui qui a la parole ; `null` : elle est libre. */
+  speakerId: string | null
+  /** Ceux qui l'ont demandée, du premier au dernier. */
+  queue: string[]
+}
+
 /** Qui, parmi le propriétaire et les administrateurs, a agi sur vous pendant l'appel. */
 export interface CallModeration {
   by: ChatUser

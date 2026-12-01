@@ -5,7 +5,7 @@ import type { ChatUser } from "@/features/chat/types"
 import { listen } from "@/features/chat/lib/socket"
 import { formatNameList } from "@/features/chat/lib/format"
 import { ACK_TIMEOUT_MS, ACTION_FAILED, settle } from "@/features/chat/lib/socket-ack"
-import type { CallModeration, CallParticipant, CallReaction, CallRingAck, CallSignal } from "../types"
+import type { CallFloor, CallModeration, CallParticipant, CallReaction, CallRingAck, CallSignal } from "../types"
 import type { CallSocket } from "./call-socket"
 import {
   CAMERA_CONSTRAINTS,
@@ -29,7 +29,7 @@ export interface FloatingReaction {
 /** Ce qui vient de se passer, à dire sur la scène ; `tone` choisit son icône. */
 export interface CallNotice {
   text: string
-  tone: "muted" | "unmuted" | "ringing" | "error"
+  tone: "muted" | "unmuted" | "ringing" | "floor" | "error"
 }
 
 /** Tout ce que l'interface affiche du direct ; remplacé (jamais modifié) à chaque changement. */
@@ -54,6 +54,8 @@ export interface CallSnapshot {
   removedBy: ChatUser | null
   /** Retiré, puis rajouté (par qui) : le direct vous attend de nouveau. */
   readmittedBy: ChatUser | null
+  /** Tour de parole du direct de groupe ; `null` : chacun parle librement. */
+  floor: CallFloor | null
   /** Votre caméra, quand elle est allumée. */
   cameraStream: MediaStream | null
   /** Son et image de chaque autre participant. */
@@ -84,6 +86,7 @@ const INITIAL_SNAPSHOT: CallSnapshot = {
   micLockedBy: null,
   removedBy: null,
   readmittedBy: null,
+  floor: null,
   cameraStream: null,
   remoteStreams: new Map(),
   reactions: [],
@@ -174,6 +177,7 @@ export class CallSession {
       "call:muted": this.handleMuted,
       "call:unmuted": this.handleUnmuted,
       "call:removed": this.handleRemoved,
+      "call:floor": this.handleFloor,
       "call:readmitted": ({ by }: CallModeration) => this.update({ removedBy: null, readmittedBy: by }),
       // Entre amis, l'autre a raccroché ou refusé, ou personne n'a répondu.
       "call:ended": () => this.reset(null),
@@ -225,6 +229,8 @@ export class CallSession {
       const selfId = this.socket.id ?? null
       if (selfId) this.meter(selfId, new MediaStream([micTrack]))
       this.update({ status: "joined", selfId, readmittedBy: null })
+      // Micro bloqué, ou tour de parole qui n'est pas le nôtre : on entre micro coupé.
+      this.enforceMicRules()
       for (const participant of ack.participants) this.connect(participant.peerId, true)
       this.qualityTimer = setInterval(() => void this.measureLinks(), QUALITY_INTERVAL_MS)
     } catch {
@@ -244,8 +250,8 @@ export class CallSession {
   }
 
   toggleMute = () => {
-    // Micro coupé par un propriétaire ou administrateur : seuls eux le réactivent.
-    if (!this.micTrack || (this.snapshot.micLockedBy && !this.micTrack.enabled)) return
+    // Micro bloqué, ou pas notre tour de parole : on ne le rallume pas soi-même.
+    if (!this.micTrack || (!this.micTrack.enabled && !this.mayTalk())) return
     this.micTrack.enabled = !this.micTrack.enabled
     this.update({ isMuted: !this.micTrack.enabled })
     this.announceMedia()
@@ -349,6 +355,31 @@ export class CallSession {
     return null
   }
 
+  // ── Tour de parole ──────────────────────────────────────────────────────
+  // Le serveur revérifie chaque demande ; un refus s'affiche sur la scène.
+
+  /** Active ou désactive le tour de parole (propriétaire et administrateurs). */
+  setFloorMode = (enabled: boolean) => this.floorAction((ack) => this.socket.timeout(ACK_TIMEOUT_MS).emit("call:floor-mode", enabled, ack))
+
+  requestFloor = () => this.floorAction((ack) => this.socket.timeout(ACK_TIMEOUT_MS).emit("call:floor-request", ack))
+
+  cancelFloorRequest = () => this.floorAction((ack) => this.socket.timeout(ACK_TIMEOUT_MS).emit("call:floor-cancel", ack))
+
+  /** Rend la parole : elle passe au premier de la file. */
+  releaseFloor = () => this.floorAction((ack) => this.socket.timeout(ACK_TIMEOUT_MS).emit("call:floor-release", ack))
+
+  /** Donne la parole à quelqu'un de précis (propriétaire et administrateurs). */
+  giveFloor = (peerId: string) =>
+    this.floorAction((ack) => this.socket.timeout(ACK_TIMEOUT_MS).emit("call:floor-give", peerId, ack))
+
+  /** Met fin au tour de l'orateur (propriétaire et administrateurs). */
+  endFloorTurn = () => this.floorAction((ack) => this.socket.timeout(ACK_TIMEOUT_MS).emit("call:floor-end", ack))
+
+  private async floorAction(send: (ack: ReturnType<typeof settle>) => void) {
+    const error = await new Promise<string | null>((resolve) => send(settle(resolve)))
+    if (error) this.update({ notice: { text: error, tone: "error" } })
+  }
+
   /** Retire un participant du direct : il n'y revient pas tant qu'il dure. */
   removeParticipant = (peerId: string) =>
     new Promise<string | null>((resolve) =>
@@ -369,7 +400,7 @@ export class CallSession {
     const self = participants.find((participant) => participant.peerId === this.snapshot.selfId)
     const micLockedBy = self?.micLockedBy ?? null
     if (micLockedBy?.id !== this.snapshot.micLockedBy?.id) this.update({ micLockedBy })
-    if (micLockedBy && this.micTrack?.enabled) this.silenceMic()
+    this.enforceMicRules()
 
     // Ceux qui sont partis : on ferme leur liaison.
     const present = new Set(participants.map((participant) => participant.peerId))
@@ -394,6 +425,52 @@ export class CallSession {
   private handleRemoved = ({ by }: CallModeration) => {
     if (this.snapshot.status !== "idle") this.reset(null)
     this.update({ removedBy: by, readmittedBy: null })
+  }
+
+  /**
+   * Le tour de parole change : on le dit quand il commence ou s'arrête ; on
+   * se tait dès qu'on n'a plus la parole, et notre micro s'ouvre quand elle
+   * nous revient.
+   */
+  private handleFloor = (floor: CallFloor | null) => {
+    const previous = this.snapshot.floor
+    this.update({ floor })
+    if (this.snapshot.status !== "joined" || !this.micTrack) return
+
+    if (!previous && floor) {
+      this.update({
+        notice: { text: `${floor.enabledBy.name} organise la parole : demandez-la pour parler`, tone: "floor" },
+      })
+    } else if (previous && !floor) {
+      this.update({ notice: { text: "Parole libre : chacun gère de nouveau son micro", tone: "floor" } })
+    }
+
+    const myId = this.selfUserId()
+    const hasFloorNow = floor !== null && floor.speakerId === myId
+    const hadFloor = previous?.speakerId === myId
+    if (hasFloorNow && !hadFloor && !this.snapshot.micLockedBy) {
+      this.micTrack.enabled = true
+      this.update({ isMuted: false, notice: { text: "Vous avez la parole", tone: "floor" } })
+      this.announceMedia()
+      return
+    }
+    this.enforceMicRules()
+  }
+
+  /** Notre identifiant d'utilisateur dans le direct (une fois entré). */
+  private selfUserId() {
+    return this.snapshot.participants.find((participant) => participant.peerId === this.snapshot.selfId)?.user.id
+  }
+
+  /** Peut-on ouvrir son micro ? Pas bloqué, et, au tour de parole, c'est le nôtre. */
+  private mayTalk() {
+    const { micLockedBy, floor } = this.snapshot
+    return !micLockedBy && (!floor || floor.speakerId === this.selfUserId())
+  }
+
+  /** Micro ouvert alors qu'on ne peut pas parler : il se coupe. */
+  private enforceMicRules() {
+    if (this.micTrack?.enabled && !this.mayTalk()) this.silenceMic()
   }
 
   /** Un propriétaire ou administrateur a coupé notre micro : il l'est aussitôt, et le reste. */
