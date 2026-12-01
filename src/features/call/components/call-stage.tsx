@@ -21,9 +21,11 @@ import {
 } from "@animate-ui/react/utils/motion"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu"
+import { cn } from "@/lib/utils"
 import { Spinner } from "@/components/ui/spinner"
 import { useElapsed } from "../hooks/use-elapsed"
 import { AddToCallDialog } from "./add-to-call-dialog"
+import { DirectCallView } from "./direct-call-view"
 import type { CallNotice } from "../lib/call-session"
 import {
   canModerateCall,
@@ -68,13 +70,20 @@ export function CallStage() {
             <StageHeader onMinimize={() => setIsExpanded(false)} />
             <StageNotice />
 
-            <div className="flex min-h-0 flex-1 items-center justify-center overflow-y-auto py-8">
+            {/* Entre deux personnes, la vidéo prend toute la place : moins de marge. */}
+            <div
+              className={cn(
+                "flex min-h-0 flex-1 items-center justify-center overflow-y-auto",
+                isDirect ? "py-4" : "py-8"
+              )}
+            >
               {call.status === "joining" ? (
                 <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
                   <Spinner size={16} /> {isDirect ? "Connexion…" : "Connexion au direct…"}
                 </p>
               ) : (
-                <Participants />
+                // Entre deux personnes, on ne voit que l'autre ; en groupe, tout le monde.
+                isDirect ? <DirectCallView /> : <Participants />
               )}
             </div>
 

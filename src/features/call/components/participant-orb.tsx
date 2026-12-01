@@ -4,6 +4,7 @@ import { useState } from "react"
 import {
   LockIcon,
   Mic01Icon,
+  Crown02Icon,
   MicOff01Icon,
   MoreHorizontalIcon,
   SignalLow01Icon,
@@ -90,7 +91,7 @@ export function ParticipantOrb({
 
   return (
     <figure
-      aria-label={`${name}${user.isGuest ? ", invité" : ""}${lockedBy ? `, micro coupé par ${lockedBy.name}` : isMuted ? ", micro coupé" : ""}${video ? ", caméra allumée" : ""}${isNetworkWeak ? ", réseau faible" : ""}`}
+      aria-label={`${name}${role === "owner" ? ", propriétaire du groupe" : ""}${user.isGuest ? ", invité" : ""}${lockedBy ? `, micro coupé par ${lockedBy.name}` : isMuted ? ", micro coupé" : ""}${video ? ", caméra allumée" : ""}${isNetworkWeak ? ", réseau faible" : ""}`}
       className="relative flex flex-col items-center gap-3"
     >
       <div className="relative">
@@ -100,7 +101,7 @@ export function ParticipantOrb({
           getLevel={isMuted ? undefined : getLevel}
         >
           {video && stream ? (
-            <StreamVideo stream={stream} mirrored={isSelf} />
+            <StreamVideo stream={stream} mirrored={isSelf} className="rounded-full" />
           ) : (
             <span aria-hidden className="font-semibold tracking-wide" style={{ fontSize: size * 0.3 }}>
               {getInitials(user.name)}
@@ -109,6 +110,9 @@ export function ParticipantOrb({
         </VoiceHalo>
 
         {/* Propriétaire ou administrateur : la main sur ce participant, en haut de l'orbe. */}
+        {/* Le propriétaire : une couronne en haut de l'orbe (nul ne le gère : pas de menu à cette place). */}
+        {role === "owner" && <OwnerCrown />}
+
         {moderation && (
           <ModerationMenu
             name={user.name}
@@ -126,7 +130,11 @@ export function ParticipantOrb({
 
       <figcaption className="flex max-w-full flex-col items-center gap-1">
         <span className="max-w-full truncate text-sm font-medium">{name}</span>
-        {role === "guest" ? <GuestBadge /> : <RoleBadge role={role} className="px-1.5 text-[11px]" />}
+        {role === "guest" ? (
+          <GuestBadge />
+        ) : (
+          role === "admin" && <RoleBadge role={role} className="px-1.5 text-[11px]" />
+        )}
         <WeakNetworkBadge isShown={isNetworkWeak} name={isSelf ? null : user.name} />
         {error && (
           <span role="alert" className="max-w-40 text-center text-[11px] text-destructive">
@@ -145,7 +153,7 @@ export function ParticipantOrb({
  * lieu de demander « tu m'entends ? ». Il apparaît et s'efface en douceur.
  * `name` : `null` pour vous (c'est alors votre propre réseau).
  */
-function WeakNetworkBadge({ isShown, name }: { isShown: boolean; name: string | null }) {
+export function WeakNetworkBadge({ isShown, name }: { isShown: boolean; name: string | null }) {
   const swap = useTempoTransition(transition.swap)
   const explanation = name
     ? `La connexion de ${name} faiblit : sa voix peut hacher ou arriver en retard.`
@@ -181,6 +189,18 @@ function GuestBadge() {
     <span className={GUEST_BADGE_CLASS}>
       <HugeiconsIcon icon={UserIcon} size={11} strokeWidth={2.2} aria-hidden />
       Invité
+    </span>
+  )
+}
+
+/** Couronne du propriétaire du groupe, posée en haut à droite de son orbe. */
+function OwnerCrown() {
+  return (
+    <span
+      title="Propriétaire du groupe"
+      className="absolute top-[4%] right-[4%] grid size-8 place-items-center rounded-full bg-background text-amber-600 shadow-md dark:text-amber-300"
+    >
+      <HugeiconsIcon icon={Crown02Icon} size={16} strokeWidth={2} aria-hidden />
     </span>
   )
 }
@@ -261,8 +281,15 @@ function ModerationMenu({ name, isMuted, isLocked, onMute, onUnmute, onRemove }:
   )
 }
 
-/** La vidéo remplit le disque de l'orbe. */
-function StreamVideo({ stream, mirrored }: { stream: MediaStream; mirrored: boolean }) {
+interface StreamVideoProps {
+  stream: MediaStream
+  /** Votre propre image, en miroir : on s'y attend. */
+  mirrored: boolean
+  className?: string
+}
+
+/** La vidéo d'un participant, qui remplit son cadre (disque de l'orbe, ou tuile). */
+export function StreamVideo({ stream, mirrored, className }: StreamVideoProps) {
   return (
     <video
       autoPlay
@@ -272,13 +299,13 @@ function StreamVideo({ stream, mirrored }: { stream: MediaStream; mirrored: bool
       ref={(element) => {
         if (element && element.srcObject !== stream) element.srcObject = stream
       }}
-      className={cn("absolute inset-0 size-full rounded-full object-cover", mirrored && "-scale-x-100")}
+      className={cn("absolute inset-0 size-full object-cover", mirrored && "-scale-x-100", className)}
     />
   )
 }
 
 /** Chaque réaction monte en ondulant puis s'efface ; sous « réduire les animations », elle apparaît sur place. */
-function RisingReactions({ reactions }: { reactions: FloatingReaction[] }) {
+export function RisingReactions({ reactions }: { reactions: FloatingReaction[] }) {
   const reduceMotion = useShouldReduceMotion()
 
   return (
