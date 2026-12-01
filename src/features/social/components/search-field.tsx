@@ -16,7 +16,7 @@ interface SearchFieldProps {
   ref?: React.Ref<HTMLInputElement>
 }
 
-/** Champ de recherche de personnes, toujours à portée de main en haut de l'accueil. */
+/** Champ de recherche de personnes et de groupes publics, toujours à portée de main en haut de l'accueil. */
 export function SearchField({ value, onChange, isSearching, ref }: SearchFieldProps) {
   const shortcutLabel = useSearchShortcutLabel()
 
@@ -34,8 +34,8 @@ export function SearchField({ value, onChange, isSearching, ref }: SearchFieldPr
           if (event.key === "Escape") onChange("")
         }}
         maxLength={SEARCH_MAX_LENGTH}
-        placeholder="Rechercher quelqu'un par son nom"
-        aria-label="Rechercher quelqu'un par son nom"
+        placeholder="Rechercher une personne ou un groupe"
+        aria-label="Rechercher une personne ou un groupe public par son nom"
         autoComplete="off"
         autoCorrect="off"
         spellCheck={false}

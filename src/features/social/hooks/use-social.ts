@@ -19,6 +19,7 @@ import {
   type FriendsOverview,
   type GroupInvitation,
   type GroupSummary,
+  type JoinStatus,
   type MessageNotice,
   type Relation,
   type SocialNotice,
@@ -187,6 +188,21 @@ export function useSocial(activeKey: string | null = null) {
     await reload()
   }
 
+  /**
+   * Demande à rejoindre un groupe public ; déjà invité, on y entre. Renvoie
+   * où l'on en est (`undefined` en cas d'échec, l'erreur s'affiche).
+   */
+  async function requestToJoin(groupId: string): Promise<JoinStatus | undefined> {
+    const result = await run(() => socialApi.requestToJoinGroup(groupId))
+    if (result?.status === "member") await reload()
+    return result?.status
+  }
+
+  /** Retire sa demande. Renvoie `true` si c'est fait. */
+  async function cancelJoinRequest(groupId: string): Promise<boolean> {
+    return (await run(() => socialApi.cancelJoinRequest(groupId).then(() => true))) ?? false
+  }
+
   /** Crée un groupe ; lève l'erreur pour que le formulaire l'affiche sur place. */
   async function createGroup(input: { name: string; memberIds: string[] }) {
     const group = await socialApi.createGroup(input)
@@ -227,6 +243,8 @@ export function useSocial(activeKey: string | null = null) {
     removeFriend,
     setBlocked,
     createGroup,
+    requestToJoin,
+    cancelJoinRequest,
     acceptInvitation,
     declineInvitation,
   }

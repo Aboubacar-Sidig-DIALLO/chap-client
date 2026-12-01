@@ -5,6 +5,9 @@ import type {
   GroupPermissions,
   GroupSummary,
   Relation,
+  GroupSearchResult,
+  GroupVisibility,
+  JoinStatus,
   SearchResult,
 } from "../types"
 
@@ -31,6 +34,25 @@ export const socialApi = {
   unblockFriend: (userId: string) =>
     apiFetch<void>(`/friends/${encodeURIComponent(userId)}/block`, { method: "DELETE" }),
 
+  /** Groupes publics dont le nom correspond. */
+  searchGroups: (query: string, signal?: AbortSignal) =>
+    apiFetch<GroupSearchResult[]>(`/public-groups?q=${encodeURIComponent(query)}`, { signal }),
+
+  /** Demande à rejoindre un groupe public (déjà invité : on y entre aussitôt). */
+  requestToJoinGroup: (groupId: string) =>
+    apiFetch<{ status: JoinStatus }>(`${groupPath(groupId)}/join-request`, { method: "POST" }),
+
+  cancelJoinRequest: (groupId: string) =>
+    apiFetch<void>(`${groupPath(groupId)}/join-request`, { method: "DELETE" }),
+
+  /** Propriétaire ou administrateur : il entre dans le groupe. */
+  acceptJoinRequest: (groupId: string, userId: string) =>
+    apiFetch<void>(`${groupPath(groupId)}/join-requests/${encodeURIComponent(userId)}/accept`, { method: "POST" }),
+
+  /** Propriétaire ou administrateur : la demande disparaît, sans annonce. */
+  declineJoinRequest: (groupId: string, userId: string) =>
+    apiFetch<void>(`${groupPath(groupId)}/join-requests/${encodeURIComponent(userId)}`, { method: "DELETE" }),
+
   getGroups: () => apiFetch<GroupSummary[]>("/groups"),
 
   createGroup: (input: { name: string; memberIds: string[] }) =>
@@ -50,6 +72,10 @@ export const socialApi = {
 
   removeGroupPhoto: (groupId: string) =>
     apiFetch<GroupSummary>(`${groupPath(groupId)}/photo`, { method: "DELETE" }),
+
+  /** Public (trouvable, on peut demander à le rejoindre) ou privé (sur invitation). */
+  setGroupVisibility: (groupId: string, visibility: GroupVisibility) =>
+    apiFetch<GroupSummary>(`${groupPath(groupId)}/visibility`, { method: "PUT", body: { visibility } }),
 
   /** Ce que tous les simples membres peuvent faire. */
   setGroupPermissions: (groupId: string, permissions: GroupPermissions) =>

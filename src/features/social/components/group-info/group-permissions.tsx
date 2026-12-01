@@ -220,7 +220,7 @@ interface SettingRowProps {
 }
 
 /** Une ligne de réglage : toute la ligne bascule l'interrupteur (cible tactile large). */
-function SettingRow({ icon, label, hint, checked, disabled, onCheckedChange, tone = "default" }: SettingRowProps) {
+export function SettingRow({ icon, label, hint, checked, disabled, onCheckedChange, tone = "default" }: SettingRowProps) {
   const labelId = useId()
   const hintId = useId()
 

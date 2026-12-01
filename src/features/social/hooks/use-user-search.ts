@@ -4,20 +4,23 @@ import { useEffect, useState } from "react"
 import { getErrorMessage } from "@/lib/api"
 import { socialApi } from "../lib/api"
 import { SEARCH_DEBOUNCE_MS, SEARCH_MIN_LENGTH } from "../lib/config"
-import type { Relation, SearchResult } from "../types"
+import type { GroupSearchResult, JoinStatus, Relation, SearchResult } from "../types"
 import { useDebouncedValue } from "./use-debounced-value"
 
 interface SearchState {
   /** Recherche à laquelle correspondent `results` / `error`. */
   query: string
   results: SearchResult[]
+  /** Groupes publics du même nom. */
+  groups: GroupSearchResult[]
   error: string | null
 }
 
-const EMPTY: SearchState = { query: "", results: [], error: null }
+const EMPTY: SearchState = { query: "", results: [], groups: [], error: null }
 
 /**
- * Recherche de personnes par leur nom, lancée quand la saisie se stabilise.
+ * Recherche de personnes et de groupes publics par leur nom, lancée quand la
+ * saisie se stabilise.
  * Une recherche dépassée est annulée : seule la dernière s'affiche.
  */
 export function useUserSearch(input: string) {
@@ -29,12 +32,14 @@ export function useUserSearch(input: string) {
     if (debouncedQuery.length < SEARCH_MIN_LENGTH) return
 
     const controller = new AbortController()
-    socialApi
-      .searchUsers(debouncedQuery, controller.signal)
-      .then((results) => setState({ query: debouncedQuery, results, error: null }))
+    Promise.all([
+      socialApi.searchUsers(debouncedQuery, controller.signal),
+      socialApi.searchGroups(debouncedQuery, controller.signal),
+    ])
+      .then(([results, groups]) => setState({ query: debouncedQuery, results, groups, error: null }))
       .catch((error: unknown) => {
         if (!controller.signal.aborted) {
-          setState({ query: debouncedQuery, results: [], error: getErrorMessage(error) })
+          setState({ query: debouncedQuery, results: [], groups: [], error: getErrorMessage(error) })
         }
       })
     return () => controller.abort()
@@ -45,6 +50,14 @@ export function useUserSearch(input: string) {
     setState((current) => ({
       ...current,
       results: current.results.map((user) => (user.id === userId ? { ...user, relation } : user)),
+    }))
+  }
+
+  /** Après une demande (envoyée, retirée, entré aussitôt), met à jour le groupe concerné. */
+  function updateGroupStatus(groupId: string, status: JoinStatus) {
+    setState((current) => ({
+      ...current,
+      groups: current.groups.map((group) => (group.id === groupId ? { ...group, status } : group)),
     }))
   }
 
@@ -59,7 +72,9 @@ export function useUserSearch(input: string) {
     isSearching: isActive && state.query !== query,
     /** Résultats de la dernière recherche aboutie (gardés pendant la suivante, sans clignotement). */
     results: state.results,
+    groups: state.groups,
     error: state.query === query ? state.error : null,
     updateRelation,
+    updateGroupStatus,
   }
 }

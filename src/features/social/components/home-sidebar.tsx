@@ -60,6 +60,15 @@ export function HomeSidebar({ user, activeKey, className }: HomeSidebarProps) {
     if (relation) search.updateRelation(userId, relation)
   }
 
+  async function requestToJoin(groupId: string) {
+    const status = await social.requestToJoin(groupId)
+    if (status) search.updateGroupStatus(groupId, status)
+  }
+
+  async function cancelJoinRequest(groupId: string) {
+    if (await social.cancelJoinRequest(groupId)) search.updateGroupStatus(groupId, "none")
+  }
+
   async function removeFriend(userId: string) {
     const relation = await social.removeFriend(userId)
     if (relation) search.updateRelation(userId, relation)
@@ -108,6 +117,8 @@ export function HomeSidebar({ user, activeKey, className }: HomeSidebarProps) {
               social={social}
               onAdd={addFriend}
               onRemove={removeFriend}
+              onRequestToJoin={requestToJoin}
+              onCancelJoinRequest={cancelJoinRequest}
               onSetBlocked={social.setBlocked}
               onFindFriends={() => searchInputRef.current?.focus()}
               createGroupDialog={{ open: isCreatingGroup, onOpenChange: setIsCreatingGroup }}

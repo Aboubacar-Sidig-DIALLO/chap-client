@@ -7,6 +7,7 @@ import { AutoHeight } from "@/components/motion/auto-height"
 import { Swap } from "@/components/motion/swap"
 import { Button } from "@/components/ui/button"
 import { ROUTES } from "@/features/auth/lib/routes"
+import { cn } from "@/lib/utils"
 import { conversationKey, type GroupSummary, type PublicUser } from "../types"
 import { CreateGroupDialog, type DialogState } from "./create-group-dialog"
 import { GroupAvatar } from "./group-avatar"
@@ -84,6 +85,7 @@ export function GroupsSection({
               !group.call.removedBy &&
               !group.call.participants.some((user) => user.id === currentUserId)
             const key = conversationKey({ type: "group", groupId: group.id })
+            const requests = group.joinRequests.length
             return (
               <ListRow
                 key={group.id}
@@ -91,7 +93,18 @@ export function GroupsSection({
                 isActive={key === activeKey}
                 title={group.name}
                 leading={<GroupAvatar group={group} />}
-                description={group.call ? <OngoingCallLabel call={group.call} /> : membersLabel(others, group.pendingInvitations.length)}
+                description={
+                  group.call ? (
+                    <OngoingCallLabel call={group.call} />
+                  ) : requests > 0 ? (
+                    // Propriétaire ou administrateur : une réponse est attendue.
+                    <span className="font-medium text-voice">
+                      {requests} {requests > 1 ? "demandes" : "demande"} pour rejoindre
+                    </span>
+                  ) : (
+                    membersLabel(others, group.pendingInvitations.length)
+                  )
+                }
                 unreadCount={unreadCount(key)}
                 actions={
                   <>
@@ -106,7 +119,8 @@ export function GroupsSection({
                         setInfoGroupId(group.id)
                         setIsInfoOpen(true)
                       }}
-                      className={`size-10 text-muted-foreground sm:size-8 ${REVEAL_ON_HOVER}`}
+                      // Des demandes attendent : la fiche, où y répondre, reste en vue.
+                      className={cn("size-10 sm:size-8", requests > 0 ? "text-voice" : `text-muted-foreground ${REVEAL_ON_HOVER}`)}
                     >
                       <HugeiconsIcon icon={InformationCircleIcon} size={18} strokeWidth={2} />
                     </Button>

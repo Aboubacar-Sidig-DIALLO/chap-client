@@ -3,7 +3,7 @@
 import { useRef, useState } from "react"
 import { ApiError } from "@/lib/api"
 import { socialApi } from "../lib/api"
-import type { GroupPermissions, GroupSummary, PublicUser } from "../types"
+import type { GroupPermissions, GroupSummary, GroupVisibility, PublicUser } from "../types"
 import { useSocialEvents } from "./use-social-events"
 
 /** `missing` : le groupe n'existe plus, ou vous n'en faites plus partie. */
@@ -55,6 +55,18 @@ export function useGroupDetails(groupId: string) {
     setPhoto: (photo: Blob) => apply(socialApi.setGroupPhoto(groupId, photo)),
     removePhoto: () => apply(socialApi.removeGroupPhoto(groupId)),
     setPermissions: (permissions: GroupPermissions) => apply(socialApi.setGroupPermissions(groupId, permissions)),
+    setVisibility: (visibility: GroupVisibility) => apply(socialApi.setGroupVisibility(groupId, visibility)),
+    acceptJoinRequest: async (userId: string) => {
+      await socialApi.acceptJoinRequest(groupId, userId)
+      await reload()
+    },
+    declineJoinRequest: async (userId: string) => {
+      await socialApi.declineJoinRequest(groupId, userId)
+      setGroup(
+        (current) =>
+          current && { ...current, joinRequests: current.joinRequests.filter((request) => request.user.id !== userId) }
+      )
+    },
     invite: (memberIds: string[]) => apply(socialApi.inviteToGroup(groupId, memberIds)),
     cancelInvitation: async (userId: string) => {
       await socialApi.cancelGroupInvitation(groupId, userId)

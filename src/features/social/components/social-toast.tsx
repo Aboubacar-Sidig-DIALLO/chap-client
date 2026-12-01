@@ -49,6 +49,18 @@ function NoticeText({ notice }: { notice: HomeNotice }) {
       ) : (
         <>{name} a accepté votre invitation : vous êtes amis !</>
       )
+    case "group-join-request":
+      return (
+        <>
+          {name} demande à rejoindre « {notice.group.name} »
+        </>
+      )
+    case "group-join-accepted":
+      return (
+        <>
+          {name} vous a accepté dans « {notice.group.name} »
+        </>
+      )
     case "group-deleted":
       return (
         <>
@@ -65,6 +77,8 @@ function noticeHref(notice: HomeNotice) {
       return conversationHref(notice.conversation)
     case "invite-accepted":
       return notice.group ? ROUTES.group(notice.group.id) : ROUTES.friend(notice.user.id)
+    case "group-join-accepted":
+      return ROUTES.group(notice.group.id)
     default:
       return null
   }

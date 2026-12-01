@@ -23,6 +23,8 @@ interface HomeContentProps {
   social: ReturnType<typeof useSocial>
   onAdd: (userId: string) => Promise<unknown>
   onRemove: (userId: string) => Promise<unknown>
+  onRequestToJoin: (groupId: string) => Promise<unknown>
+  onCancelJoinRequest: (groupId: string) => Promise<unknown>
   /** Bloque un ami (`true`) ou le débloque (`false`). */
   onSetBlocked: (userId: string, blocked: boolean) => Promise<unknown>
   onFindFriends: () => void
@@ -64,6 +66,8 @@ function HomeContentView({
   social,
   onAdd,
   onRemove,
+  onRequestToJoin,
+  onCancelJoinRequest,
   onSetBlocked,
   onFindFriends,
   createGroupDialog,
@@ -74,6 +78,9 @@ function HomeContentView({
       <SearchResults
         query={searchInput}
         results={search.results}
+        groups={search.groups}
+        onRequestToJoin={onRequestToJoin}
+        onCancelJoinRequest={onCancelJoinRequest}
         isSearching={search.isSearching}
         error={search.error}
         onAdd={onAdd}

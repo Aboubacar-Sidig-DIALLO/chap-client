@@ -59,7 +59,7 @@ export function WelcomePanel() {
             <WelcomeAction
               icon={Search01Icon}
               title="Nouvelle discussion"
-              description="Trouvez quelqu'un par son nom"
+              description="Trouvez une personne ou un groupe par son nom"
               hint={shortcutLabel}
               onClick={() => sendHomeCommand("search")}
             />

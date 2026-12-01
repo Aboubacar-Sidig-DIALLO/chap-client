@@ -15,7 +15,9 @@ import { PhotoError } from "../../lib/group-photo"
 import type { GroupSummary } from "../../types"
 import { GroupIdentity } from "./group-identity"
 import { MemberList } from "./group-members"
+import { GroupVisibilityRow } from "./group-visibility"
 import { InviteFriends } from "./invite-friends"
+import { JoinRequests } from "./join-requests"
 import { PendingInvitations } from "./pending-invitations"
 import { GroupPermissionsView, MemberSettingsView, PermissionsRow } from "./group-permissions"
 import { DeleteGroupButton, DeleteGroupView } from "./delete-group"
@@ -274,6 +276,14 @@ function GroupInfoView({ view, group, details, currentUserId, error, run, go, ba
             onPhotoRemove={details.removePhoto}
           />
           {errorNotice}
+          {/* Une réponse est attendue : les demandes passent avant tout le reste. */}
+          <JoinRequests
+            requests={group.joinRequests}
+            run={run}
+            onAccept={details.acceptJoinRequest}
+            onDecline={details.declineJoinRequest}
+          />
+          <GroupVisibilityRow group={group} isOwner={isOwner} run={run} onChange={details.setVisibility} />
           {isOwner && <PermissionsRow group={group} onClick={() => go({ name: "permissions" })} />}
           <MemberList
             group={group}
