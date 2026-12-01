@@ -21,20 +21,15 @@ export type UnreadByConversation = Readonly<Record<string, readonly UnreadMessag
 
 /**
  * Les non-lus tels que les connaît le serveur, qui fait foi : ce qui a été lu
- * ailleurs (autre onglet, autre appareil) disparaît. `openKey` : la
- * conversation ouverte à l'écran, lue sur place, ne compte pas.
+ * ailleurs (autre onglet, autre appareil) disparaît.
  */
-export function fromServer(
-  conversations: readonly UnreadConversation[],
-  openKey: string | null
-): UnreadByConversation {
-  const unread: Record<string, readonly UnreadMessage[]> = {}
-  for (const { conversation, messages } of conversations) {
-    const key = conversationKey(conversation)
-    if (key === openKey) continue
-    unread[key] = messages.map((message) => ({ id: message.id, expiresAt: Date.parse(message.expiresAt) }))
-  }
-  return unread
+export function fromServer(conversations: readonly UnreadConversation[]): UnreadByConversation {
+  return Object.fromEntries(
+    conversations.map(({ conversation, messages }) => [
+      conversationKey(conversation),
+      messages.map((message) => ({ id: message.id, expiresAt: Date.parse(message.expiresAt) })),
+    ])
+  )
 }
 
 export function countUnread(unread: UnreadByConversation, key: string) {

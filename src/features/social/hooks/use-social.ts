@@ -75,18 +75,16 @@ export function useSocial(activeKey: string | null = null) {
    * pendant l'absence, chargés à la connexion, puis ceux qui arrivent en direct.
    */
   const [unread, setUnread] = useState<UnreadByConversation>({})
-  /** La conversation ouverte, lue à jour au retour d'un chargement. */
-  const activeKeyRef = useRef(activeKey)
-  useEffect(() => {
-    activeKeyRef.current = activeKey
-  })
   /** Messages annoncés en direct pendant le chargement en cours : la réponse a pu les manquer. */
   const liveDuringLoadRef = useRef<LiveUnread[]>([])
-  // Ouvrir une conversation la marque comme lue (état ajusté pendant le rendu).
+  // La conversation qu'on ouvre, comme celle qu'on quitte (on vient d'y tout
+  // voir), est lue : état ajusté pendant le rendu.
   const [openedKey, setOpenedKey] = useState(activeKey)
   if (activeKey !== openedKey) {
     setOpenedKey(activeKey)
-    if (activeKey) setUnread((current) => clearUnread(current, activeKey))
+    setUnread((current) =>
+      [openedKey, activeKey].reduce((next, key) => (key ? clearUnread(next, key) : next), current)
+    )
   }
 
   // Application de l'instant : un message expiré a disparu, il ne compte plus.
@@ -115,7 +113,7 @@ export function useSocial(activeKey: string | null = null) {
       setUnread(
         live.reduce(
           (current, { key, message }) => addUnread(current, key, message),
-          fromServer(data.unread, activeKeyRef.current)
+          fromServer(data.unread)
         )
       )
       setError(null)
@@ -267,7 +265,8 @@ export function useSocial(activeKey: string | null = null) {
     announced,
     dismissAnnounced: () => setAnnounced(null),
     /** Nombre de messages non lus d'une conversation reçus sur l'accueil. */
-    unreadCount: (key: string) => countUnread(unread, key),
+    // La conversation ouverte se lit sur place : elle ne compte jamais.
+    unreadCount: (key: string) => (key === activeKey ? 0 : countUnread(unread, key)),
     reload,
     addFriend,
     removeFriend,
