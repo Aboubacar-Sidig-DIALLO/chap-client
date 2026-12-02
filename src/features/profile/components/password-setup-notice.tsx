@@ -7,12 +7,19 @@ import { Button } from "@/components/ui/button"
 /** Ancre de la section « Mot de passe » du profil. */
 export const PASSWORD_SETTINGS_ANCHOR = "mot-de-passe"
 
-/** Fait défiler jusqu'à la section « Mot de passe » et place le curseur dans son champ. */
+/** Événement pour déplier le formulaire (émis par `goToPasswordSettings`). */
+export const PASSWORD_OPEN_EVENT = "profile:open-password"
+
+/** Fait défiler jusqu'à la section « Mot de passe », déplie le formulaire et focus le champ. */
 export function goToPasswordSettings() {
   const section = document.getElementById(PASSWORD_SETTINGS_ANCHOR)
   if (!section) return
+  window.dispatchEvent(new Event(PASSWORD_OPEN_EVENT))
   section.scrollIntoView({ behavior: "smooth", block: "start" })
-  section.querySelector("input")?.focus({ preventScroll: true })
+  // Après le dépliage : le champ n'existe pas encore au premier tick.
+  window.setTimeout(() => {
+    section.querySelector("input")?.focus({ preventScroll: true })
+  }, 280)
 }
 
 interface PasswordSetupNoticeProps {

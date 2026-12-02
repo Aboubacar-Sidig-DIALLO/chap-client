@@ -92,11 +92,6 @@ export function ConnectedDevices() {
         </Button>
       )}
 
-      <p className="px-1 text-sm text-pretty text-muted-foreground">
-        Un appareil perdu, ou que vous ne reconnaissez pas ? Déconnectez-le : il devra se reconnecter, et ne recevra
-        plus vos messages ni vos notifications.
-      </p>
-
       <ConfirmDialog
         open={pending !== null}
         onOpenChange={(open) => {
@@ -129,48 +124,49 @@ interface DeviceRowProps {
 
 function DeviceRow({ device, activity, onRevoke }: DeviceRowProps) {
   return (
-    <div className="flex items-center gap-3 py-3 pr-2 pl-4">
+    <div className="flex items-center gap-2.5 py-3 pr-2 pl-3 sm:gap-3 sm:pl-4">
       <span
         aria-hidden
         className={cn(
-          "relative grid size-10 shrink-0 place-items-center rounded-full",
+          "relative grid size-9 shrink-0 place-items-center rounded-full sm:size-10",
           device.isCurrent ? "bg-voice/12 text-voice" : "bg-muted text-muted-foreground"
         )}
       >
-        <HugeiconsIcon icon={ICONS[device.kind]} size={20} strokeWidth={1.8} />
-        {/* Ouvert en ce moment : un point vert, comme la présence des amis. */}
+        <HugeiconsIcon icon={ICONS[device.kind]} size={18} strokeWidth={1.8} />
         {(device.isOnline || device.isCurrent) && (
-          <span className="absolute right-0 bottom-0 size-3 rounded-full bg-emerald-500 ring-2 ring-card" />
+          <span className="absolute right-0 bottom-0 size-2.5 rounded-full bg-emerald-500 ring-2 ring-card sm:size-3" />
         )}
       </span>
 
       <div className="min-w-0 flex-1">
-        <p className="flex items-center gap-2 text-sm font-medium">
+        <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm font-medium">
           <span className="truncate">{device.label}</span>
+          {device.isCurrent && (
+            <span className="shrink-0 rounded-full bg-voice/10 px-2 py-0.5 text-[11px] font-medium text-voice">
+              Cet appareil
+            </span>
+          )}
           {device.isTrusted && (
             <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
               <HugeiconsIcon icon={SecurityCheckIcon} size={12} strokeWidth={2} aria-hidden />
-              De confiance
+              <span className="sm:hidden">Confiance</span>
+              <span className="hidden sm:inline">De confiance</span>
             </span>
           )}
         </p>
         <p className="truncate text-xs text-muted-foreground first-letter:uppercase">{activity}</p>
       </div>
 
-      {device.isCurrent && (
-        <span className="mr-2 shrink-0 rounded-full bg-voice/10 px-2.5 py-1 text-xs font-medium text-voice">
-          Cet appareil
-        </span>
-      )}
       {onRevoke && (
         <Button
           variant="ghost"
           size="sm"
           onClick={onRevoke}
           aria-label={`Déconnecter ${device.label}`}
-          className="shrink-0 text-destructive hover:bg-destructive/10 hover:text-destructive"
+          className="h-8 shrink-0 gap-1.5 px-2 text-destructive hover:bg-destructive/10 hover:text-destructive sm:px-3"
         >
-          Déconnecter
+          <HugeiconsIcon icon={Logout01Icon} size={16} strokeWidth={2} aria-hidden className="sm:hidden" />
+          <span className="hidden sm:inline">Déconnecter</span>
         </Button>
       )}
     </div>

@@ -1,8 +1,7 @@
 "use client"
 
 import { useId } from "react"
-import { Mic01Icon, Notification01Icon } from "@hugeicons/core-free-icons"
-import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react"
+import { HugeiconsIcon } from "@hugeicons/react"
 import { Reveal } from "@/components/motion/reveal"
 import { Spinner } from "@/components/ui/spinner"
 import { Switch } from "@/components/ui/switch"
@@ -12,11 +11,6 @@ import { QUIET_ICON } from "../lib/quiet-icon"
 import { quietStore } from "../lib/quiet-store"
 import { describeUntil, deviceTimeZone, formatMinute, nextMorning, parseMinute } from "../lib/rules"
 import type { QuietSchedule } from "../types"
-
-const EFFECTS: { icon: IconSvgElement; text: string }[] = [
-  { icon: Notification01Icon, text: "Les notifications arrivent sans son ni vibration." },
-  { icon: Mic01Icon, text: "Les vocaux arrivent sans bruit ; le talkie-walkie vous parvient en vocal, à écouter plus tard." },
-]
 
 /** Réglages « Heures calmes », sur la page de profil : ne pas déranger maintenant, et chaque jour. */
 export function QuietModeSettings() {
@@ -34,16 +28,7 @@ export function QuietModeSettings() {
   const isManualOn = reason?.kind === "manual"
 
   return (
-    <div className="flex flex-col gap-3">
-      <ul className="flex flex-col gap-2 px-1 text-sm text-muted-foreground">
-        {EFFECTS.map(({ icon, text }) => (
-          <li key={text} className="flex items-start gap-2.5">
-            <HugeiconsIcon icon={icon} size={16} strokeWidth={2} aria-hidden className="mt-0.5 shrink-0 text-voice" />
-            {text}
-          </li>
-        ))}
-      </ul>
-
+    <div className="flex flex-col gap-2.5">
       <SettingCard
         title="Ne pas déranger"
         description={
@@ -98,9 +83,9 @@ function SettingCard({ title, description, checked, onCheckedChange, children }:
   const descriptionId = useId()
 
   return (
-    <div className={cn("rounded-3xl border bg-card p-4 transition-colors", checked && "border-voice/30 bg-voice/5")}>
-      <div className="flex items-start gap-4">
-        <div className="min-w-0 flex-1 space-y-1">
+    <div className={cn("rounded-3xl border bg-card p-3.5 transition-colors sm:p-4", checked && "border-voice/30 bg-voice/5")}>
+      <div className="flex items-start gap-3.5">
+        <div className="min-w-0 flex-1 space-y-0.5">
           <p id={labelId} className="flex items-center gap-1.5 text-sm font-medium">
             {checked && <HugeiconsIcon icon={QUIET_ICON} size={14} strokeWidth={2} aria-hidden className="text-voice" />}
             {title}

@@ -87,15 +87,22 @@ function PasskeyManager() {
             variant="ghost"
             disabled={isAdding}
             onClick={() => void add()}
-            className="h-14 w-full justify-start gap-3 rounded-none px-4 text-voice hover:text-voice"
+            className="h-12 w-full justify-start gap-3 rounded-none px-3 text-voice hover:text-voice sm:h-14 sm:px-4"
           >
             {isAdding ? (
               <Spinner size={18} />
             ) : (
               <HugeiconsIcon icon={FingerPrintAddIcon} size={20} strokeWidth={1.8} aria-hidden />
             )}
-            <span className="flex-1 text-left">
-              {passkeys?.length ? "Ajouter une clé sur cet appareil" : "Créer une clé d'accès"}
+            <span className="flex-1 truncate text-left">
+              {passkeys?.length ? (
+                <>
+                  <span className="sm:hidden">Ajouter une clé</span>
+                  <span className="hidden sm:inline">Ajouter une clé sur cet appareil</span>
+                </>
+              ) : (
+                "Créer une clé d'accès"
+              )}
             </span>
           </Button>
         </div>
@@ -109,10 +116,6 @@ function PasskeyManager() {
           {getAuthErrorMessage(error)}
         </p>
       )}
-      <p className="px-1 text-sm text-pretty text-muted-foreground">
-        Connectez-vous avec votre empreinte, votre visage ou le code de votre appareil : rien à taper, et une clé ne
-        fonctionne que sur cette application, jamais sur un site imitateur.
-      </p>
     </div>
   )
 }

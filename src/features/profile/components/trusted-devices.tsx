@@ -78,11 +78,6 @@ export function TrustedDevices() {
         </p>
       )}
 
-      <p className="px-1 text-sm text-pretty text-muted-foreground">
-        Sur ces appareils, votre adresse suffit pour vous connecter, 90 jours au plus. Vous ne reconnaissez pas l&apos;un
-        d&apos;eux ? Oubliez-le, et changez votre mot de passe.
-      </p>
-
       <ConfirmDialog
         open={pending !== null}
         onOpenChange={(open) => {
@@ -113,19 +108,19 @@ interface TrustedDeviceRowProps {
 
 function TrustedDeviceRow({ device, details, onForget }: TrustedDeviceRowProps) {
   return (
-    <div className="flex items-center gap-3 py-3 pr-2 pl-4">
+    <div className="flex items-center gap-2.5 py-3 pr-2 pl-3 sm:gap-3 sm:pl-4">
       <span
         aria-hidden
         className={cn(
-          "grid size-10 shrink-0 place-items-center rounded-full",
+          "grid size-9 shrink-0 place-items-center rounded-full sm:size-10",
           device.isCurrent ? "bg-voice/12 text-voice" : "bg-muted text-muted-foreground"
         )}
       >
-        <HugeiconsIcon icon={ICONS[device.kind]} size={20} strokeWidth={1.8} />
+        <HugeiconsIcon icon={ICONS[device.kind]} size={18} strokeWidth={1.8} />
       </span>
 
       <div className="min-w-0 flex-1">
-        <p className="flex items-center gap-2 text-sm font-medium">
+        <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm font-medium">
           <span className="truncate">{device.label}</span>
           {device.isCurrent && (
             <span className="shrink-0 rounded-full bg-voice/10 px-2 py-0.5 text-[11px] font-medium text-voice">
@@ -142,7 +137,7 @@ function TrustedDeviceRow({ device, details, onForget }: TrustedDeviceRowProps) 
           size="sm"
           onClick={onForget}
           aria-label={`Oublier ${device.label}`}
-          className="shrink-0 text-destructive hover:bg-destructive/10 hover:text-destructive"
+          className="h-8 shrink-0 px-2 text-destructive hover:bg-destructive/10 hover:text-destructive sm:px-3"
         >
           Oublier
         </Button>

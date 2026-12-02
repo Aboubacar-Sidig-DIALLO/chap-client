@@ -28,8 +28,8 @@ export function NotificationSettings() {
 
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex items-start gap-4 rounded-3xl border bg-card p-4">
-        <div className="min-w-0 flex-1 space-y-1">
+      <div className="flex items-start gap-3.5 rounded-3xl border bg-card p-3.5 sm:p-4">
+        <div className="min-w-0 flex-1 space-y-0.5">
           <p id={labelId} className="text-sm font-medium">
             Notifications sur cet appareil
           </p>

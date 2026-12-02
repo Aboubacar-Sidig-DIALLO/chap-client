@@ -35,14 +35,14 @@ export function VoiceSettings() {
 
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex items-start gap-4 rounded-3xl border bg-card p-4">
-        <div className="min-w-0 flex-1 space-y-1">
+      <div className="flex items-start gap-3.5 rounded-3xl border bg-card p-3.5 sm:p-4">
+        <div className="min-w-0 flex-1 space-y-0.5">
           <p id={labelId} className="text-sm font-medium">
             Toujours réécouter avant d&apos;envoyer
           </p>
           <p id={descriptionId} className="text-sm text-pretty text-muted-foreground">
-            En mains libres, toucher l&apos;orbe arrête l&apos;enregistrement pour vous réécouter, puis envoyer ou
-            recommencer. Maintenir puis relâcher envoie toujours directement.
+            En mains libres, toucher l&apos;orbe permet de réécouter avant d&apos;envoyer. Maintenir puis relâcher
+            envoie toujours directement.
           </p>
         </div>
         <div className="flex h-6 items-center gap-2">

@@ -22,9 +22,9 @@ export function ThemeSettings() {
   }
 
   return (
-    <fieldset aria-describedby={descriptionId} className="flex flex-col gap-3 rounded-3xl border bg-card p-4">
+    <fieldset aria-describedby={descriptionId} className="flex flex-col gap-2.5 rounded-3xl border bg-card p-3.5">
       <legend className="sr-only">Thème de l&apos;application</legend>
-      <div className="grid grid-cols-3 gap-3">
+      <div className="grid grid-cols-3 gap-2.5">
         {THEME_OPTIONS.map(({ value, label, icon }) => (
           <label key={value} className="group/theme flex cursor-pointer flex-col gap-2">
             <input
@@ -51,7 +51,7 @@ export function ThemeSettings() {
           </label>
         ))}
       </div>
-      <p id={descriptionId} className="px-1 text-sm text-pretty text-muted-foreground">
+      <p id={descriptionId} className="px-0.5 text-xs text-pretty text-muted-foreground">
         {describeTheme(preference, resolved)}
       </p>
     </fieldset>
