@@ -1,12 +1,12 @@
 import type { BetterAuthClientPlugin } from "better-auth/client"
 
 /** À garder synchronisé avec le serveur (`sse/src/auth/sign-in-code/sign-in-code.plugin.ts`). */
+const STATUS_PATH = "/sign-in-code/status"
 const VERIFY_PATH = "/sign-in-code/verify"
 const RESEND_PATH = "/sign-in-code/resend"
 
-/** Longueur du code et délai avant d'en redemander un (`sign-in-code.constants.ts`). */
+/** Longueur du code (`sign-in-code.constants.ts`). */
 export const SIGN_IN_CODE_LENGTH = 6
-export const SIGN_IN_CODE_RESEND_SECONDS = 30
 
 /**
  * Pourquoi le serveur demande un code (code d'erreur de la connexion ou de
@@ -17,6 +17,15 @@ export type SignInCodePurpose = "new-device" | "verify-email" | "sign-up"
 export const SIGN_IN_CODE_PURPOSE_BY_ERROR: Record<string, SignInCodePurpose> = {
   SIGN_IN_CODE_REQUIRED: "new-device",
   EMAIL_NOT_VERIFIED: "verify-email",
+}
+
+/**
+ * Où en est l'envoi : le code est-il parti (les envois d'emails sont
+ * plafonnés, contre les abus), et dans combien de secondes en redemander un.
+ */
+export interface SignInCodeDelivery {
+  isSent: boolean
+  resendIn: number
 }
 
 /**
@@ -31,8 +40,9 @@ export const signInCodeClient = () =>
   ({
     id: "sign-in-code",
     getActions: ($fetch) => ({
+      getSignInCodeStatus: () => $fetch<SignInCodeDelivery>(STATUS_PATH, { method: "GET" }),
       verifySignInCode: (body: { code: string }) =>
         $fetch<{ user: { id: string; name: string; email: string } }>(VERIFY_PATH, { method: "POST", body }),
-      resendSignInCode: () => $fetch<{ ok: true }>(RESEND_PATH, { method: "POST" }),
+      resendSignInCode: () => $fetch<SignInCodeDelivery>(RESEND_PATH, { method: "POST" }),
     }),
   }) satisfies BetterAuthClientPlugin

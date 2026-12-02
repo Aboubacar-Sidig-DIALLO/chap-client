@@ -1,16 +1,14 @@
 "use client"
 
-import { ArrowLeft01Icon, MailOpen01Icon, SecurityCheckIcon } from "@hugeicons/core-free-icons"
+import { ArrowLeft01Icon, Clock01Icon, MailOpen01Icon, SecurityCheckIcon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 import { CodeInput, type CodeInputMessages } from "@/components/code-input"
+import { Reveal } from "@/components/motion/reveal"
 import { Swap } from "@/components/motion/swap"
 import { Button } from "@/components/ui/button"
+import { Spinner } from "@/components/ui/spinner"
 import { useSignInCode } from "../hooks/use-sign-in-code"
-import {
-  SIGN_IN_CODE_LENGTH,
-  SIGN_IN_CODE_RESEND_SECONDS,
-  type SignInCodePurpose,
-} from "../lib/sign-in-code-client"
+import { SIGN_IN_CODE_LENGTH, type SignInCodePurpose } from "../lib/sign-in-code-client"
 import { AuthErrorMessage } from "./auth-error"
 
 const ERROR_ID = "sign-in-code-error"
@@ -23,13 +21,19 @@ const CODE_INPUT_MESSAGES: CodeInputMessages = {
   wrongAnnouncement: "Ce n'est pas le bon code. Saisissez-le de nouveau.",
   verifiedAnnouncement: "Code vérifié, connexion en cours.",
   resendPrompt: "Rien reçu ?",
-  resendIn: "Renvoyer dans 0:",
+  resendIn: "Renvoyer dans",
   resendSoon: "Vous pourrez bientôt demander un nouveau code.",
   resend: "Renvoyer le code",
   resendPending: "Envoi",
   resendSuccess: "Envoyé",
   resendError: "Réessayer",
 }
+
+/**
+ * Trop de codes demandés récemment (les envois sont plafonnés contre les
+ * abus) : rien n'est parti, et le décompte dit quand le redemander.
+ */
+const HELD_BACK = "Beaucoup de codes ont été demandés récemment. Par sécurité, le vôtre pourra être envoyé à"
 
 /** Pourquoi un code, dit en une phrase, avant l'adresse où il est parti. */
 const INTRO: Record<SignInCodePurpose, string> = {
@@ -55,6 +59,10 @@ interface EmailCodeStepProps {
  * (tapé, collé ou proposé par le système) ; juste, le champ devient
  * « Vérifié » et la session s'ouvre ; faux, il tremble et se vide.
  * Demande expirée ou trop d'essais : on repart du formulaire.
+ *
+ * Les envois d'emails sont plafonnés (attente de plus en plus longue,
+ * contre les abus) : si le code n'a pas pu partir, l'étape le dit
+ * franchement, et le décompte vient du serveur.
  */
 export function EmailCodeStep({ email, purpose, next, onBack, footnote }: EmailCodeStepProps) {
   const code = useSignInCode()
@@ -70,35 +78,50 @@ export function EmailCodeStep({ email, purpose, next, onBack, footnote }: EmailC
           className="mt-px shrink-0 text-voice"
         />
         <p className="text-pretty text-muted-foreground">
-          {INTRO[purpose]}{" "}
+          {code.delivery && !code.delivery.isSent ? HELD_BACK : INTRO[purpose]}{" "}
           {email ? (
             <strong className="font-medium break-all text-foreground">{email}</strong>
           ) : (
             "l'adresse de votre compte"
           )}
-          .
+          {code.delivery && !code.delivery.isSent ? ", à la fin du décompte." : "."}
         </p>
       </div>
 
-      <Swap swapKey={code.isOver ? "over" : "input"}>
+      <Swap swapKey={code.isOver ? "over" : code.delivery ? "input" : "loading"}>
         {code.isOver ? (
           <Button type="button" size="lg" onClick={onBack} className="h-12 w-full text-base sm:h-11">
             Se reconnecter
           </Button>
+        ) : !code.delivery ? (
+          <div role="status" className="flex h-[92px] items-center justify-center text-muted-foreground">
+            <Spinner size={18} />
+            <span className="sr-only">Préparation du code…</span>
+          </div>
         ) : (
           <CodeInput
+            // Refus d'envoi : le champ repart avec l'attente imposée par le serveur.
+            key={code.round}
             autoFocus
             length={SIGN_IN_CODE_LENGTH}
             groups={[3, 3]}
             align="center"
             label="Code à 6 chiffres, valable 10 minutes"
             messages={CODE_INPUT_MESSAGES}
-            resendAfter={SIGN_IN_CODE_RESEND_SECONDS}
+            resendAfter={code.delivery.resendIn}
             onComplete={code.verify}
             onResend={code.resend}
           />
         )}
       </Swap>
+
+      <Reveal show={code.isThrottled} gap={20}>
+        <p role="status" className="flex gap-2.5 rounded-2xl border px-3.5 py-2.5 text-sm text-pretty text-muted-foreground">
+          <HugeiconsIcon icon={Clock01Icon} size={18} strokeWidth={2} aria-hidden className="mt-px shrink-0" />
+          Par sécurité, les envois de codes sont espacés. Le dernier code reçu reste valable ; un nouveau pourra
+          partir à la fin du décompte.
+        </p>
+      </Reveal>
 
       <AuthErrorMessage id={ERROR_ID} error={code.message} email={email ?? ""} next={next} />
 

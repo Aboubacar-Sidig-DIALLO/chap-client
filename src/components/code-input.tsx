@@ -39,7 +39,7 @@ export interface CodeInputMessages {
   /** Announced to screen readers once the code is accepted. */
   verifiedAnnouncement: string;
   resendPrompt: string;
-  /** Before the rolling seconds: "Resend in 0:". */
+  /** Before the countdown: "Resend in" (then "0:28", or "4:05"). */
   resendIn: string;
   resendSoon: string;
   resend: string;
@@ -55,7 +55,7 @@ const DEFAULT_MESSAGES: CodeInputMessages = {
   wrongAnnouncement: "That code didn't work. Enter it again.",
   verifiedAnnouncement: "Code verified",
   resendPrompt: "Didn’t get it?",
-  resendIn: "Resend in 0:",
+  resendIn: "Resend in",
   resendSoon: "You can resend the code shortly.",
   resend: "Resend code",
   resendPending: "Sending",
@@ -70,7 +70,11 @@ export interface CodeInputProps extends Omit<React.HTMLAttributes<HTMLDivElement
   onValueChange?: (value: string) => void;
   /** Runs when every box is filled. Resolve (or return true) to accept; throw or return false to reject. */
   onComplete?: (code: string) => Promise<boolean | void> | boolean | void;
-  /** Shows the resend line; the clock starts on mount and after each resend. */
+  /**
+   * Shows the resend line; the clock starts on mount and after each resend.
+   * If it resolves to a number, that many seconds run before the next resend
+   * (a wait imposed by the server); otherwise `resendAfter`.
+   */
   onResend?: () => Promise<unknown> | void;
   /** Seconds before a code can be resent. */
   resendAfter?: number;
@@ -200,7 +204,7 @@ export function CodeInput({
     onValueChange?.(next);
   };
 
-  const startClock = React.useCallback(() => setLeft(resendAfter), [resendAfter]);
+  const startClock = React.useCallback((seconds?: number) => setLeft(seconds ?? resendAfter), [resendAfter]);
   React.useEffect(() => {
     if (left === null || left <= 0) return;
     const timer = window.setTimeout(() => setLeft((s) => (s === null ? s : s - 1)), 1000);
@@ -257,11 +261,11 @@ export function CodeInput({
     if (!onResend || resend === "pending") return;
     setResend("pending");
     try {
-      await onResend();
+      const wait = await onResend();
       setResend("success");
       window.setTimeout(() => {
         setResend("idle");
-        startClock();
+        startClock(typeof wait === "number" ? wait : undefined);
       }, reduced ? 0 : 1100);
     } catch {
       setResend("error");
@@ -395,8 +399,8 @@ export function CodeInput({
                 transition: reduced ? "none" : `opacity 260ms ${EASE}, filter 260ms ${EASE}`,
               }}
             >
-              {text.resendIn}
-              <NumberRoll value={left ?? resendAfter} format={{ minimumIntegerDigits: 2 }} direction="down" duration={700} />
+              {text.resendIn}&nbsp;{Math.floor((left ?? resendAfter) / 60)}:
+              <NumberRoll value={(left ?? resendAfter) % 60} format={{ minimumIntegerDigits: 2 }} direction="down" duration={700} />
             </span>
             <span
               className="col-start-1 row-start-1"
