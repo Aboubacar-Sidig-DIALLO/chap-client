@@ -12,6 +12,8 @@ export type TogetherStartAck = { ok: true; session: TogetherListening } | { ok: 
 export interface TogetherServerEvents {
   /** Un vocal démarre pour tous à `startsAt` (heure du serveur) ; aussi à l'arrivée en cours de route. */
   "together:started": (event: TogetherListening) => void
+  /** Pause ou reprise : même horloge figée / repartie pour tous. */
+  "together:updated": (event: TogetherListening) => void
   /** Une réaction en direct d'un autre participant ; `atMs` : où en était le vocal. */
   "together:reaction": (event: { id: string; user: ChatUser; emoji: ReactionEmoji; atMs: number }) => void
   /** Écoute finie (`finished`) ou arrêtée pour tous (`stopped`). */
@@ -31,4 +33,6 @@ export interface TogetherClientEvents {
   "together:react": (payload: { emoji: ReactionEmoji }) => void
   /** Arrête pour tous (celui qui l'a lancée, ou un modérateur ; le serveur vérifie). */
   "together:stop": () => void
+  /** Met en pause ou reprend pour tous. */
+  "together:toggle-pause": () => void
 }

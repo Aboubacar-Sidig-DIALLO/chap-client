@@ -13,6 +13,11 @@ export interface TogetherListening {
   /** Instant du premier son (ms, heure du serveur). */
   startsAt: number
   durationMs: number
+  /**
+   * Écart figé `now - startsAt` pendant une pause (peut être négatif pendant
+   * le décompte) ; `null` : lecture en cours.
+   */
+  pausedElapsedMs: number | null
 }
 
 /** Une réaction qui s'envole à l'écran, le temps de son animation. */

@@ -20,7 +20,7 @@ import { clearNotifications } from "@/features/push/lib/push-store"
 import { conversationKey } from "@/features/social/types"
 import { isCutOff, restrictionNotice } from "@/features/social/lib/group-rights"
 import { socialApi } from "@/features/social/lib/api"
-import { PersonMenu } from "@/features/social/components/person-menu"
+import { BlockPersonButton } from "@/features/social/components/block-person-button"
 import { getErrorMessage } from "@/lib/api"
 import { useAttachmentDrafts } from "../hooks/use-attachment-drafts"
 import { useChat } from "../hooks/use-chat"
@@ -244,12 +244,12 @@ export function ChatRoom({
                           disabled={connectionStatus !== "connected"}
                           restriction={restrictionNotice(rights, "call")}
                         />
-                        {/* Entre amis : bloquer ou débloquer, sans quitter la conversation. */}
+                        {/* Entre amis : bloquer ou débloquer d'un geste, sans quitter la conversation. */}
                         {conversation.type === "direct" && (
-                          <PersonMenu
+                          <BlockPersonButton
                             name={title}
                             isBlocked={isBlockedByMe}
-                            onSetBlocked={(blocked) => setBlocked(conversation.userId, blocked)}
+                            onSetBlocked={(blocked) => void setBlocked(conversation.userId, blocked)}
                           />
                         )}
                       </>

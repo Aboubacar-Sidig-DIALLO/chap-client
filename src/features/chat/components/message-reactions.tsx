@@ -24,6 +24,7 @@ import type { ChatMessage } from "../types"
 import { Emoji } from "./emoji"
 import { useReactions, type MessageActions, type MessageRemoval } from "./message-actions"
 import { hasMessageActions, MessageMenu } from "./message-menu"
+import { ReactionMorePicker } from "./reaction-more-picker"
 
 interface ReactableMessageProps {
   message: ChatMessage
@@ -196,8 +197,8 @@ interface ReactionBarProps {
 }
 
 /**
- * Les emojis entrent en cascade ; celui qu'on survole s'anime et grandit.
- * Partagée avec le direct (réactions qui s'envolent).
+ * Les emojis suggérés entrent en cascade ; « + » ouvre le sélecteur pour
+ * un emoji hors raccourcis. Partagée avec le direct (réactions qui s'envolent).
  */
 export function ReactionBar({ selected, onSelect }: ReactionBarProps) {
   const pop = useTempoTransition(spring.pop)
@@ -227,6 +228,12 @@ export function ReactionBar({ selected, onSelect }: ReactionBarProps) {
             <Emoji emoji={emoji} size={28} animated={active === emoji || selected === emoji} />
           </motion.button>
         ))}
+        <motion.div
+          initial={{ opacity: 0, scale: scale.icon, y: 6 }}
+          animate={{ opacity: 1, scale: 1, y: 0, transition: { ...pop, delay: REACTION_EMOJIS.length * 0.03 } }}
+        >
+          <ReactionMorePicker onSelect={onSelect} />
+        </motion.div>
       </div>
     </ReducedMotionConfig>
   )
@@ -248,27 +255,29 @@ function describeReactor(name: string, isWhole: boolean, moments: number[]) {
 }
 
 /**
- * Réactions regroupées par emoji (sur tout le message ou sur des moments du
- * vocal), une fois par personne, les plus partagées d'abord.
+ * Réactions regroupées par emoji (suggérés ou libres), une fois par personne,
+ * les plus partagées d'abord.
  */
 function groupReactions(message: ChatMessage, currentUserId: string): ReactionGroup[] {
-  return REACTION_EMOJIS.map((emoji) => {
-    const reactions = message.reactions.filter((item) => item.emoji === emoji)
-    const byUser = new Map<string, { name: string; isWhole: boolean; moments: number[] }>()
-    for (const { user, atMs } of reactions) {
-      const entry = byUser.get(user.id) ?? { name: user.name, isWhole: false, moments: [] }
-      if (atMs === undefined) entry.isWhole = true
-      else entry.moments.push(atMs)
-      byUser.set(user.id, entry)
-    }
-    return {
-      emoji,
-      names: [...byUser.values()].map(({ name, isWhole, moments }) =>
-        describeReactor(name, isWhole, moments.sort((a, b) => a - b))
-      ),
-      isMine: findReaction(reactions, currentUserId) !== undefined,
-    }
-  })
+  const emojis = [...new Set(message.reactions.map((item) => item.emoji))]
+  return emojis
+    .map((emoji) => {
+      const reactions = message.reactions.filter((item) => item.emoji === emoji)
+      const byUser = new Map<string, { name: string; isWhole: boolean; moments: number[] }>()
+      for (const { user, atMs } of reactions) {
+        const entry = byUser.get(user.id) ?? { name: user.name, isWhole: false, moments: [] }
+        if (atMs === undefined) entry.isWhole = true
+        else entry.moments.push(atMs)
+        byUser.set(user.id, entry)
+      }
+      return {
+        emoji,
+        names: [...byUser.values()].map(({ name, isWhole, moments }) =>
+          describeReactor(name, isWhole, moments.sort((a, b) => a - b))
+        ),
+        isMine: findReaction(reactions, currentUserId) !== undefined,
+      }
+    })
     .filter((group) => group.names.length > 0)
     .sort((a, b) => b.names.length - a.names.length)
 }

@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useEffectEvent, useRef, useState } from "react"
-import { HeadphonesIcon, LockIcon } from "@hugeicons/core-free-icons"
+import { LockIcon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 import { AnimatePresence, LayoutGroup, motion } from "motion/react"
 import { AnimateIcon } from "@animate-ui/react/icons"
@@ -26,6 +26,7 @@ import { useReviewBeforeSend } from "@/features/profile/hooks/use-review-before-
 import { useSchedule } from "@/features/scheduled/components/schedule-provider"
 import { ScheduleStack } from "@/features/scheduled/components/schedule-stack"
 import { useSimpleMode } from "@/features/simple-mode/hooks/use-simple-mode"
+import { TogetherIcon } from "@/features/together/components/together-icon"
 import { TogetherToggle } from "@/features/together/components/together-toggle"
 import { useTogether } from "@/features/together/components/together-provider"
 import { cn } from "@/lib/utils"
@@ -420,7 +421,8 @@ export function ChatComposer({
       // En mode vocal, la barre se fond dans la page : l'orbe flotte au-dessus
       // (et les raccourcis de la conversation se tiennent hors de sa portée).
       data-orb-floating={view === "voice" && !hasBanner ? "" : undefined}
-      className="relative isolate bg-linear-to-t from-background via-background to-background/0 px-2 pt-3 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:px-4 sm:pb-3 md:px-(--reading-gutter) md:pb-4"
+      // Au-dessus de la scène d'écoute ensemble (messages masqués) : l'orbe reste utilisable.
+      className="relative z-30 isolate bg-linear-to-t from-background via-background to-background/0 px-2 pt-3 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:px-4 sm:pb-3 md:px-(--reading-gutter) md:pb-4"
     >
       {/* Unique, hors des boutons (présents en double le temps d'une transition). */}
       <input
@@ -744,7 +746,7 @@ function ComposerHint({
             className: "flex items-center justify-center gap-1.5 text-xs text-voice sm:text-[11px]",
             content: (
               <>
-                <HugeiconsIcon icon={HeadphonesIcon} size={12} strokeWidth={2} aria-hidden className="shrink-0" />
+                <TogetherIcon size={12} className="shrink-0" />
                 Écoute ensemble · votre vocal attendra que vous le lanciez pour tous
               </>
             ),

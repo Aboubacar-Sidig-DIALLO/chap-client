@@ -28,9 +28,28 @@ export const PLAYABLE_VIDEO_TYPES: ReadonlySet<string> = new Set([
   "video/quicktime",
 ])
 
-/** Réactions proposées sur un message — à garder synchronisé avec le serveur (`sse/src/chat/chat.constants.ts`). */
+/**
+ * Réactions suggérées (raccourcis) — à garder synchronisé avec le serveur
+ * (`sse/src/chat/chat.constants.ts`). D'autres emojis restent acceptés.
+ */
 export const REACTION_EMOJIS = ["❤️", "😂", "🔥", "👏", "😮", "🙏"] as const
-export type ReactionEmoji = (typeof REACTION_EMOJIS)[number]
+
+/** Une réaction : emoji Unicode (suggéré ou choisi librement). */
+export type ReactionEmoji = string
+
+/** Longueur max d'un emoji (séquences ZWJ incluses), anti-abus. */
+const MAX_REACTION_EMOJI_LENGTH = 32
+
+/**
+ * Accepte un emoji Unicode (pictogramme étendu), pas une chaîne arbitraire.
+ * Les six raccourcis et tout autre emoji du sélecteur y passent.
+ */
+export function isReactionEmoji(value: unknown): value is ReactionEmoji {
+  if (typeof value !== "string") return false
+  if (value.length === 0 || value.length > MAX_REACTION_EMOJI_LENGTH) return false
+  if (value.trim() !== value) return false
+  return /\p{Extended_Pictographic}/u.test(value)
+}
 
 /** Réactions qu'un participant peut poser sur les moments d'un même vocal (comme le serveur). */
 export const MAX_MOMENT_REACTIONS = 12

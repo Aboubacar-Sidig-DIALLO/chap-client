@@ -1,11 +1,10 @@
 "use client"
 
-import { HeadphonesIcon } from "@hugeicons/core-free-icons"
-import { HugeiconsIcon } from "@hugeicons/react"
 import { motion } from "motion/react"
 import { spring, useTempoTransition } from "@animate-ui/react/utils/motion"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
+import { TogetherIcon } from "./together-icon"
 
 interface TogetherToggleProps {
   pressed: boolean
@@ -17,7 +16,7 @@ interface TogetherToggleProps {
 /**
  * Le prochain vocal sera « à écouter ensemble » : il partira scellé, et
  * personne ne l'entendra avant que vous le lanciez pour tous à la fois.
- * Activé, le casque se remplit de la couleur de la voix d'un petit bond.
+ * Activé, l'icône (casque + duo) se remplit de la couleur de la voix d'un petit bond.
  */
 export function TogetherToggle({ pressed, onPressedChange, disabled, className }: TogetherToggleProps) {
   const pop = useTempoTransition(spring.pop)
@@ -43,7 +42,7 @@ export function TogetherToggle({ pressed, onPressedChange, disabled, className }
       )}
     >
       <motion.span className="inline-flex" initial={false} animate={{ scale: pressed ? 1.12 : 1 }} transition={pop}>
-        <HugeiconsIcon icon={HeadphonesIcon} size={18} strokeWidth={2} />
+        <TogetherIcon size={18} />
       </motion.span>
     </Button>
   )

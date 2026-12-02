@@ -68,6 +68,10 @@ export class TogetherSession {
         if (this.snapshot.listening?.id === listening.id) return
         this.update({ listening, isJoined: true, reactions: [] })
       },
+      "together:updated": (listening) => {
+        if (this.snapshot.listening?.id !== listening.id) return
+        this.update({ listening })
+      },
       "together:reaction": ({ id, user, emoji }) => {
         if (this.snapshot.listening?.id === id && this.snapshot.isJoined) this.fly(user, emoji)
       },
@@ -124,6 +128,9 @@ export class TogetherSession {
 
   /** Arrête pour tous (le serveur vérifie qu'on en a le droit). */
   stop = () => this.socket.emit("together:stop")
+
+  /** Met en pause ou reprend pour tous (horloge partagée). */
+  togglePause = () => this.socket.emit("together:toggle-pause")
 
   /** Quitte l'écoute chez soi seulement ; elle continue pour les autres. */
   leave = () => this.update({ isJoined: false })

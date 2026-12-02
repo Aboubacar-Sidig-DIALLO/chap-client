@@ -33,6 +33,7 @@ import { cn } from "@/lib/utils"
 import { useTalkie } from "@/features/talkie/components/talkie-provider"
 import { formatHearers, formatPresent, formatQuiet } from "@/features/talkie/lib/labels"
 import type { OutgoingTalk } from "@/features/talkie/types"
+import { TogetherIcon } from "@/features/together/components/together-icon"
 import { useStreamLevel } from "../hooks/use-audio-level"
 import { useAudioPlayer } from "../hooks/use-audio-player"
 import { usePushToTalk } from "../hooks/use-push-to-talk"
@@ -824,7 +825,7 @@ interface MicButtonProps {
   isScheduled: boolean
   /** Le vocal sera marqué important : un « ! » sur l'orbe. */
   isImportant: boolean
-  /** Le vocal partira scellé, à écouter ensemble : un casque sur l'orbe. */
+  /** Le vocal partira scellé, à écouter ensemble : l'icône duo sur l'orbe. */
   isTogether: boolean
   isHolding: boolean
   /** Avancée du glissement vers le haut (0 à 1), qui verrouille l'enregistrement. */
@@ -949,7 +950,7 @@ function MicButton({
             {isTogether && !isViewOnce && !isScheduled && (
               // Le vocal attendra votre signal pour être écouté par tous à la fois.
               <OrbBadge key="together" className="size-6 bg-background text-voice">
-                <HugeiconsIcon icon={HeadphonesIcon} size={14} strokeWidth={2.2} aria-hidden />
+                <TogetherIcon size={14} />
               </OrbBadge>
             )}
             {isImportant && !isViewOnce && !isScheduled && !isTogether && (

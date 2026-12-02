@@ -22,6 +22,7 @@ import { MessageGroup } from "@/components/ui/message"
 import { CallLogEntry } from "@/features/call/components/call-log-entry"
 import { LiveTalkBubble } from "@/features/talkie/components/live-talk-bubble"
 import { useTalkie } from "@/features/talkie/components/talkie-provider"
+import { useTogether } from "@/features/together/components/together-provider"
 import { cn } from "@/lib/utils"
 import { usePageVisible } from "../hooks/use-page-visible"
 import { useStickToBottom } from "../hooks/use-stick-to-bottom"
@@ -67,7 +68,10 @@ export function MessageList({
   onReact,
 }: MessageListProps) {
   // Des vocaux attendent et rien ne joue : un appui suffit à tous les écouter.
+  // Pendant l'écoute ensemble, le raccourci reste au premier plan (au-dessus de la scène).
   const playback = useVoicePlayback()
+  const together = useTogether()
+  const isTogetherListening = together !== null && together.listening !== null && together.isJoined
   const showListenAll = playback.unheardCount > 0 && playback.nowPlaying === null
 
   // Celui qui parle en direct a sa bulle « en direct » : pas de « enregistre un vocal… » en plus.
@@ -121,11 +125,14 @@ export function MessageList({
             role="log"
             aria-label="Messages"
             aria-live="polite"
+            aria-hidden={isTogetherListening || undefined}
             // La pastille « Écouter » ne cache pas le dernier vocal, même haussée au-dessus de l'orbe
             // (plus grand en mode simplifié : il déborde davantage).
             className={cn(
               "scrollbar-subtle h-full overflow-y-auto overscroll-contain px-3 pt-4 pb-16 simple:pb-20 sm:px-4 sm:pt-6 md:px-(--reading-gutter)",
-              showListenAll && "group-has-data-orb-floating/room:pb-28 simple:group-has-data-orb-floating/room:pb-32"
+              showListenAll && "group-has-data-orb-floating/room:pb-28 simple:group-has-data-orb-floating/room:pb-32",
+              // Scène d'écoute : les messages sont masqués (fond opaque) — plus de scroll parasite.
+              isTogetherListening && "pointer-events-none overflow-hidden"
             )}
           >
             {/* Peu de messages : ils se posent en bas, près de la saisie, comme dans une messagerie. */}
@@ -218,7 +225,13 @@ export function MessageList({
         {/* Raccourcis du bas : écouter les vocaux en attente, revenir aux derniers messages.
             Ils apparaissent sur place (`scale.action` + `blur.icon`) et se décalent en douceur ;
             quand l'orbe flotte au-dessus du compositeur, ils montent pour lui laisser sa place. */}
-        <div className="pointer-events-none absolute inset-x-0 bottom-4 flex justify-center gap-2 transition-[bottom] duration-300 ease-out group-has-data-orb-floating/room:bottom-16 simple:group-has-data-orb-floating/room:bottom-20 motion-reduce:transition-none">
+        <div
+          className={cn(
+            "pointer-events-none absolute inset-x-0 bottom-4 flex justify-center gap-2 transition-[bottom] duration-300 ease-out group-has-data-orb-floating/room:bottom-12 simple:group-has-data-orb-floating/room:bottom-14 motion-reduce:transition-none",
+            // Au-dessus de la scène d'écoute ensemble : messages masqués, raccourci au premier plan.
+            isTogetherListening && "z-30"
+          )}
+        >
           <AnimatePresence mode="popLayout">
             {showListenAll && (
               <motion.div
@@ -236,7 +249,7 @@ export function MessageList({
                 />
               </motion.div>
             )}
-            {!isAtBottom && (
+            {!isAtBottom && !isTogetherListening && (
               <motion.div
                 key="jump"
                 layout

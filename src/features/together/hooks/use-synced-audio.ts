@@ -10,16 +10,22 @@ import { DRIFT_CHECK_MS, DRIFT_RATE_NUDGE, DRIFT_SEEK_MS, DRIFT_TOLERANCE_MS } f
  * - `countdown` : avant le premier son (3, 2, 1) ;
  * - `loading` : l'heure est passée, mais le fichier n'est pas encore prêt ;
  * - `playing` : on entend le vocal, calé sur les autres ;
+ * - `paused` : pause partagée — l'horloge est figée pour tous ;
  * - `blocked` : le navigateur attend un geste avant de jouer du son ;
  * - `finished` : le vocal est allé au bout.
  */
-export type SyncedStatus = "countdown" | "loading" | "playing" | "blocked" | "finished"
+export type SyncedStatus = "countdown" | "loading" | "playing" | "paused" | "blocked" | "finished"
 
 interface UseSyncedAudioOptions {
   url: string
   /** Instant du premier son, en heure de l'appareil (ms). */
   startsAt: number
   durationMs: number
+  /**
+   * Écart figé `now - startsAt` pendant une pause (heure serveur, indépendant
+   * de l'appareil) ; `null` : lecture en cours.
+   */
+  pausedElapsedMs: number | null
   /** Faux : on a quitté l'écoute (ou on est en appel) — rien ne joue. */
   isActive: boolean
 }
@@ -30,11 +36,16 @@ interface UseSyncedAudioOptions {
  * et rattrape tout écart en cours de route — en douceur (vitesse ±5 %,
  * inaudible sur une voix), ou d'un saut s'il est trop grand.
  *
- * Le rythme est tenu par une boucle d'animation : la progression s'écrit
- * dans `--progress` sans rendu React ; seuls les changements d'état (et de
- * seconde affichée) en provoquent un.
+ * En pause, l'écart figé par le serveur remplace l'horloge : le son s'arrête
+ * au même endroit chez tous.
  */
-export function useSyncedAudio({ url, startsAt, durationMs, isActive }: UseSyncedAudioOptions) {
+export function useSyncedAudio({
+  url,
+  startsAt,
+  durationMs,
+  pausedElapsedMs,
+  isActive,
+}: UseSyncedAudioOptions) {
   const audioRef = useRef<HTMLAudioElement>(null)
   const progressRef = useRef<HTMLDivElement>(null)
   const [status, setStatus] = useState<SyncedStatus>("countdown")
@@ -52,8 +63,8 @@ export function useSyncedAudio({ url, startsAt, durationMs, isActive }: UseSynce
   const contextRef = useRef<AudioContext | null>(null)
   const meterRef = useRef<AudioMeter | null>(null)
 
-  /** Où devrait en être le vocal, à cet instant (ms). */
-  const expectedMs = () => Date.now() - startsAt
+  /** Où devrait en être le vocal, à cet instant (ms) — figé si pause. */
+  const expectedMs = () => pausedElapsedMs ?? Date.now() - startsAt
 
   /**
    * Le volume du vocal pour l'orbe. Branché seulement si le contexte audio
@@ -120,6 +131,7 @@ export function useSyncedAudio({ url, startsAt, durationMs, isActive }: UseSynce
   const tick = useEffectEvent((): boolean => {
     const audio = audioRef.current
     const elapsedMs = expectedMs()
+    const isPaused = pausedElapsedMs !== null
 
     // `ended` ne compte qu'une fois le fichier prêt : le calcul de sa durée passe un instant par la fin.
     const hasEnded = isReadyRef.current && elapsedMs > 0 && audio?.ended === true
@@ -131,8 +143,11 @@ export function useSyncedAudio({ url, startsAt, durationMs, isActive }: UseSynce
       return false
     }
     if (elapsedMs < 0) {
-      setStatus("countdown")
+      audio?.pause()
+      setStatus(isPaused ? "paused" : "countdown")
       setCountdown(Math.ceil(-elapsedMs / 1000))
+      setPositionMs(0)
+      progressRef.current?.style.setProperty("--progress", "0")
       return true
     }
     setCountdown(null)
@@ -142,6 +157,17 @@ export function useSyncedAudio({ url, startsAt, durationMs, isActive }: UseSynce
     }
     if (isBlockedRef.current) {
       setStatus("blocked")
+      return true
+    }
+
+    if (isPaused) {
+      audio.pause()
+      audio.playbackRate = 1
+      audio.currentTime = elapsedMs / 1000
+      lastTimeRef.current = null
+      setStatus("paused")
+      progressRef.current?.style.setProperty("--progress", String(Math.min(elapsedMs / durationMs, 1)))
+      setPositionMs(Math.floor(elapsedMs / 1000) * 1000)
       return true
     }
 
@@ -159,6 +185,7 @@ export function useSyncedAudio({ url, startsAt, durationMs, isActive }: UseSynce
   })
 
   // La boucle ne tourne que pendant qu'on écoute ; quitter met en silence.
+  // `startsAt` / `pausedElapsedMs` : l'horloge partagée a changé (pause, reprise).
   useEffect(() => {
     if (!isActive) return
     const audio = audioRef.current
@@ -173,7 +200,7 @@ export function useSyncedAudio({ url, startsAt, durationMs, isActive }: UseSynce
       }
       lastTimeRef.current = null
     }
-  }, [isActive])
+  }, [isActive, startsAt, pausedElapsedMs])
 
   // Fin de l'écoute : le contexte audio est rendu.
   useEffect(
@@ -199,7 +226,9 @@ export function useSyncedAudio({ url, startsAt, durationMs, isActive }: UseSynce
     unlock: () => {
       const audio = audioRef.current
       isBlockedRef.current = false
-      if (audio && isReadyRef.current) playFrom(audio, Math.max(expectedMs(), 0))
+      if (audio && isReadyRef.current && pausedElapsedMs === null) {
+        playFrom(audio, Math.max(expectedMs(), 0))
+      }
     },
     /** À poser sur un `<audio>` caché. */
     audioProps: {

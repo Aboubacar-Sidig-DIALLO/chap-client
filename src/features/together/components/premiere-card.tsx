@@ -1,7 +1,7 @@
 "use client"
 
 import { useState } from "react"
-import { HeadphonesIcon, LockIcon } from "@hugeicons/core-free-icons"
+import { LockIcon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 import { Play } from "@/components/animate-ui/icons/hugeicons/play"
 import { ConfirmDialog } from "@/components/confirm-dialog"
@@ -11,6 +11,7 @@ import { Waveform } from "@/features/chat/components/waveform"
 import { formatDuration, formatNameList } from "@/features/chat/lib/format"
 import type { ChatMessage, Premiere } from "@/features/chat/types"
 import { cn } from "@/lib/utils"
+import { TogetherIcon } from "./together-icon"
 import { useTogether } from "./together-provider"
 
 const firstName = (name: string) => name.split(" ")[0]
@@ -40,7 +41,7 @@ export function PremiereCard({ message, isOwn }: PremiereCardProps) {
       <div className="flex items-center gap-2.5">
         {/* Un petit orbe fermé : la voix est là, elle attend son signal. */}
         <span className="relative grid size-10 shrink-0 place-items-center rounded-full bg-voice text-voice-foreground shadow-md shadow-voice/30 simple:size-12">
-          <HugeiconsIcon icon={HeadphonesIcon} size={18} strokeWidth={2} aria-hidden />
+          <TogetherIcon size={18} />
           <span className="absolute -right-0.5 -bottom-0.5 grid size-4.5 place-items-center rounded-full bg-background text-voice ring-2 ring-background">
             <HugeiconsIcon icon={LockIcon} size={10} strokeWidth={2.6} aria-hidden />
           </span>

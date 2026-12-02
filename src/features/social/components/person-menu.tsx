@@ -20,9 +20,10 @@ interface PersonMenuProps {
 }
 
 /**
- * Le « … » d'un ami : le bloquer ou le débloquer, le retirer de ses amis.
- * Bloquer et retirer se confirment (on ne coupe pas un lien d'un clic
- * égaré) ; débloquer est immédiat, cela ne fait que rétablir.
+ * Le « … » d'un ami dans la liste : bloquer / débloquer, et éventuellement
+ * le retirer. Plusieurs actions → un menu. En conversation, préférer
+ * `BlockPersonButton` (icône directe).
+ * Bloquer et retirer se confirment ; débloquer est immédiat.
  */
 export function PersonMenu({ name, isBlocked, onRemoveFriend, onSetBlocked, triggerClassName }: PersonMenuProps) {
   const [confirming, setConfirming] = useState<"remove" | "block" | null>(null)
