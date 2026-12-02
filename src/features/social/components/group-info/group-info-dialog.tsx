@@ -10,12 +10,13 @@ import { InvitePanel } from "@/features/invites/components/invite-panel"
 import { getErrorMessage } from "@/lib/api"
 import { cn } from "@/lib/utils"
 import { useGroupDetails } from "../../hooks/use-group-details"
-import { canAddMembers, roleIn } from "../../lib/group-rights"
+import { canAddMembers, canStartCall, roleIn } from "../../lib/group-rights"
 import { PhotoError } from "../../lib/group-photo"
 import type { GroupSummary } from "../../types"
 import { GroupIdentity } from "./group-identity"
 import { MemberList } from "./group-members"
 import { GroupCountdownCard, GroupLifetimeRow, GroupLifetimeView } from "./group-lifetime"
+import { GroupScheduledCall, ScheduleCallView } from "./group-scheduled-call"
 import { GroupLockedBanner, GroupLockRow } from "./group-lock"
 import { GroupVisibilityRow } from "./group-visibility"
 import { InviteFriends } from "./invite-friends"
@@ -30,7 +31,9 @@ type GroupDetails = ReturnType<typeof useGroupDetails>
 
 /** Vue affichée dans la fiche : la fiche elle-même, ou l'un de ses écrans. */
 type View =
-  | { name: "permissions" }
+  | { name: "lifetime" }
+  | { name: "call" }
+| { name: "permissions" }
   | { name: "lifetime" }
 | { name: "info" }
   | { name: "add" }
@@ -165,6 +168,8 @@ function allowedView(view: View, group: GroupSummary, userId: string): View {
     case "permissions":
     case "lifetime":
       return isOwner ? view : INFO
+    case "call":
+      return canStartCall(group, userId) ? view : INFO
     case "member":
       return isOwner && view.memberId !== userId && group.members.some((member) => member.id === view.memberId)
         ? view
@@ -228,6 +233,11 @@ function GroupInfoView({ view, group, details, currentUserId, error, run, go, ba
     case "lifetime":
       return (
         <GroupLifetimeView group={group} run={run} error={errorNotice} onChange={details.setLifetime} onBack={back} />
+      )
+
+    case "call":
+      return (
+        <ScheduleCallView group={group} run={run} error={errorNotice} onSchedule={details.scheduleCall} onBack={back} />
       )
 
     case "member": {
@@ -295,6 +305,13 @@ function GroupInfoView({ view, group, details, currentUserId, error, run, go, ba
               onEdit={isOwner ? () => go({ name: "lifetime" }) : undefined}
             />
           )}
+          {/* L'appel prévu, et son compte à rebours ; ou de quoi en prévoir un. */}
+          <GroupScheduledCall
+            group={group}
+            currentUserId={currentUserId}
+            onCancel={details.cancelScheduledCall}
+            onSchedule={() => go({ name: "call" })}
+          />
           {/* Une réponse est attendue : les demandes passent avant tout le reste. */}
           <JoinRequests
             requests={group.joinRequests}

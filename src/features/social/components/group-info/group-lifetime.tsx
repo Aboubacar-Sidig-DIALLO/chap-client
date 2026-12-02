@@ -2,7 +2,7 @@
 
 import { useId, useState } from "react"
 import { ArrowDown01Icon, HourglassIcon } from "@hugeicons/core-free-icons"
-import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react"
+import { HugeiconsIcon } from "@hugeicons/react"
 import { Reveal } from "@/components/motion/reveal"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
@@ -21,6 +21,7 @@ import { LIFETIME_PHASE_CLASS } from "../lifetime-countdown"
 import { LifetimeCustomFields } from "../lifetime-custom-fields"
 import { LIFETIME_ICONS } from "../lifetime-icons"
 import { SettingLinkRow, SettingsCard } from "./group-permissions"
+import { OptionRow } from "./option-row"
 import { type RunAction, ViewHeader } from "./shared"
 
 /** « Se dissout demain à 06:00 », ou ce qu'il advient d'un groupe qui dure. */
@@ -139,7 +140,7 @@ export function GroupLifetimeView({ group, run, error, onChange, onBack }: Group
 
       <SettingsCard label="Durée du groupe">
         {lifetimeChoices(now).map((choice) => (
-          <LifetimeRow
+          <OptionRow
             key={choice.id}
             icon={LIFETIME_ICONS[choice.id]}
             title={choice.title}
@@ -148,7 +149,7 @@ export function GroupLifetimeView({ group, run, error, onChange, onBack }: Group
             onClick={() => void save(choice.date)}
           />
         ))}
-        <LifetimeRow
+        <OptionRow
           icon={LIFETIME_ICONS.custom}
           title="Choisir le jour et l'heure"
           hint="Jusqu'à 30 jours"
@@ -180,7 +181,7 @@ export function GroupLifetimeView({ group, run, error, onChange, onBack }: Group
 
       {group.expiresAt && (
         <SettingsCard label="Garder le groupe">
-          <LifetimeRow
+          <OptionRow
             icon={LIFETIME_ICONS.forever}
             title="Garder le groupe"
             hint="Il ne se dissoudra pas"
@@ -191,43 +192,5 @@ export function GroupLifetimeView({ group, run, error, onChange, onBack }: Group
         </SettingsCard>
       )}
     </>
-  )
-}
-
-interface LifetimeRowProps extends Omit<React.ComponentProps<"button">, "title"> {
-  icon: IconSvgElement
-  title: string
-  hint: string
-  /** `neutral` : une action qui n'est pas une durée (garder le groupe). */
-  tone?: "voice" | "neutral"
-  trailing?: React.ReactNode
-}
-
-/** Une durée à choisir : son symbole, son nom, et quand le groupe se dissoudrait. */
-function LifetimeRow({ icon, title, hint, tone = "voice", trailing, className, ...props }: LifetimeRowProps) {
-  return (
-    <button
-      type="button"
-      className={cn(
-        "flex min-h-15 w-full items-center gap-3 px-3.5 py-3 text-left outline-none transition-colors hover:bg-muted/40 focus-visible:bg-muted/60 disabled:pointer-events-none disabled:opacity-50",
-        className
-      )}
-      {...props}
-    >
-      <span
-        aria-hidden
-        className={cn(
-          "grid size-9 shrink-0 place-items-center rounded-xl",
-          tone === "voice" ? "bg-voice/12 text-voice" : "bg-muted text-foreground/70"
-        )}
-      >
-        <HugeiconsIcon icon={icon} size={18} strokeWidth={2} />
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block truncate text-sm font-medium">{title}</span>
-        <span className="block truncate text-xs text-muted-foreground tabular-nums">{hint}</span>
-      </span>
-      {trailing}
-    </button>
   )
 }

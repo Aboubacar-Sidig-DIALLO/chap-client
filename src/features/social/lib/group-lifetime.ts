@@ -76,35 +76,6 @@ export function lifetimePhase(remainingMs: number): LifetimePhase {
   return "calm"
 }
 
-/**
- * Le temps qui reste, toujours arrondi vers le haut (jamais moins qu'il ne
- * reste) : « 2 j 5 h », « 4 h 5 min », puis « 12:05 » la dernière heure.
- */
-export function formatCountdown(remainingMs: number) {
-  const ms = Math.max(0, remainingMs)
-  if (ms < HOUR_MS) {
-    const seconds = Math.ceil(ms / SECOND_MS)
-    return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`
-  }
-  const minutes = Math.ceil(ms / MINUTE_MS)
-  const days = Math.floor(minutes / (24 * 60))
-  const hours = Math.floor((minutes % (24 * 60)) / 60)
-  const rest = minutes % 60
-  if (days > 0) return hours > 0 ? `${days} j ${hours} h` : `${days} j`
-  return rest > 0 ? `${hours} h ${rest} min` : `${hours} h`
-}
-
-/**
- * Dans combien de temps le compte à rebours change : à la minute tant qu'il
- * reste plus d'une heure, puis à la seconde. Rien à attendre une fois à zéro.
- */
-export function msUntilNextTick(remainingMs: number) {
-  if (remainingMs <= 0) return null
-  const step = remainingMs > HOUR_MS ? MINUTE_MS : SECOND_MS
-  // Arrondi vers le haut : il change en passant sous le multiple inférieur.
-  return Math.max((remainingMs % step || step) + 5, 50)
-}
-
 /** La raison pour laquelle le groupe ne peut pas se dissoudre à cette date, ou `null`. */
 export function lifetimeError(expiresAt: Date, now: Date): string | null {
   const lifetime = expiresAt.getTime() - now.getTime()

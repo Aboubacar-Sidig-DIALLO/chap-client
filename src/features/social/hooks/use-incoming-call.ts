@@ -39,7 +39,10 @@ export function useIncomingCall(currentUserId: string) {
     },
   })
 
-  const isInConversation = incoming !== null && pathname === conversationHref(incoming.conversation)
+  // Dans la conversation, le bandeau du direct prend le relais. Sauf pour un
+  // appel prévu : personne ne l'a encore lancé, aucun bandeau ne le montrerait.
+  const isInConversation =
+    incoming !== null && incoming.reason !== "scheduled" && pathname === conversationHref(incoming.conversation)
 
   return {
     incoming: isInConversation ? null : incoming,

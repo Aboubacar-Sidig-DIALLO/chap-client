@@ -5,7 +5,7 @@ import { Reveal } from "@/components/motion/reveal"
 import { formatDissolution, type LifetimeChoice, type LifetimeChoiceId } from "../lib/group-lifetime"
 import { LifetimeCustomFields } from "./lifetime-custom-fields"
 import { LIFETIME_ICONS } from "./lifetime-icons"
-import { LifetimeNotice } from "./lifetime-notice"
+import { TimeNotice } from "./time-notice"
 
 /** `null` : le groupe dure ; `"custom"` : jusqu'à la date choisie au calendrier. */
 export type LifetimeValue = LifetimeChoiceId | "custom" | null
@@ -83,11 +83,11 @@ export function LifetimePicker({
       </Reveal>
       {!isCustom &&
         (chosen ? (
-          <LifetimeNotice tone="ephemeral">
+          <TimeNotice tone="info">
             Il se dissoudra {formatDissolution(chosen.date, now)}, avec sa conversation et ses messages.
-          </LifetimeNotice>
+          </TimeNotice>
         ) : (
-          <LifetimeNotice tone="neutral">Le groupe dure tant que vous le gardez.</LifetimeNotice>
+          <TimeNotice tone="neutral">Le groupe dure tant que vous le gardez.</TimeNotice>
         ))}
     </fieldset>
   )

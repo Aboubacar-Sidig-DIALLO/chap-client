@@ -3,7 +3,7 @@
 import { useRef, useState } from "react"
 import { ApiError } from "@/lib/api"
 import { socialApi } from "../lib/api"
-import type { GroupPermissions, GroupSummary, GroupVisibility, PublicUser } from "../types"
+import type { GroupPermissions, GroupSummary, GroupVisibility, PublicUser, ScheduleCallInput } from "../types"
 import { useSocialEvents } from "./use-social-events"
 
 /** `missing` : le groupe n'existe plus, ou vous n'en faites plus partie. */
@@ -60,6 +60,9 @@ export function useGroupDetails(groupId: string) {
     /** Nouvelle date de dissolution, ou `null` pour garder le groupe. */
     setLifetime: (expiresAt: Date | null) =>
       apply(socialApi.setGroupLifetime(groupId, expiresAt?.toISOString() ?? null)),
+    /** Prévoit (ou reprogramme) l'appel du groupe, avec son sujet et ses détails. */
+    scheduleCall: (input: ScheduleCallInput) => apply(socialApi.scheduleGroupCall(groupId, input)),
+    cancelScheduledCall: () => apply(socialApi.cancelScheduledGroupCall(groupId)),
     acceptJoinRequest: async (userId: string) => {
       await socialApi.acceptJoinRequest(groupId, userId)
       await reload()

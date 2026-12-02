@@ -9,6 +9,7 @@ import type {
   GroupVisibility,
   JoinStatus,
   NewGroupInput,
+  ScheduleCallInput,
   SearchResult,
   UnreadConversation,
 } from "../types"
@@ -90,6 +91,14 @@ export const socialApi = {
   /** Nouvelle date de dissolution (ISO 8601), ou `null` pour garder le groupe (propriétaire). */
   setGroupLifetime: (groupId: string, expiresAt: string | null) =>
     apiFetch<GroupSummary>(`${groupPath(groupId)}/lifetime`, { method: "PUT", body: { expiresAt } }),
+
+  /** Prévoit (ou reprogramme) un appel du groupe, avec son sujet et ses détails : il sonnera chez tous à l'heure. */
+  scheduleGroupCall: (groupId: string, input: ScheduleCallInput) =>
+    apiFetch<GroupSummary>(`${groupPath(groupId)}/scheduled-call`, { method: "PUT", body: input }),
+
+  /** Annule l'appel prévu (son auteur, le propriétaire ou un administrateur). */
+  cancelScheduledGroupCall: (groupId: string) =>
+    apiFetch<GroupSummary>(`${groupPath(groupId)}/scheduled-call`, { method: "DELETE" }),
 
   /** Ce que tous les simples membres peuvent faire. */
   setGroupPermissions: (groupId: string, permissions: GroupPermissions) =>

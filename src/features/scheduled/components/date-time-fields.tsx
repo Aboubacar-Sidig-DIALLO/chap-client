@@ -9,6 +9,7 @@ import {
   withDay,
   type DateWindow,
 } from "../lib/schedule-calendar"
+import { MonthCalendar } from "./month-calendar"
 import { ScheduleDayGrid } from "./schedule-day-grid"
 import { TimeSpinner } from "./time-spinner"
 
@@ -18,7 +19,12 @@ interface DateTimeFieldsProps {
   now: Date
   /** Les dates permises (par défaut, la fenêtre d'envoi des messages programmés). */
   window?: DateWindow
-  /** Jours par ligne de la grille : 4 pour une semaine, 7 pour un mois. */
+  /**
+   * Le choix du jour : une grille de pastilles (`days`, quelques jours ou
+   * semaines) ou un vrai calendrier, mois par mois (`month`, loin à l'avance).
+   */
+  dayPicker?: "days" | "month"
+  /** Grille de pastilles : jours par ligne, 4 pour une semaine, 7 pour un mois. */
   columns?: number
   /** Noms accessibles du choix du jour et de celui de l'heure. */
   dayLabel: string
@@ -30,27 +36,36 @@ interface DateTimeFieldsProps {
 /**
  * Choisir un jour de la fenêtre, puis l'heure à la molette. Choisir un jour
  * ramène l'heure dans la fenêtre (aujourd'hui, déjà passée : le premier
- * créneau possible). Partagé par l'envoi programmé et les groupes éphémères.
+ * créneau possible). Partagé par l'envoi programmé, les groupes éphémères
+ * et les appels prévus.
  */
 export function DateTimeFields({
   value,
   onChange,
   now,
   window = SCHEDULE_WINDOW,
+  dayPicker = "days",
   columns,
   dayLabel,
   timeLabel,
   describedBy,
 }: DateTimeFieldsProps) {
+  // Choisir un jour garde l'heure, ramenée dans la fenêtre si besoin.
+  const selectDay = (day: Date) => onChange(clampToWindow(withDay(value, day), now, window))
+
   return (
     <>
-      <ScheduleDayGrid
-        days={scheduleDays(now, window)}
-        selected={value}
-        onSelect={(day) => onChange(clampToWindow(withDay(value, day), now, window))}
-        label={dayLabel}
-        columns={columns}
-      />
+      {dayPicker === "month" ? (
+        <MonthCalendar selected={value} onSelect={selectDay} now={now} window={window} label={dayLabel} />
+      ) : (
+        <ScheduleDayGrid
+          days={scheduleDays(now, window)}
+          selected={value}
+          onSelect={selectDay}
+          label={dayLabel}
+          columns={columns}
+        />
+      )}
 
       <fieldset
         aria-describedby={describedBy}

@@ -13,6 +13,7 @@ import { CreateGroupDialog, type DialogState } from "./create-group-dialog"
 import { GroupAvatar } from "./group-avatar"
 import { GroupInfoDialog } from "./group-info/group-info-dialog"
 import { LifetimeCountdown } from "./lifetime-countdown"
+import { ScheduledCallLabel } from "./scheduled-call-label"
 import { ListRow, REVEAL_ON_HOVER } from "./list-row"
 import { JoinCallLink, OngoingCallLabel } from "./ongoing-call"
 import { Section, SectionEmpty, SectionList } from "./section"
@@ -102,6 +103,9 @@ export function GroupsSection({
                       <HugeiconsIcon icon={LockIcon} size={13} strokeWidth={2} aria-hidden />
                       Verrouillé
                     </span>
+                  ) : group.scheduledCall ? (
+                    // Un appel prévu : le temps qui reste avant qu'il sonne.
+                    <ScheduledCallLabel at={group.scheduledCall.at} title={group.scheduledCall.title} />
                   ) : requests > 0 ? (
                     // Propriétaire ou administrateur : une réponse est attendue.
                     <span className="font-medium text-voice">

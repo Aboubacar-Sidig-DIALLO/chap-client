@@ -1,30 +1,35 @@
 import { Alert02Icon, HourglassIcon } from "@hugeicons/core-free-icons"
-import { HugeiconsIcon } from "@hugeicons/react"
+import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react"
 import { cn } from "@/lib/utils"
 
 const TONES = {
-  /** Le groupe dure : un rappel neutre. */
+  /** Rien d'échu : un rappel neutre. */
   neutral: { icon: null, className: "text-muted-foreground" },
-  /** Éphémère : quand il disparaîtra, dans la couleur de la voix. */
-  ephemeral: { icon: HourglassIcon, className: "bg-voice/8 text-voice" },
+  /** Une échéance à venir (dissolution, appel prévu), dans la couleur de la voix. */
+  info: { icon: HourglassIcon, className: "bg-voice/8 text-voice" },
   /** Une date qui ne convient pas. */
   problem: { icon: Alert02Icon, className: "bg-destructive/8 text-destructive" },
 } as const
 
 /**
- * Ce que le choix de durée implique, en une phrase sous le sélecteur. Lue
- * aux lecteurs d'écran quand elle change (`aria-live`).
+ * Ce qu'implique la date ou l'heure choisie, en une phrase sous le
+ * sélecteur (durée d'un groupe, appel prévu). Lue aux lecteurs d'écran
+ * quand elle change (`aria-live`).
  */
-export function LifetimeNotice({
+export function TimeNotice({
   tone,
+  icon: customIcon,
   id,
   children,
 }: {
   tone: keyof typeof TONES
+  /** Remplace l'icône du ton (ex. un téléphone pour un appel prévu). */
+  icon?: IconSvgElement
   id?: string
   children: React.ReactNode
 }) {
-  const { icon, className } = TONES[tone]
+  const { className } = TONES[tone]
+  const icon = tone === "neutral" ? null : (customIcon ?? TONES[tone].icon)
   return (
     <p
       id={id}

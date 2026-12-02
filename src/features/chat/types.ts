@@ -238,6 +238,18 @@ export interface ConversationInfo {
   role: GroupRole
   /** Groupe éphémère : sa date de dissolution (ISO 8601) ; `null` sinon. */
   expiresAt: string | null
+  /** Appel de groupe prévu : son heure, qui l'a prévu, son sujet et ses détails ; `null` sinon. */
+  scheduledCall: ConversationScheduledCall | null
+}
+
+/** Un appel de groupe prévu, tel qu'une conversation ouverte le montre. */
+export interface ConversationScheduledCall {
+  /** Date ISO 8601. */
+  at: string
+  /** Qui l'a prévu ; `null` s'il a supprimé son compte depuis. */
+  by: { id: string; name: string } | null
+  title: string | null
+  description: string | null
 }
 
 /** Pourquoi la conversation n'est pas (ou plus) accessible. */

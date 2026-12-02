@@ -17,6 +17,13 @@ export interface ScheduleSuggestion {
 const timeFormatter = new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-digit" })
 const weekdayFormatter = new Intl.DateTimeFormat("fr-FR", { weekday: "long" })
 const dayFormatter = new Intl.DateTimeFormat("fr-FR", { weekday: "short", day: "numeric", month: "short" })
+/** L'année en plus, pour une date qui n'est pas de l'année en cours. */
+const dayWithYearFormatter = new Intl.DateTimeFormat("fr-FR", {
+  weekday: "short",
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+})
 
 /** `days` jours après `now`, à `hours` h pile (heure locale). */
 function dayAt(now: Date, days: number, hours: number) {
@@ -71,12 +78,17 @@ export function formatScheduledAt(date: Date, now: Date): string {
   return formatDayAndTime(date, now)
 }
 
-/** Toujours une heure fixe : « aujourd'hui à 20:00 », « demain à 09:00 », « samedi à 09:00 »… */
+/**
+ * Toujours une heure fixe : « aujourd'hui à 20:00 », « demain à 09:00 »,
+ * « samedi à 09:00 », puis « mar. 15 déc. à 20:00 » (et l'année, si ce n'est
+ * pas celle en cours).
+ */
 export function formatDayAndTime(date: Date, now: Date): string {
   const time = timeFormatter.format(date)
   const days = calendarDaysBetween(now, date)
   if (days === 0) return `aujourd'hui à ${time}`
   if (days === 1) return `demain à ${time}`
   if (days < 6) return `${weekdayFormatter.format(date)} à ${time}`
-  return `${dayFormatter.format(date)} à ${time}`
+  const formatter = date.getFullYear() === now.getFullYear() ? dayFormatter : dayWithYearFormatter
+  return `${formatter.format(date)} à ${time}`
 }

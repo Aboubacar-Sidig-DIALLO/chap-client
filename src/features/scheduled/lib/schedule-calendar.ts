@@ -85,3 +85,42 @@ export function clampToWindow(value: Date, now: Date, window: DateWindow = SCHED
   if (value > latest) return latest
   return value
 }
+
+/** Le premier jour du mois de `date`, à minuit (heure locale). */
+export function startOfMonth(date: Date): Date {
+  return new Date(date.getFullYear(), date.getMonth(), 1)
+}
+
+/** Le premier jour du mois, `delta` mois plus tard (négatif : plus tôt). */
+export function addMonths(month: Date, delta: number): Date {
+  return new Date(month.getFullYear(), month.getMonth() + delta, 1)
+}
+
+/** `value` décalé de `days` jours, à la même heure. */
+export function addDays(value: Date, days: number): Date {
+  const date = new Date(value)
+  date.setDate(date.getDate() + days)
+  return date
+}
+
+/**
+ * Les cases d'un mois pour un calendrier qui commence le lundi : `null` pour
+ * les cases vides avant le 1er, puis chaque jour à minuit.
+ */
+export function monthGrid(month: Date): (Date | null)[] {
+  const year = month.getFullYear()
+  const index = month.getMonth()
+  const leading = (new Date(year, index, 1).getDay() + 6) % 7
+  const dayCount = new Date(year, index + 1, 0).getDate()
+  return [
+    ...Array.from({ length: leading }, () => null),
+    ...Array.from({ length: dayCount }, (_, day) => new Date(year, index, day + 1)),
+  ]
+}
+
+/** Il reste ce jour-là au moins un instant dans la fenêtre : on peut le choisir. */
+export function isDayInWindow(day: Date, now: Date, window: DateWindow): boolean {
+  const start = new Date(day.getFullYear(), day.getMonth(), day.getDate())
+  const end = addDays(start, 1)
+  return end.getTime() > now.getTime() + window.minMs && start.getTime() <= now.getTime() + window.maxMs
+}

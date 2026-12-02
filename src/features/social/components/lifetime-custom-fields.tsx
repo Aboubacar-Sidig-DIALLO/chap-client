@@ -3,7 +3,7 @@
 import { useId } from "react"
 import { DateTimeFields } from "@/features/scheduled/components/date-time-fields"
 import { formatDissolution, GROUP_LIFETIME_WINDOW, lifetimeError } from "../lib/group-lifetime"
-import { LifetimeNotice } from "./lifetime-notice"
+import { TimeNotice } from "./time-notice"
 
 interface LifetimeCustomFieldsProps {
   value: Date
@@ -32,9 +32,9 @@ export function LifetimeCustomFields({ value, onChange, now }: LifetimeCustomFie
         timeLabel="Heure de fin du groupe"
         describedBy={summaryId}
       />
-      <LifetimeNotice id={summaryId} tone={problem ? "problem" : "ephemeral"}>
+      <TimeNotice id={summaryId} tone={problem ? "problem" : "info"}>
         {problem ?? `Il se dissoudra ${formatDissolution(value, now)}, avec sa conversation et ses messages.`}
-      </LifetimeNotice>
+      </TimeNotice>
     </div>
   )
 }

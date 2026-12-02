@@ -25,6 +25,24 @@ export function canAddMembers(role: GroupRole | null) {
   return role === "owner" || role === "admin"
 }
 
+/**
+ * Lancer (ou prévoir) un appel : le propriétaire et ses administrateurs
+ * toujours ; un simple membre si ni le groupe ni ses restrictions ne le lui
+ * interdisent. Personne tant que le groupe est verrouillé.
+ */
+export function canStartCall(group: GroupSummary, userId: string) {
+  const member = group.members.find((item) => item.id === userId)
+  if (!member || group.lockedAt) return false
+  if (member.role !== "member") return true
+  return group.permissions.call && member.permissions.call
+}
+
+/** Annuler l'appel prévu : son auteur, le propriétaire ou un administrateur. */
+export function canCancelScheduledCall(group: GroupSummary, userId: string) {
+  const role = roleIn(group, userId)
+  return role === "owner" || role === "admin" || group.scheduledCall?.by?.id === userId
+}
+
 export const ROLE_LABELS: Record<Exclude<GroupRole, "member">, string> = {
   owner: "Propriétaire",
   admin: "Admin",

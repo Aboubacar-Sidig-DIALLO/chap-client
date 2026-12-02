@@ -93,12 +93,21 @@ function Ringing({ call, onDismiss }: { call: IncomingCall; onDismiss: () => voi
         <span className="text-xs font-semibold">{getInitials(by.name)}</span>
       </VoiceHalo>
       <p className="min-w-0 flex-1 text-sm">
-        <span className="block truncate">
-          <strong className="font-semibold">{firstName}</strong>
-          {isDirect ? " vous appelle" : reason === "invited" ? " vous invite au direct" : " lance un appel"}
-        </span>
+        {reason === "scheduled" ? (
+          // L'appel prévu : c'est l'heure, pour tout le groupe.
+          <span className="block truncate font-semibold">
+            {call.title ? `C'est l'heure : ${call.title}` : "C'est l'heure de l'appel"}
+          </span>
+        ) : (
+          <span className="block truncate">
+            <strong className="font-semibold">{firstName}</strong>
+            {isDirect ? " vous appelle" : reason === "invited" ? " vous invite au direct" : " lance un appel"}
+          </span>
+        )}
         {conversation.type === "group" && (
-          <span className="block truncate text-xs text-muted-foreground">dans « {conversation.groupName} »</span>
+          <span className="block truncate text-xs text-muted-foreground">
+            dans « {conversation.groupName} »{reason === "scheduled" && ` · prévu par ${firstName}`}
+          </span>
         )}
       </p>
       {isDirect ? (

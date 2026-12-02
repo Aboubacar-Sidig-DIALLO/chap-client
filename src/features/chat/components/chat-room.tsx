@@ -9,6 +9,7 @@ import { CallProvider } from "@/features/call/components/call-provider"
 import { CallStage } from "@/features/call/components/call-stage"
 import { GuestInviteDialog } from "@/features/call-guests/components/guest-invite-dialog"
 import { LiveBanner } from "@/features/call/components/live-banner"
+import { ScheduledCallBanner } from "@/features/call/components/scheduled-call-banner"
 import { LiveButton } from "@/features/call/components/live-button"
 import { GroupInfoDialog } from "@/features/social/components/group-info/group-info-dialog"
 import { ScheduleProvider } from "@/features/scheduled/components/schedule-provider"
@@ -246,6 +247,14 @@ export function ChatRoom({
                       OK
                     </button>
                   </div>
+                )}
+                {conversation.type === "group" && (
+                  <ScheduledCallBanner
+                    groupId={conversation.groupId}
+                    scheduledCall={conversationInfo?.scheduledCall ?? null}
+                    // Son auteur, ou un modérateur (propriétaire, administrateurs) : le serveur revérifie.
+                    canCancel={rights.moderate || conversationInfo?.scheduledCall?.by?.id === currentUser.id}
+                  />
                 )}
                 <LiveBanner />
 

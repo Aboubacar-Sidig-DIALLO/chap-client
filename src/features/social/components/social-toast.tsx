@@ -9,7 +9,9 @@ import { Button, buttonVariants } from "@/components/ui/button"
 import { ROUTES } from "@/features/auth/lib/routes"
 import { UserAvatar } from "@/features/chat/components/user-avatar"
 import type { AnnouncedNotice, HomeNotice } from "../hooks/use-social"
+import { useNow } from "../hooks/use-now"
 import { conversationHref } from "../lib/conversation"
+import { formatCallTime } from "../lib/scheduled-call"
 import type { PublicUser } from "../types"
 
 /** Assez long pour lire et agir, assez court pour ne pas encombrer. */
@@ -96,7 +98,26 @@ function NoticeText({ notice }: { notice: HomeNotice }) {
           {name} a supprimé le groupe « {notice.group.name} »
         </>
       )
+    case "group-call-scheduled":
+      return (
+        <>
+          {name} prévoit {notice.title ? `« ${notice.title} »` : "un appel"} dans « {notice.group.name} »{" "}
+          <CallTime at={notice.at} />
+        </>
+      )
+    case "group-call-cancelled":
+      return (
+        <>
+          {name} a annulé l&apos;appel prévu dans « {notice.group.name} »
+        </>
+      )
   }
+}
+
+/** « aujourd'hui à 20:00 » : l'heure de l'appel, dans le fuseau de l'appareil. */
+function CallTime({ at }: { at: string }) {
+  const now = useNow()
+  return <time dateTime={at}>{formatCallTime(new Date(at), new Date(now))}</time>
 }
 
 /** La conversation à ouvrir depuis l'annonce, s'il y en a une. */
@@ -108,6 +129,8 @@ function noticeHref(notice: HomeNotice) {
       return notice.group ? ROUTES.group(notice.group.id) : ROUTES.friend(notice.user.id)
     case "group-join-accepted":
     case "group-locked":
+    case "group-call-scheduled":
+    case "group-call-cancelled":
       return ROUTES.group(notice.group.id)
     default:
       return null

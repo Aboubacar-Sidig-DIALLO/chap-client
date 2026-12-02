@@ -8,7 +8,8 @@ import { cn } from "@/lib/utils"
 import { formatScheduledAt, scheduleSuggestions, type SuggestionId } from "../lib/schedule-time"
 import { ScheduleCustomDisclosure } from "./schedule-custom-disclosure"
 
-const SUGGESTION_ICONS: Record<SuggestionId, IconSvgElement> = {
+/** Le symbole de chaque créneau en un geste (envoi programmé, appel prévu). */
+export const SUGGESTION_ICONS: Record<SuggestionId, IconSvgElement> = {
   "in-an-hour": Clock01Icon,
   tonight: Moon02Icon,
   "tomorrow-morning": SunriseIcon,

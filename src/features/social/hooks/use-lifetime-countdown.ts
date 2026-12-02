@@ -1,7 +1,8 @@
 "use client"
 
 import { useRemainingTime } from "@/features/chat/hooks/use-remaining-time"
-import { formatCountdown, formatDissolution, lifetimePhase, msUntilNextTick } from "../lib/group-lifetime"
+import { formatCountdown, msUntilNextTick } from "../lib/countdown"
+import { formatDissolution, lifetimePhase } from "../lib/group-lifetime"
 
 /**
  * Le compte à rebours d'un groupe éphémère jusqu'à `expiresAt` (ISO 8601) :
