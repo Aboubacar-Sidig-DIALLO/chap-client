@@ -1,4 +1,5 @@
-import { apiFetch } from "@/lib/api"
+import type { TrustedDevice } from "@/features/auth/lib/known-device-client"
+import { ApiError, apiFetch } from "@/lib/api"
 import { authClient } from "@/lib/auth-client"
 import type {
   AdminRole,
@@ -63,6 +64,16 @@ async function unwrap<T>(request: Promise<AuthClientResult<T>>): Promise<T> {
   return data
 }
 
+/** Appel à l'API Nest d'administration, ou une `AdminActionError` lisible. */
+async function adminRequest<T>(path: string, init?: Parameters<typeof apiFetch>[1]): Promise<T> {
+  try {
+    return await apiFetch<T>(path, init)
+  } catch (error) {
+    const status = error instanceof ApiError ? error.status : 0
+    throw new AdminActionError(status === 401 || status === 403 ? FORBIDDEN : FALLBACK)
+  }
+}
+
 /** Durées de suspension proposées ; `null` : définitive. */
 export const BAN_DURATIONS = [
   { label: "1 jour", seconds: 24 * 60 * 60 },
@@ -125,6 +136,21 @@ export const adminApi = {
   revokeSession: (sessionToken: string) => unwrap(authClient.admin.revokeUserSession({ sessionToken })),
 
   revokeAllSessions: (userId: string) => unwrap(authClient.admin.revokeUserSessions({ userId })),
+
+  /** Ses appareils de confiance : ceux où son adresse seule suffit pour se connecter. */
+  listTrustedDevices: (userId: string) =>
+    adminRequest<TrustedDevice[]>(`/admin/users/${encodeURIComponent(userId)}/trusted-devices`),
+
+  /** Le mot de passe y sera de nouveau demandé ; ses sessions restent ouvertes. */
+  forgetTrustedDevice: (userId: string, deviceId: string) =>
+    adminRequest<void>(
+      `/admin/users/${encodeURIComponent(userId)}/trusted-devices/${encodeURIComponent(deviceId)}`,
+      { method: "DELETE" }
+    ),
+
+  /** Compte compromis : plus aucun appareil ne se connecte par l'adresse seule. */
+  forgetAllTrustedDevices: (userId: string) =>
+    adminRequest<void>(`/admin/users/${encodeURIComponent(userId)}/trusted-devices`, { method: "DELETE" }),
 
   /** Ouvre une session « en tant que » cet utilisateur (30 min au plus). */
   impersonate: (userId: string) => unwrap(authClient.admin.impersonateUser({ userId })),

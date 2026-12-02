@@ -13,6 +13,7 @@ import { AuthShell } from "./auth-shell"
 import { usePasskeySignIn } from "../hooks/use-passkey-sign-in"
 import { SignInAlternatives } from "./sign-in-alternatives"
 import { SignInMethods } from "./sign-in-methods"
+import { EmailCodeStep } from "./email-code-step"
 import { SignUpForm } from "./sign-up-form"
 
 export type AuthMode = "sign-up" | "sign-in"
@@ -20,7 +21,7 @@ export type AuthMode = "sign-up" | "sign-in"
 const COPY = {
   "sign-up": {
     title: "Ici, on se parle.",
-    description: "Un nom, une adresse email, un mot de passe : vous êtes connecté dans la foulée.",
+    description: "Un nom, une adresse email, un mot de passe, puis un code pour confirmer l'adresse.",
     footer: { text: "Déjà un compte ?", link: "Se connecter", href: ROUTES.signIn },
   },
   "sign-in": {
@@ -87,6 +88,11 @@ function AuthContent({ mode }: { mode: AuthMode }) {
         <span className="sr-only">Connexion…</span>
       </div>
     )
+  }
+
+  // Clé d'accès juste, adresse à vérifier : le code reçu par email ouvre la session.
+  if (passkey.needsCode) {
+    return <EmailCodeStep email={null} purpose="verify-email" next={next} onBack={passkey.dismissCode} />
   }
 
   return (

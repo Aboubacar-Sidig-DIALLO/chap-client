@@ -12,6 +12,12 @@ import { isPasskeyCancellation, isPasskeySupported } from "../lib/passkeys"
  */
 const MEANINGFUL_CODES = new Set(["PASSKEY_NOT_FOUND", "PASSKEY_NOT_ALLOWED", "BANNED_USER", "AUTHENTICATION_FAILED"])
 
+/**
+ * Clé juste, mais adresse du compte pas encore vérifiée : le serveur vient
+ * d'y envoyer un code, à saisir pour ouvrir la session.
+ */
+const EMAIL_NOT_VERIFIED = "EMAIL_NOT_VERIFIED"
+
 /** Prise en charge des clés d'accès, connue seulement côté navigateur. */
 function usePasskeySupport() {
   return useSyncExternalStore(
@@ -32,6 +38,7 @@ export function usePasskeySignIn(enabled = true) {
   const isSupported = usePasskeySupport() && enabled
   const [isPending, setIsPending] = useState(false)
   const [error, setError] = useState<AuthError | null>(null)
+  const [needsCode, setNeedsCode] = useState(false)
 
   useEffect(() => {
     if (!isSupported) return
@@ -41,7 +48,9 @@ export function usePasskeySignIn(enabled = true) {
       if (!canAutofill || isCancelled) return
       const { error: autofillError } = await authClient.signIn.passkey({ autoFill: true })
       const code = (autofillError as AuthError | null)?.code
-      if (!isCancelled && code && MEANINGFUL_CODES.has(code)) setError({ code })
+      if (isCancelled || !code) return
+      if (code === EMAIL_NOT_VERIFIED) setNeedsCode(true)
+      else if (MEANINGFUL_CODES.has(code)) setError({ code })
     }
     void offerInAutofill()
     return () => {
@@ -60,8 +69,9 @@ export function usePasskeySignIn(enabled = true) {
     const { error: signInError } = await authClient.signIn.passkey()
     // Succès : l'attente dure jusqu'à la redirection.
     if (!signInError) return
-    if (!isPasskeyCancellation(signInError)) setError(signInError)
     setIsPending(false)
+    if ((signInError as AuthError).code === EMAIL_NOT_VERIFIED) return setNeedsCode(true)
+    if (!isPasskeyCancellation(signInError)) setError(signInError)
   }
 
   return {
@@ -70,6 +80,9 @@ export function usePasskeySignIn(enabled = true) {
     isPending,
     error,
     signIn,
+    /** Un code envoyé par email doit vérifier l'adresse avant d'ouvrir la session. */
+    needsCode,
+    dismissCode: () => setNeedsCode(false),
   }
 }
 

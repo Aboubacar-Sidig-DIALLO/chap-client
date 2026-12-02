@@ -101,7 +101,6 @@
     }
   }
 
-
   /* Sablier de la dernière minute : il bascule, comme retourné. */
   --animate-hourglass: hourglass 2s cubic-bezier(0.65, 0, 0.35, 1) infinite;
 
@@ -138,6 +137,42 @@
     }
     50% {
       scale: 1 1;
+    }
+  }
+  @keyframes ui-col-in {
+  from {
+    max-width: 0;
+    opacity: 0;
+    }
+  to {
+    max-width: 1em;
+    opacity: 1;
+    }
+  }
+  @keyframes ui-col-out {
+  from {
+    max-width: 1em;
+    opacity: 1;
+    }
+  to {
+    max-width: 0;
+    opacity: 0;
+    }
+  }
+  @keyframes ui-blink {
+  0%, 100% {
+    opacity: 1;
+    }
+  50% {
+    opacity: 0;
+    }
+  }
+  @keyframes ui-sheen {
+  from {
+    mask-position: 150% 0;
+    }
+  to {
+    mask-position: -50% 0;
     }
   }
 }

@@ -21,6 +21,7 @@ import { BanUserDialog } from "./ban-user-dialog"
 import type { UserAction } from "./user-actions-menu"
 import { UserFormDialog } from "./user-form-dialog"
 import { UserSessionsDialog } from "./user-sessions-dialog"
+import { UserTrustedDevicesDialog } from "./user-trusted-devices-dialog"
 import { UsersList, UsersListSkeleton } from "./users-list"
 import { Pagination, StatsFilters, UsersToolbar } from "./users-toolbar"
 
@@ -230,6 +231,8 @@ function ActionDialog({ dialog, open, onOpenChange, run, onImpersonate, onDone }
       )
     case "sessions":
       return <UserSessionsDialog {...dialogProps} user={user} onRevoked={onDone} />
+    case "trusted-devices":
+      return <UserTrustedDevicesDialog {...dialogProps} user={user} onForgotten={onDone} />
     case "role":
       return user.role === "admin" ? (
         <ConfirmDialog

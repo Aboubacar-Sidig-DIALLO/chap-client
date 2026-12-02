@@ -1,11 +1,15 @@
 "use client"
 
+import Link from "next/link"
+import { AutoHeight } from "@/components/motion/auto-height"
+import { Swap } from "@/components/motion/swap"
 import { useSignUpForm } from "../hooks/use-sign-up-form"
 import { NEW_PASSWORD_HINT } from "../lib/password"
-import { normalizeEmail } from "../lib/validation"
+import { authHref, ROUTES } from "../lib/routes"
 import { AuthErrorMessage } from "./auth-error"
 import { EmailInput, NameInput } from "./auth-fields"
 import { AuthSubmitButton } from "./auth-submit-button"
+import { EmailCodeStep } from "./email-code-step"
 import { PasswordField } from "./password-field"
 
 const ERROR_ID = "sign-up-error"
@@ -17,9 +21,9 @@ interface SignUpFormProps {
 }
 
 /**
- * Inscription : nom ou pseudo, adresse email et mot de passe. Le compte
- * créé, on est connecté aussitôt, et cet appareil devient de confiance :
- * l'adresse seule y suffira pour revenir.
+ * Inscription : nom ou pseudo, adresse email et mot de passe, puis le code
+ * reçu par email pour confirmer l'adresse. On est alors connecté ; cet
+ * appareil n'est pas de confiance (on peut le demander à la connexion).
  */
 export function SignUpForm({ initialEmail = "", next }: SignUpFormProps) {
   const form = useSignUpForm(initialEmail)
@@ -31,34 +35,59 @@ export function SignUpForm({ initialEmail = "", next }: SignUpFormProps) {
   }
 
   return (
-    <form onSubmit={handleSubmit} noValidate className="flex w-full flex-col gap-4 text-left">
-      <NameInput autoFocus value={form.fields.name} onChange={form.setName} />
-      <EmailInput
-        value={form.fields.email}
-        onChange={form.setEmail}
-        autoComplete="email"
-        enterKeyHint="next"
-        aria-describedby={describedBy}
-      />
-      <PasswordField
-        label="Mot de passe"
-        required
-        value={form.fields.password}
-        onChange={form.setPassword}
-        autoComplete="new-password"
-        enterKeyHint="go"
-        hint={NEW_PASSWORD_HINT}
-        aria-describedby={describedBy}
-      />
+    <AutoHeight>
+      <Swap swapKey={form.step}>
+        {form.step === "code" ? (
+          <EmailCodeStep
+            email={form.cleanEmail}
+            purpose="sign-up"
+            next={next}
+            onBack={form.backToForm}
+            footnote={
+              <>
+                Cette adresse a déjà un compte ? Aucun code n&apos;arrivera :{" "}
+                <Link
+                  href={authHref(ROUTES.signIn, { email: form.cleanEmail, next })}
+                  className="font-medium text-foreground underline-offset-4 hover:underline"
+                >
+                  connectez-vous
+                </Link>
+                .
+              </>
+            }
+          />
+        ) : (
+          <form onSubmit={handleSubmit} noValidate className="flex w-full flex-col gap-4 text-left">
+            <NameInput autoFocus value={form.fields.name} onChange={form.setName} />
+            <EmailInput
+              value={form.fields.email}
+              onChange={form.setEmail}
+              autoComplete="email"
+              enterKeyHint="next"
+              aria-describedby={describedBy}
+            />
+            <PasswordField
+              label="Mot de passe"
+              required
+              value={form.fields.password}
+              onChange={form.setPassword}
+              autoComplete="new-password"
+              enterKeyHint="go"
+              hint={NEW_PASSWORD_HINT}
+              aria-describedby={describedBy}
+            />
 
-      <AuthErrorMessage id={ERROR_ID} error={form.error} email={normalizeEmail(form.fields.email)} next={next} />
+            <AuthErrorMessage id={ERROR_ID} error={form.error} email={form.cleanEmail} next={next} />
 
-      <AuthSubmitButton
-        isPending={form.isSubmitting}
-        isDisabled={!form.isComplete}
-        label="Créer mon compte"
-        pendingLabel="Création du compte…"
-      />
-    </form>
+            <AuthSubmitButton
+              isPending={form.isSubmitting}
+              isDisabled={!form.isComplete}
+              label="Créer mon compte"
+              pendingLabel="Création du compte…"
+            />
+          </form>
+        )}
+      </Swap>
+    </AutoHeight>
   )
 }

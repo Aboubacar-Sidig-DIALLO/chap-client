@@ -13,7 +13,13 @@ const MESSAGES: Record<string, string> = {
   /** Inscription (Better Auth) : l'adresse a déjà un compte. */
   USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL: "Un compte existe déjà avec cette adresse.",
   EMAIL_UNCHANGED: "C'est déjà l'adresse de votre compte.",
-  EMAIL_MISMATCH: "Ce n'est pas l'adresse de votre compte.",
+  /** Code reçu par email (`sse/src/auth/sign-in-code/`). */
+  SIGN_IN_CODE_INVALID: "Ce n'est pas le bon code. Vérifiez-le, ou demandez-en un nouveau.",
+  SIGN_IN_CODE_EXPIRED: "Cette demande a expiré. Reconnectez-vous pour recevoir un nouveau code.",
+  SIGN_IN_CODE_TOO_MANY_ATTEMPTS: "Trop d'essais. Reconnectez-vous pour recevoir un nouveau code.",
+  SIGN_IN_CODE_RESEND_TOO_SOON: "Un code vient de partir : patientez un instant avant d'en redemander un.",
+  /** Action sensible sur un compte sans mot de passe. */
+  PASSWORD_SETUP_REQUIRED: "Créez d'abord un mot de passe pour votre compte (section « Mot de passe »).",
   /** Connexion : adresse inconnue ou mot de passe faux (sans distinction). */
   INVALID_EMAIL_OR_PASSWORD: "Adresse ou mot de passe incorrect.",
   INVALID_PASSWORD: "Mot de passe incorrect.",
@@ -44,6 +50,7 @@ const MESSAGES: Record<string, string> = {
   /** Appareils connectés. */
   DEVICES_NOT_ALLOWED: "Seul le titulaire du compte peut déconnecter ses appareils.",
   DEVICE_IS_CURRENT: "C'est cet appareil : utilisez « Se déconnecter ».",
+  KNOWN_DEVICES_NOT_ALLOWED: "Seul le titulaire du compte gère ses appareils de confiance.",
 }
 
 /** Erreur d'un formulaire : du serveur (traduite à l'affichage) ou de saisie (déjà en clair). */

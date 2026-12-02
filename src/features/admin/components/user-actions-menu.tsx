@@ -6,6 +6,7 @@ import {
   Login03Icon,
   MoreHorizontalIcon,
   ResetPasswordIcon,
+  SecurityCheckIcon,
   UserBlock01Icon,
   UserEdit01Icon,
   UserIcon,
@@ -18,7 +19,16 @@ import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@/compo
 import type { AdminUser } from "../types"
 
 /** Ce qu'un administrateur peut faire sur un compte. */
-export type UserAction = "edit" | "role" | "password" | "sessions" | "impersonate" | "ban" | "unban" | "delete"
+export type UserAction =
+  | "edit"
+  | "role"
+  | "password"
+  | "sessions"
+  | "trusted-devices"
+  | "impersonate"
+  | "ban"
+  | "unban"
+  | "delete"
 
 interface UserActionsMenuProps {
   user: AdminUser
@@ -56,6 +66,10 @@ export function UserActionsMenu({ user, isSelf, onAction }: UserActionsMenuProps
         <MenuItem onClick={act("sessions")}>
           <HugeiconsIcon icon={ComputerPhoneSyncIcon} strokeWidth={2} />
           Voir les sessions
+        </MenuItem>
+        <MenuItem onClick={act("trusted-devices")}>
+          <HugeiconsIcon icon={SecurityCheckIcon} strokeWidth={2} />
+          Appareils de confiance
         </MenuItem>
         {!isSelf && (
           <>

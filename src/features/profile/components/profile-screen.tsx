@@ -22,6 +22,8 @@ import { EmailField } from "./email-field"
 import { NameField } from "./name-field"
 import { PasskeySettings } from "./passkey-settings"
 import { PasswordSettings } from "./password-settings"
+import { PASSWORD_SETTINGS_ANCHOR } from "./password-setup-notice"
+import { TRUSTED_DEVICES_ANCHOR, TrustedDevices } from "./trusted-devices"
 import { VoiceSettings } from "./voice-settings"
 import { usePasswordStatus } from "../hooks/use-password-status"
 
@@ -57,12 +59,14 @@ export function ProfileScreen({ user }: { user: SessionUser }) {
           {/* Identité : le nom (ce que voient vos amis) et l'adresse (jamais montrée), modifiables sur place. */}
           <section aria-label="Identité" className="divide-y overflow-hidden rounded-3xl border bg-card">
             <NameField user={user} />
-            <EmailField currentEmail={user.email} hasPassword={hasPassword === true} />
+            <EmailField currentEmail={user.email} hasPassword={hasPassword} />
           </section>
 
-          <Section title="Mot de passe">
-            <PasswordSettings hasPassword={hasPassword} onPasswordSet={markSet} />
-          </Section>
+          <div id={PASSWORD_SETTINGS_ANCHOR} className="scroll-mt-6">
+            <Section title="Mot de passe">
+              <PasswordSettings hasPassword={hasPassword} onPasswordSet={markSet} />
+            </Section>
+          </div>
 
           <Section title="Clés d'accès">
             <PasskeySettings user={user} />
@@ -71,6 +75,13 @@ export function ProfileScreen({ user }: { user: SessionUser }) {
           <Section title="Appareils connectés">
             <ConnectedDevices />
           </Section>
+
+          {/* Atteint depuis l'email d'alerte de connexion. */}
+          <div id={TRUSTED_DEVICES_ANCHOR} className="scroll-mt-6">
+            <Section title="Appareils de confiance">
+              <TrustedDevices />
+            </Section>
+          </div>
         </div>
 
         <div className={COLUMN_CLASS}>
@@ -113,7 +124,7 @@ export function ProfileScreen({ user }: { user: SessionUser }) {
                 <HugeiconsIcon icon={Logout01Icon} size={18} strokeWidth={2} aria-hidden />
                 Se déconnecter
               </Button>
-              <DeleteAccountDialog email={user.email} hasPassword={hasPassword === true} />
+              <DeleteAccountDialog hasPassword={hasPassword} />
             </div>
             <p className="px-1 text-sm text-muted-foreground">
               Vos messages, photos et fichiers ne sont jamais conservés : ils disparaissent d&apos;eux-mêmes une

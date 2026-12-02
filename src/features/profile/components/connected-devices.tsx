@@ -1,7 +1,13 @@
 "use client"
 
 import { useState } from "react"
-import { ComputerIcon, Logout01Icon, SmartPhone01Icon, Tablet01Icon } from "@hugeicons/core-free-icons"
+import {
+  ComputerIcon,
+  Logout01Icon,
+  SecurityCheckIcon,
+  SmartPhone01Icon,
+  Tablet01Icon,
+} from "@hugeicons/core-free-icons"
 import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react"
 import { AnimatedItem, AnimatedItems } from "@/components/motion/animated-list"
 import { AutoHeight } from "@/components/motion/auto-height"
@@ -101,7 +107,9 @@ export function ConnectedDevices() {
         }
         description={
           pending?.type === "one"
-            ? "Ses messages et ses notifications s'arrêtent aussitôt. Il ne sera plus un appareil de confiance : pour revenir, il faudra votre mot de passe."
+            ? pending.device.isTrusted
+              ? "Ses messages et ses notifications s'arrêtent aussitôt. Il cesse aussi d'être de confiance : pour revenir, il faudra votre mot de passe."
+              : "Ses messages et ses notifications s'arrêtent aussitôt. Pour revenir, il faudra se reconnecter."
             : `Les ${pending?.count ?? 0} autres appareils sont déconnectés et ne sont plus de confiance : pour revenir, il leur faudra votre mot de passe. Celui-ci reste connecté.`
         }
         confirmLabel="Déconnecter"
@@ -139,6 +147,12 @@ function DeviceRow({ device, activity, onRevoke }: DeviceRowProps) {
       <div className="min-w-0 flex-1">
         <p className="flex items-center gap-2 text-sm font-medium">
           <span className="truncate">{device.label}</span>
+          {device.isTrusted && (
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
+              <HugeiconsIcon icon={SecurityCheckIcon} size={12} strokeWidth={2} aria-hidden />
+              De confiance
+            </span>
+          )}
         </p>
         <p className="truncate text-xs text-muted-foreground first-letter:uppercase">{activity}</p>
       </div>

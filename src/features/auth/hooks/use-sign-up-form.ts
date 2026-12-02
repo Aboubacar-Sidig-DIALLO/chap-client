@@ -8,8 +8,12 @@ import { isValidEmail, normalizeEmail, normalizeName } from "../lib/validation"
 
 /**
  * État et envoi du formulaire d'inscription : nom, email et mot de passe.
- * Le compte créé, la session est ouverte aussitôt (côté serveur) ; la page
- * redirige d'elle-même dès que `useSession` la voit.
+ * Le compte créé, un code part à l'adresse (`step: "code"`) ; une fois
+ * saisi, la session s'ouvre, et la page redirige d'elle-même dès que
+ * `useSession` la voit.
+ *
+ * Le serveur répond de la même façon si l'adresse a déjà un compte (il ne le
+ * révèle pas) : son titulaire en est prévenu par email, et aucun code n'arrive.
  */
 export function useSignUpForm(initialEmail: string) {
   const [name, setName] = useState("")
@@ -17,8 +21,10 @@ export function useSignUpForm(initialEmail: string) {
   const [password, setPassword] = useState("")
   const [error, setError] = useState<FormIssue | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [step, setStep] = useState<"form" | "code">("form")
 
   const isComplete = name.trim() !== "" && email.trim() !== "" && password !== ""
+  const cleanEmail = normalizeEmail(email)
 
   function edit(setter: (value: string) => void) {
     return (value: string) => {
@@ -29,7 +35,7 @@ export function useSignUpForm(initialEmail: string) {
 
   /** Problème de saisie, vérifié avant d'appeler le serveur (qui vérifie aussi). */
   function inputProblem(): FormIssue | null {
-    if (!isValidEmail(normalizeEmail(email))) return { code: "INVALID_EMAIL" }
+    if (!isValidEmail(cleanEmail)) return { code: "INVALID_EMAIL" }
     const problem = passwordProblem(password)
     return problem ? { message: `Mot de passe : ${problem.toLowerCase()}` } : null
   }
@@ -43,15 +49,17 @@ export function useSignUpForm(initialEmail: string) {
     setIsSubmitting(true)
     const { error: serverError } = await authClient.signUp.email({
       name: normalizeName(name),
-      email: normalizeEmail(email),
+      email: cleanEmail,
       password,
     })
-    if (!serverError) return
-    setError(serverError)
     setIsSubmitting(false)
+    if (serverError) return setError(serverError)
+    setStep("code")
   }
 
   return {
+    step,
+    cleanEmail,
     fields: { name, email, password },
     setName: edit(setName),
     setEmail: edit(setEmail),
@@ -60,5 +68,6 @@ export function useSignUpForm(initialEmail: string) {
     isComplete,
     isSubmitting,
     submit,
+    backToForm: () => setStep("form"),
   }
 }

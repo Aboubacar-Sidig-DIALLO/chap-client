@@ -3,6 +3,7 @@ import { emailOnlyClient } from "@/features/auth/lib/email-only-client"
 import { knownDeviceClient } from "@/features/auth/lib/known-device-client"
 import { passwordClient } from "@/features/auth/lib/password-client"
 import { qrLoginClient } from "@/features/auth/lib/qr-login-client"
+import { signInCodeClient } from "@/features/auth/lib/sign-in-code-client"
 import { passkeyClient } from "@better-auth/passkey/client"
 import { adminClient, inferAdditionalFields } from "better-auth/client/plugins"
 import { createAuthClient } from "better-auth/react"
@@ -15,6 +16,8 @@ import { API_URL } from "./config"
 export const authClient = createAuthClient({
   baseURL: API_URL,
   plugins: [
+    // Code reçu par email : nouvel appareil, adresse à vérifier, inscription.
+    signInCodeClient(),
     emailOnlyClient(),
     // Connexion d'un ordinateur par QR code, confirmée sur le téléphone.
     qrLoginClient(),
@@ -22,7 +25,7 @@ export const authClient = createAuthClient({
     passkeyClient(),
     // Mes appareils connectés : la liste de ses sessions, et « Déconnecter ».
     devicesClient(),
-    // Appareils de confiance : connectés une fois avec le mot de passe, l'email y suffit.
+    // Appareils de confiance, sur demande : l'email y suffit pour revenir.
     knownDeviceClient(),
     // Mot de passe du compte : statut, et premier mot de passe d'un ancien compte.
     passwordClient(),

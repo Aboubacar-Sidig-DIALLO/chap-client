@@ -1,6 +1,6 @@
 import type { BetterAuthClientPlugin } from "better-auth/client"
 
-/** À garder synchronisé avec le serveur (`chap-api/src/auth/email-only.plugin.ts`). */
+/** À garder synchronisé avec le serveur (`sse/src/auth/email-only.plugin.ts`). */
 const SIGN_IN_PATH = "/sign-in/email-only"
 const CHANGE_EMAIL_PATH = "/change-email/email-only"
 const DELETE_ACCOUNT_PATH = "/delete-account/email-only"
@@ -10,15 +10,18 @@ interface AuthResponse {
 }
 
 /**
- * Confirme une action sensible : le mot de passe du compte, ou son adresse
- * pour un compte créé avant les mots de passe.
+ * Confirme une action sensible : le mot de passe du compte. Un compte créé
+ * avant les mots de passe en crée d'abord un (`PASSWORD_SETUP_REQUIRED`).
  */
-export type AccountConfirmation = { password: string } | { email: string }
+export interface AccountConfirmation {
+  password: string
+}
 
 /**
  * Pendant côté client du plugin serveur `emailOnly` : connexion par simple
  * adresse email (depuis un appareil de confiance), changement d'adresse et
- * suppression du compte.
+ * suppression du compte. Une adresse pas encore vérifiée répond
+ * `EMAIL_NOT_VERIFIED` : un code vient d'y être envoyé.
  *
  * Après une connexion, la session est relue pour que `useSession` voie
  * l'utilisateur connecté. Ce signal est envoyé ici explicitement : Better
@@ -38,7 +41,7 @@ export const emailOnlyClient = () =>
           onSuccess: () => $store.notify("$sessionSignal"),
         }),
       /** Nouvelle adresse du compte ; déconnecte de tous les appareils. */
-      changeEmail: (body: { newEmail: string; password?: string }) =>
+      changeEmail: (body: { newEmail: string } & AccountConfirmation) =>
         $fetch<{ email: string }>(CHANGE_EMAIL_PATH, { method: "POST", body }),
       /** Supprime le compte, après confirmation. */
       deleteAccount: (body: AccountConfirmation) =>

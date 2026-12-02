@@ -19,6 +19,8 @@ export interface ConnectedDevice {
   isCurrent: boolean
   /** L'application y est ouverte en ce moment. */
   isOnline: boolean
+  /** Appareil de confiance : l'adresse seule y suffit pour revenir. */
+  isTrusted: boolean
 }
 
 /**
@@ -31,7 +33,7 @@ export const devicesClient = () =>
     id: "devices",
     getActions: ($fetch) => ({
       listDevices: () => $fetch<ConnectedDevice[]>(LIST_PATH, { method: "GET" }),
-      /** Déconnecte un autre appareil (pour celui-ci : `signOut`). */
+      /** Déconnecte un autre appareil (pour celui-ci : `signOut`) ; s'il était de confiance, il ne l'est plus. */
       revokeDevice: (body: { id: string }) => $fetch<{ ok: true }>(REVOKE_PATH, { method: "POST", body }),
       /** Déconnecte tous les autres appareils ; celui-ci reste connecté. */
       revokeOtherDevices: () => $fetch<{ count: number }>(REVOKE_OTHERS_PATH, { method: "POST" }),

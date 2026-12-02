@@ -1,21 +1,25 @@
 "use client"
 
+import { useId } from "react"
 import { SecurityCheckIcon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
+import { AutoHeight } from "@/components/motion/auto-height"
 import { Reveal } from "@/components/motion/reveal"
+import { Swap } from "@/components/motion/swap"
+import { Switch } from "@/components/ui/switch"
 import { type PasswordReason, useSignInForm } from "../hooks/use-sign-in-form"
-import { normalizeEmail } from "../lib/validation"
 import { AuthErrorMessage } from "./auth-error"
 import { EmailInput } from "./auth-fields"
 import { AuthSubmitButton } from "./auth-submit-button"
+import { EmailCodeStep } from "./email-code-step"
 import { PasswordField } from "./password-field"
 
 const ERROR_ID = "sign-in-error"
 
 /** Pourquoi le mot de passe est demandé, dit simplement. */
 const REASON_COPY: Record<PasswordReason, string> = {
-  "new-device": "Nouvel appareil : saisissez votre mot de passe. Les prochaines fois, votre adresse suffira.",
-  "new-here": "Première connexion de ce compte sur cet appareil : saisissez votre mot de passe. Ensuite, votre adresse suffira.",
+  "new-device": "Saisissez votre mot de passe. Un code vous sera ensuite envoyé par email, pour vérifier que c'est bien vous.",
+  "new-here": "Cet appareil n'est pas de confiance pour ce compte : saisissez votre mot de passe, puis le code reçu par email.",
   admin: "Compte administrateur : saisissez votre mot de passe.",
 }
 
@@ -29,10 +33,26 @@ interface SignInFormProps {
 
 /**
  * Connexion : l'adresse seule sur un appareil de confiance ; ailleurs,
- * l'adresse et le mot de passe, une fois — l'appareil devient alors de confiance.
+ * l'adresse et le mot de passe, puis un code reçu par email — et, si on le
+ * souhaite, « Se souvenir de cet appareil » pour ne plus avoir à le faire.
  */
 export function SignInForm({ initialEmail, next, isDeviceKnown }: SignInFormProps) {
   const form = useSignInForm({ initialEmail, isDeviceKnown })
+
+  return (
+    <AutoHeight>
+      <Swap swapKey={form.codePurpose ?? "form"}>
+        {form.codePurpose ? (
+          <EmailCodeStep email={form.cleanEmail} purpose={form.codePurpose} next={next} onBack={form.backToForm} />
+        ) : (
+          <CredentialsForm form={form} next={next} />
+        )}
+      </Swap>
+    </AutoHeight>
+  )
+}
+
+function CredentialsForm({ form, next }: { form: ReturnType<typeof useSignInForm>; next: string | null }) {
   const reason = form.passwordReason
   const describedBy = form.error ? ERROR_ID : undefined
 
@@ -71,9 +91,12 @@ export function SignInForm({ initialEmail, next, isDeviceKnown }: SignInFormProp
           aria-invalid={form.error ? true : undefined}
           aria-describedby={describedBy}
         />
+        {reason !== "admin" && (
+          <RememberDeviceSwitch checked={form.rememberDevice} onCheckedChange={form.setRememberDevice} />
+        )}
       </Reveal>
 
-      <AuthErrorMessage id={ERROR_ID} error={form.error} email={normalizeEmail(form.email)} next={next} />
+      <AuthErrorMessage id={ERROR_ID} error={form.error} email={form.cleanEmail} next={next} />
 
       <AuthSubmitButton
         isPending={form.isSubmitting}
@@ -82,5 +105,36 @@ export function SignInForm({ initialEmail, next, isDeviceKnown }: SignInFormProp
         pendingLabel="Connexion…"
       />
     </form>
+  )
+}
+
+/** « Se souvenir de cet appareil » : désactivé par défaut, à activer chez soi seulement. */
+function RememberDeviceSwitch({
+  checked,
+  onCheckedChange,
+}: {
+  checked: boolean
+  onCheckedChange: (checked: boolean) => void
+}) {
+  const switchId = useId()
+  const hintId = useId()
+
+  return (
+    <div className="flex items-start gap-3 rounded-2xl border px-3.5 py-3">
+      <label htmlFor={switchId} className="min-w-0 flex-1 cursor-pointer space-y-0.5">
+        <span className="block text-sm font-medium">Se souvenir de cet appareil</span>
+        <span id={hintId} className="block text-xs text-pretty text-muted-foreground">
+          Ni code ni mot de passe la prochaine fois : votre adresse suffira, 90 jours au plus. Jamais sur un appareil
+          partagé ou public.
+        </span>
+      </label>
+      <Switch
+        id={switchId}
+        checked={checked}
+        onCheckedChange={onCheckedChange}
+        aria-describedby={hintId}
+        className="mt-0.5"
+      />
+    </div>
   )
 }

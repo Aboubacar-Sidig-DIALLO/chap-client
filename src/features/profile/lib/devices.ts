@@ -1,4 +1,5 @@
 import type { ConnectedDevice } from "@/features/auth/lib/devices-client"
+import type { TrustedDevice } from "@/features/auth/lib/known-device-client"
 
 const MINUTE = 60 * 1000
 const HOUR = 60 * MINUTE
@@ -42,4 +43,17 @@ export function describeActivity(device: ConnectedDevice, now: number) {
   const status =
     device.isCurrent || device.isOnline ? "en ligne" : formatLastActive(device.lastActiveAt, now)
   return [device.location, status].filter(Boolean).join(" · ")
+}
+
+const shortDate = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short" })
+
+/**
+ * Sous le nom d'un appareil de confiance : « Paris · utilisé hier · jusqu'au
+ * 2 mars ». Celui-ci sert en ce moment : « utilisé à l'instant » ne dirait rien.
+ */
+export function describeTrust(device: TrustedDevice, now: number) {
+  const usage = device.isCurrent ? null : `utilisé ${formatLastActive(device.lastUsedAt, now)}`
+  return [device.location, usage, `jusqu'au ${shortDate.format(new Date(device.expiresAt))}`]
+    .filter(Boolean)
+    .join(" · ")
 }
