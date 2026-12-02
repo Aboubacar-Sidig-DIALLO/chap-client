@@ -9,21 +9,34 @@ import type { SignInCodeDelivery } from "../lib/sign-in-code-client"
 /** Le temps de voir « Vérifié » avant que la page ne passe à la suite. */
 const VERIFIED_PAUSE_MS = 900
 
-/** La demande est terminée : le code ne servira plus, il faut se reconnecter. */
+/** La demande est terminée : le code ne servira plus, il faut recommencer. */
 const REQUEST_IS_OVER = new Set(["SIGN_IN_CODE_EXPIRED", "SIGN_IN_CODE_TOO_MANY_ATTEMPTS"])
 
 /** Un mauvais code : le champ le dit lui-même (il tremble, puis se vide). */
 const WRONG_CODE = "SIGN_IN_CODE_INVALID"
 
+/** Envoie le code au serveur : son erreur, ou `null` s'il est juste. */
+export type CodeCheck = (code: string) => Promise<{ error: AuthError | null }>
+
+/** Par défaut, le code ouvre la session ; la page passe ensuite à la suite. */
+const openSession: CodeCheck = (code) => authClient.verifySignInCode({ code })
+
+interface UseSignInCodeOptions {
+  /** Ce que vérifie le code (par défaut : ouvrir la session). */
+  check?: CodeCheck
+  /** Après « Vérifié » (par défaut : relire la session). */
+  onVerified?: () => void
+}
+
 /**
  * Le code reçu par email. Au départ, le serveur dit si le code est bien parti
  * (les envois sont plafonnés contre les abus) et quand en redemander un.
  * `verify` envoie le code et dit s'il est juste (le champ réagit en
- * conséquence) ; juste, la session est ouverte, et la page passe à la suite
- * après un court instant. `resend` en demande un nouveau, et renvoie l'attente
- * avant le suivant.
+ * conséquence) ; juste, la session est ouverte (ou, pour un mot de passe
+ * oublié, l'étape suivante s'ouvre) après un court instant. `resend` en
+ * demande un nouveau, et renvoie l'attente avant le suivant.
  */
-export function useSignInCode() {
+export function useSignInCode({ check = openSession, onVerified = refreshSession }: UseSignInCodeOptions = {}) {
   const [delivery, setDelivery] = useState<SignInCodeDelivery | null>(null)
   const [error, setError] = useState<AuthError | null>(null)
   /** Le dernier renvoi a été refusé par les plafonds d'envoi. */
@@ -45,9 +58,9 @@ export function useSignInCode() {
 
   async function verify(code: string): Promise<boolean> {
     setError(null)
-    const { error: verifyError } = await authClient.verifySignInCode({ code })
+    const { error: verifyError } = await check(code)
     if (!verifyError) {
-      setTimeout(refreshSession, VERIFIED_PAUSE_MS)
+      setTimeout(onVerified, VERIFIED_PAUSE_MS)
       return true
     }
     setError(verifyError)

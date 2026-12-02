@@ -9,10 +9,10 @@ const RESEND_PATH = "/sign-in-code/resend"
 export const SIGN_IN_CODE_LENGTH = 6
 
 /**
- * Pourquoi le serveur demande un code (code d'erreur de la connexion ou de
- * l'inscription) : un appareil inconnu, ou une adresse à vérifier.
+ * Pourquoi un code est envoyé : un appareil inconnu, une adresse à vérifier
+ * (connexion, inscription), ou un mot de passe oublié.
  */
-export type SignInCodePurpose = "new-device" | "verify-email" | "sign-up"
+export type SignInCodePurpose = "new-device" | "verify-email" | "sign-up" | "reset-password"
 
 export const SIGN_IN_CODE_PURPOSE_BY_ERROR: Record<string, SignInCodePurpose> = {
   SIGN_IN_CODE_REQUIRED: "new-device",

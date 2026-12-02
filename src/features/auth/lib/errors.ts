@@ -15,8 +15,8 @@ const MESSAGES: Record<string, string> = {
   EMAIL_UNCHANGED: "C'est déjà l'adresse de votre compte.",
   /** Code reçu par email (`sse/src/auth/sign-in-code/`). */
   SIGN_IN_CODE_INVALID: "Ce n'est pas le bon code. Vérifiez-le, ou demandez-en un nouveau.",
-  SIGN_IN_CODE_EXPIRED: "Cette demande a expiré. Reconnectez-vous pour recevoir un nouveau code.",
-  SIGN_IN_CODE_TOO_MANY_ATTEMPTS: "Trop d'essais. Reconnectez-vous pour recevoir un nouveau code.",
+  SIGN_IN_CODE_EXPIRED: "Cette demande a expiré. Recommencez pour recevoir un nouveau code.",
+  SIGN_IN_CODE_TOO_MANY_ATTEMPTS: "Trop d'essais. Recommencez pour recevoir un nouveau code.",
   SIGN_IN_CODE_RESEND_TOO_SOON: "Un code vient de partir : patientez un instant avant d'en redemander un.",
   /** Action sensible sur un compte sans mot de passe. */
   PASSWORD_SETUP_REQUIRED: "Créez d'abord un mot de passe pour votre compte (section « Mot de passe »).",

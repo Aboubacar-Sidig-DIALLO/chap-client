@@ -1,11 +1,12 @@
 "use client"
 
-import { useId } from "react"
+import { useId, useState } from "react"
 import { SecurityCheckIcon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 import { AutoHeight } from "@/components/motion/auto-height"
 import { Reveal } from "@/components/motion/reveal"
 import { Swap } from "@/components/motion/swap"
+import { Button } from "@/components/ui/button"
 import { Switch } from "@/components/ui/switch"
 import { type PasswordReason, useSignInForm } from "../hooks/use-sign-in-form"
 import { AuthErrorMessage } from "./auth-error"
@@ -13,6 +14,7 @@ import { EmailInput } from "./auth-fields"
 import { AuthSubmitButton } from "./auth-submit-button"
 import { EmailCodeStep } from "./email-code-step"
 import { PasswordField } from "./password-field"
+import { PasswordResetFlow } from "./password-reset-flow"
 
 const ERROR_ID = "sign-in-error"
 
@@ -35,24 +37,35 @@ interface SignInFormProps {
  * Connexion : l'adresse seule sur un appareil de confiance ; ailleurs,
  * l'adresse et le mot de passe, puis un code reçu par email — et, si on le
  * souhaite, « Se souvenir de cet appareil » pour ne plus avoir à le faire.
+ * « Mot de passe oublié ? » ouvre, sur place, le parcours pour en choisir un
+ * nouveau (`PasswordResetFlow`).
  */
 export function SignInForm({ initialEmail, next, isDeviceKnown }: SignInFormProps) {
   const form = useSignInForm({ initialEmail, isDeviceKnown })
+  const [isResetting, setIsResetting] = useState(false)
 
   return (
     <AutoHeight>
-      <Swap swapKey={form.codePurpose ?? "form"}>
-        {form.codePurpose ? (
+      <Swap swapKey={isResetting ? "reset" : (form.codePurpose ?? "form")}>
+        {isResetting ? (
+          <PasswordResetFlow initialEmail={form.cleanEmail} next={next} onCancel={() => setIsResetting(false)} />
+        ) : form.codePurpose ? (
           <EmailCodeStep email={form.cleanEmail} purpose={form.codePurpose} next={next} onBack={form.backToForm} />
         ) : (
-          <CredentialsForm form={form} next={next} />
+          <CredentialsForm form={form} next={next} onForgotPassword={() => setIsResetting(true)} />
         )}
       </Swap>
     </AutoHeight>
   )
 }
 
-function CredentialsForm({ form, next }: { form: ReturnType<typeof useSignInForm>; next: string | null }) {
+interface CredentialsFormProps {
+  form: ReturnType<typeof useSignInForm>
+  next: string | null
+  onForgotPassword: () => void
+}
+
+function CredentialsForm({ form, next, onForgotPassword }: CredentialsFormProps) {
   const reason = form.passwordReason
   const describedBy = form.error ? ERROR_ID : undefined
 
@@ -90,6 +103,7 @@ function CredentialsForm({ form, next }: { form: ReturnType<typeof useSignInForm
           enterKeyHint="go"
           aria-invalid={form.error ? true : undefined}
           aria-describedby={describedBy}
+          labelAction={<ForgotPasswordButton onClick={onForgotPassword} />}
         />
         {reason !== "admin" && (
           <RememberDeviceSwitch checked={form.rememberDevice} onCheckedChange={form.setRememberDevice} />
@@ -136,5 +150,20 @@ function RememberDeviceSwitch({
         className="mt-0.5"
       />
     </div>
+  )
+}
+
+/** À côté du libellé du mot de passe : discret, mais toujours à portée. */
+function ForgotPasswordButton({ onClick }: { onClick: () => void }) {
+  return (
+    <Button
+      type="button"
+      variant="link"
+      size="xs"
+      onClick={onClick}
+      className="h-auto px-0 font-normal text-muted-foreground hover:text-foreground"
+    >
+      Mot de passe oublié ?
+    </Button>
   )
 }

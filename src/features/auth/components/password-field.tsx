@@ -19,10 +19,21 @@ interface PasswordFieldProps extends Omit<React.ComponentProps<typeof Input>, "t
    * copié et transmis. Pour un mot de passe donné à quelqu'un d'autre.
    */
   canGenerate?: boolean
+  /** Action à droite du libellé (« Mot de passe oublié ? »). */
+  labelAction?: React.ReactNode
 }
 
 /** Champ mot de passe, avec « afficher / masquer » (et « générer » au besoin). */
-export function PasswordField({ label, value, onChange, hint, canGenerate = false, className, ...props }: PasswordFieldProps) {
+export function PasswordField({
+  label,
+  value,
+  onChange,
+  hint,
+  canGenerate = false,
+  labelAction,
+  className,
+  ...props
+}: PasswordFieldProps) {
   const [isVisible, setIsVisible] = useState(false)
 
   return (
@@ -44,6 +55,7 @@ export function PasswordField({ label, value, onChange, hint, canGenerate = fals
             Générer
           </Button>
         )}
+        {labelAction}
       </span>
       <span className="relative">
         <Input

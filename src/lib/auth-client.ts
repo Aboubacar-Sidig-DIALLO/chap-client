@@ -2,6 +2,7 @@ import { devicesClient } from "@/features/auth/lib/devices-client"
 import { emailOnlyClient } from "@/features/auth/lib/email-only-client"
 import { knownDeviceClient } from "@/features/auth/lib/known-device-client"
 import { passwordClient } from "@/features/auth/lib/password-client"
+import { passwordResetClient } from "@/features/auth/lib/password-reset-client"
 import { qrLoginClient } from "@/features/auth/lib/qr-login-client"
 import { signInCodeClient } from "@/features/auth/lib/sign-in-code-client"
 import { passkeyClient } from "@better-auth/passkey/client"
@@ -29,6 +30,8 @@ export const authClient = createAuthClient({
     knownDeviceClient(),
     // Mot de passe du compte : statut, et premier mot de passe d'un ancien compte.
     passwordClient(),
+    // « Mot de passe oublié ? » : code par email, puis nouveau mot de passe.
+    passwordResetClient(),
     adminClient(),
     // Préférences du compte, renvoyées avec la session. À garder synchronisé
     // avec le serveur (`sse/src/auth/auth.ts`, `user.additionalFields`).

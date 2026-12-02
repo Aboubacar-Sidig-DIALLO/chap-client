@@ -7,7 +7,7 @@ import { Reveal } from "@/components/motion/reveal"
 import { Swap } from "@/components/motion/swap"
 import { Button } from "@/components/ui/button"
 import { Spinner } from "@/components/ui/spinner"
-import { useSignInCode } from "../hooks/use-sign-in-code"
+import { type CodeCheck, useSignInCode } from "../hooks/use-sign-in-code"
 import { SIGN_IN_CODE_LENGTH, type SignInCodePurpose } from "../lib/sign-in-code-client"
 import { AuthErrorMessage } from "./auth-error"
 
@@ -40,6 +40,13 @@ const INTRO: Record<SignInCodePurpose, string> = {
   "new-device": "Nouvel appareil : pour vérifier que c'est bien vous, un code a été envoyé à",
   "verify-email": "Confirmez votre adresse : un code a été envoyé à",
   "sign-up": "Dernière étape : confirmez votre adresse avec le code envoyé à",
+  // Rien ne dit si l'adresse a un compte : la réponse est la même.
+  "reset-password": "Si cette adresse a un compte, un code pour choisir un nouveau mot de passe vient d'être envoyé à",
+}
+
+/** Annonce du code juste, pour les lecteurs d'écran. */
+const VERIFIED_ANNOUNCEMENT: Partial<Record<SignInCodePurpose, string>> = {
+  "reset-password": "Code vérifié. Choisissez maintenant votre nouveau mot de passe.",
 }
 
 interface EmailCodeStepProps {
@@ -52,20 +59,26 @@ interface EmailCodeStepProps {
   onBack: () => void
   /** Sous le champ (« Déjà un compte ? »…). */
   footnote?: React.ReactNode
+  /** Ce que vérifie le code (par défaut : ouvrir la session). */
+  check?: CodeCheck
+  /** Après « Vérifié » (par défaut : la session s'ouvre, la page passe à la suite). */
+  onVerified?: () => void
 }
 
 /**
  * Étape du code à 6 chiffres reçu par email. Il part dès le dernier chiffre
  * (tapé, collé ou proposé par le système) ; juste, le champ devient
- * « Vérifié » et la session s'ouvre ; faux, il tremble et se vide.
+ * « Vérifié » et la session s'ouvre (ou, mot de passe oublié, l'étape
+ * suivante) ; faux, il tremble et se vide.
  * Demande expirée ou trop d'essais : on repart du formulaire.
  *
  * Les envois d'emails sont plafonnés (attente de plus en plus longue,
  * contre les abus) : si le code n'a pas pu partir, l'étape le dit
  * franchement, et le décompte vient du serveur.
  */
-export function EmailCodeStep({ email, purpose, next, onBack, footnote }: EmailCodeStepProps) {
-  const code = useSignInCode()
+export function EmailCodeStep({ email, purpose, next, onBack, footnote, check, onVerified }: EmailCodeStepProps) {
+  const code = useSignInCode({ check, onVerified })
+  const messages = { ...CODE_INPUT_MESSAGES, verifiedAnnouncement: VERIFIED_ANNOUNCEMENT[purpose] ?? CODE_INPUT_MESSAGES.verifiedAnnouncement }
 
   return (
     <div className="flex w-full flex-col gap-5 text-left">
@@ -91,7 +104,7 @@ export function EmailCodeStep({ email, purpose, next, onBack, footnote }: EmailC
       <Swap swapKey={code.isOver ? "over" : code.delivery ? "input" : "loading"}>
         {code.isOver ? (
           <Button type="button" size="lg" onClick={onBack} className="h-12 w-full text-base sm:h-11">
-            Se reconnecter
+            {purpose === "reset-password" ? "Recommencer" : "Se reconnecter"}
           </Button>
         ) : !code.delivery ? (
           <div role="status" className="flex h-[92px] items-center justify-center text-muted-foreground">
@@ -107,7 +120,7 @@ export function EmailCodeStep({ email, purpose, next, onBack, footnote }: EmailC
             groups={[3, 3]}
             align="center"
             label="Code à 6 chiffres, valable 10 minutes"
-            messages={CODE_INPUT_MESSAGES}
+            messages={messages}
             resendAfter={code.delivery.resendIn}
             onComplete={code.verify}
             onResend={code.resend}
