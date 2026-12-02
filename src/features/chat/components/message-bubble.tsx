@@ -12,6 +12,8 @@ interface MessageBubbleProps extends React.ComponentProps<"div"> {
    * de l'auteur ; reçu, une teinte qui le détache des autres.
    */
   isImportant?: boolean
+  /** Il vous mentionne : un liseré de la couleur des mentions le signale. */
+  isMentioningYou?: boolean
 }
 
 export function MessageBubble({
@@ -19,6 +21,7 @@ export function MessageBubble({
   status,
   isFollowUp = false,
   isImportant = false,
+  isMentioningYou = false,
   className,
   children,
   ...props
@@ -30,6 +33,7 @@ export function MessageBubble({
       data-status={status}
       data-follow-up={isFollowUp || undefined}
       data-important={isImportant || undefined}
+      data-mentioned={isMentioningYou || undefined}
       className={cn(
         // 15 px sur mobile : confort de lecture des messageries natives.
         // Largeur max. relative à la colonne des messages (`@container` du message).
@@ -42,6 +46,8 @@ export function MessageBubble({
         // Important : une place pour la pastille ; reçu, teinte et liseré de sa couleur.
         "data-important:mt-3 data-important:min-w-28 data-important:pt-2.5",
         "data-important:data-[variant=other]:bg-priority/8 data-important:data-[variant=other]:ring-1 data-important:data-[variant=other]:ring-priority/25 data-important:data-[variant=other]:ring-inset",
+        // Vous mentionne : liseré et teinte légère (l'importance, si elle est là, l'emporte).
+        "data-mentioned:not-data-important:bg-voice/8 data-mentioned:not-data-important:ring-1 data-mentioned:not-data-important:ring-voice/25 data-mentioned:not-data-important:ring-inset",
         "data-[status=sending]:opacity-60",
         "data-[status=failed]:bg-destructive/10 data-[status=failed]:text-destructive",
         className

@@ -1,12 +1,15 @@
 "use client"
 
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { PencilEdit02Icon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 import { Button } from "@/components/ui/button"
 import { Spinner } from "@/components/ui/spinner"
 import { Textarea } from "@/components/ui/textarea"
 import { useIsTouchDevice } from "../hooks/use-media-query"
+import { useMentionAutocomplete, useMentionMembers } from "../hooks/use-mention-autocomplete"
+import { mentionedMembers } from "../lib/mentions"
+import { MentionSuggestions } from "./mention-suggestions"
 
 /** Même limite que le serveur. */
 const MAX_MESSAGE_LENGTH = 2000
@@ -15,8 +18,11 @@ interface MessageEditorProps {
   initialContent: string
   /** Le message garde des pièces jointes : son texte peut être vidé. */
   canBeEmpty: boolean
-  /** Renvoie l'erreur à afficher, ou `null` une fois enregistré. */
-  onSave: (content: string) => Promise<string | null>
+  /**
+   * Enregistre le texte et les membres qu'il mentionne ; renvoie l'erreur à
+   * afficher, ou `null` une fois enregistré.
+   */
+  onSave: (content: string, mentionIds: string[]) => Promise<string | null>
   onClose: () => void
 }
 
@@ -29,6 +35,10 @@ export function MessageEditor({ initialContent, canBeEmpty, onSave, onClose }: M
   const [isSaving, setIsSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const isTouchDevice = useIsTouchDevice()
+  const fieldRef = useRef<HTMLTextAreaElement>(null)
+  const members = useMentionMembers()
+  const mention = useMentionAutocomplete({ value, onValueChange: setValue, fieldRef, members })
+  const [mentionAnchor, setMentionAnchor] = useState<HTMLFormElement | null>(null)
 
   const content = value.trim()
   const canSave = !isSaving && content !== initialContent && (content !== "" || canBeEmpty)
@@ -37,7 +47,8 @@ export function MessageEditor({ initialContent, canBeEmpty, onSave, onClose }: M
     if (!canSave) return
     setIsSaving(true)
     setError(null)
-    const failure = await onSave(content)
+    const mentionIds = mentionedMembers(content, members).map(({ id }) => id)
+    const failure = await onSave(content, mentionIds)
     if (failure) {
       setError(failure)
       setIsSaving(false)
@@ -47,6 +58,7 @@ export function MessageEditor({ initialContent, canBeEmpty, onSave, onClose }: M
   }
 
   function handleKeyDown(event: React.KeyboardEvent<HTMLTextAreaElement>) {
+    if (mention.handleKeyDown(event)) return
     if (event.key === "Escape") {
       event.preventDefault()
       onClose()
@@ -62,15 +74,24 @@ export function MessageEditor({ initialContent, canBeEmpty, onSave, onClose }: M
         event.preventDefault()
         void save()
       }}
+      ref={setMentionAnchor}
       className="flex w-[85cqw] flex-col gap-2 rounded-2xl border bg-background p-2 shadow-sm sm:w-[75cqw]"
     >
       <p className="flex items-center gap-1.5 px-1.5 pt-0.5 text-xs font-medium text-muted-foreground">
         <HugeiconsIcon icon={PencilEdit02Icon} size={13} strokeWidth={2} aria-hidden />
         Modification du message
       </p>
+      <MentionSuggestions mention={mention} anchor={mentionAnchor} />
       <Textarea
+        ref={fieldRef}
         value={value}
-        onChange={(event) => setValue(event.target.value)}
+        onChange={(event) => {
+          setValue(event.target.value)
+          mention.handleSelect(event)
+        }}
+        onSelect={mention.handleSelect}
+        onBlur={mention.handleBlur}
+        {...mention.fieldProps}
         onKeyDown={handleKeyDown}
         // Curseur à la fin du texte, prêt à corriger.
         onFocus={(event) => event.currentTarget.setSelectionRange(value.length, value.length)}

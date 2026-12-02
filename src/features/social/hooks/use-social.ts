@@ -10,6 +10,7 @@ import {
   addUnread,
   clearUnread,
   countUnread,
+  hasUnreadMention,
   fromServer,
   removeUnread,
   withoutExpired,
@@ -138,7 +139,11 @@ export function useSocial(activeKey: string | null = null) {
     onMessage: (notice) => {
       const key = conversationKey(notice.conversation)
       if (key === activeKey) return
-      const message = { id: notice.messageId, expiresAt: Date.parse(notice.expiresAt) }
+      const message = {
+        id: notice.messageId,
+        expiresAt: Date.parse(notice.expiresAt),
+        ...(notice.mentioned && { mentioned: true }),
+      }
       liveDuringLoadRef.current.push({ key, message })
       setUnread((current) => addUnread(current, key, message))
       announce({ type: "message", ...notice })
@@ -268,6 +273,8 @@ export function useSocial(activeKey: string | null = null) {
     /** Nombre de messages non lus d'une conversation reçus sur l'accueil. */
     // La conversation ouverte se lit sur place : elle ne compte jamais.
     unreadCount: (key: string) => (key === activeKey ? 0 : countUnread(unread, key)),
+    /** Un message non lu de la conversation vous mentionne (« @ » sur sa ligne). */
+    hasUnreadMention: (key: string) => key !== activeKey && hasUnreadMention(unread, key),
     reload,
     addFriend,
     removeFriend,

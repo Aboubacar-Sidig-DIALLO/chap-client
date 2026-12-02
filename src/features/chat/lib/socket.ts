@@ -106,6 +106,8 @@ interface ClientToServerEvents extends CallClientEvents, ScheduledClientEvents {
       /** Vocal marqué important (vérifié par le serveur). */
       important?: boolean
       replyTo?: ReplyRef
+      /** Ids des membres mentionnés (vérifiés par le serveur). */
+      mentions?: string[]
     },
     ack: (response: SendMessageAck) => void
   ) => void
@@ -115,7 +117,7 @@ interface ClientToServerEvents extends CallClientEvents, ScheduledClientEvents {
   "message:delete": (messageId: string, ack: (response: MessageActionAck) => void) => void
   /** L'auteur corrige son message, tant que personne d'autre ne l'a vu. */
   "message:edit": (
-    payload: { messageId: string; content: string },
+    payload: { messageId: string; content: string; mentions?: string[] },
     ack: (response: MessageActionAck) => void
   ) => void
   /** L'auteur retire son message, tant que personne d'autre ne l'a vu. */

@@ -311,6 +311,7 @@ export function useChat(
           viewOnce: message.viewOnce !== undefined,
           important: message.important,
           replyTo: message.replyTo,
+          mentions: message.mentions?.map(({ id }) => id),
         },
         (error, response) => {
           if (error || !response.ok) {
@@ -406,9 +407,12 @@ export function useChat(
   }
 
   /** Corrige son message, tant que personne d'autre ne l'a vu. */
-  function editMessage(messageId: string, content: string): Promise<string | null> {
+  /** `mentionIds` : les membres mentionnés dans le texte corrigé (le serveur garde aussi ceux déjà posés). */
+  function editMessage(messageId: string, content: string, mentionIds: string[] = []): Promise<string | null> {
     return new Promise((resolve) =>
-      socket.timeout(ACK_TIMEOUT_MS).emit("message:edit", { messageId, content }, settle(resolve))
+      socket
+        .timeout(ACK_TIMEOUT_MS)
+        .emit("message:edit", { messageId, content, mentions: mentionIds }, settle(resolve))
     )
   }
 
@@ -461,12 +465,13 @@ export function useChat(
    * le relie à ce direct chez ceux qui l'ont entendu. `viewOnce` : chaque
    * destinataire ne pourra ouvrir les pièces jointes qu'une fois. `important` :
    * un vocal qui passe en tête de l'écoute enchaînée. `replyTo` : le message
-   * (ou le moment d'un vocal) auquel il répond.
+   * (ou le moment d'un vocal) auquel il répond. `mentions` : les membres
+   * interpellés par « @Nom » dans le texte.
    */
   function sendMessage(
     content: string,
     attachments: Attachment[] = [],
-    { id = createId(), viewOnce = false, important = false, replyTo }: SendOptions = {}
+    { id = createId(), viewOnce = false, important = false, replyTo, mentions = [] }: SendOptions = {}
   ) {
     const now = Date.now()
     const message: ChatMessage = {
@@ -486,6 +491,8 @@ export function useChat(
       ...(viewOnce && { viewOnce: { items: attachments.map(toViewOnceItem), openedBy: [] } }),
       ...(replyTo && { replyTo }),
       ...(important && { important: true as const }),
+      // Provisoires, comme le reste : le serveur ne garde que les membres bien mentionnés.
+      ...(mentions.length > 0 && { mentions }),
       status: "sending",
     }
 

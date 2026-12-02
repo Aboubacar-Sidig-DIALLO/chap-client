@@ -3,7 +3,7 @@
 import Link from "next/link"
 import { AnimatedItem } from "@/components/motion/animated-list"
 import { cn } from "@/lib/utils"
-import { UnreadBadge } from "./unread-badge"
+import { MentionBadge, UnreadBadge } from "./unread-badge"
 
 /**
  * Actions secondaires d'une ligne (retirer, quitter) : avec une souris, elles
@@ -25,6 +25,8 @@ interface ListRowProps {
   isActive?: boolean
   /** Messages reçus pas encore lus. */
   unreadCount?: number
+  /** L'un d'eux vous mentionne : un « @ » le signale à côté du nombre. */
+  hasUnreadMention?: boolean
   /** Boutons à droite. */
   actions?: React.ReactNode
 }
@@ -45,6 +47,7 @@ export function ListRow({
   onClick,
   isActive = false,
   unreadCount = 0,
+  hasUnreadMention = false,
   actions,
 }: ListRowProps) {
   const identity = (
@@ -54,6 +57,7 @@ export function ListRow({
         <span className={cn("block truncate font-medium", unreadCount > 0 && "font-semibold")}>{title}</span>
         {description && <span className="block truncate text-sm text-muted-foreground">{description}</span>}
       </span>
+      <MentionBadge visible={hasUnreadMention && unreadCount > 0} />
       <UnreadBadge count={unreadCount} />
     </>
   )

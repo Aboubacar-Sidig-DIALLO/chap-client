@@ -10,6 +10,32 @@ import {
   useTempoTransition,
 } from "@animate-ui/react/utils/motion"
 
+/** « @ » à côté de la pastille : un message non lu vous mentionne. */
+export function MentionBadge({ visible }: { visible: boolean }) {
+  const pop = useTempoTransition(spring.pop)
+  const swap = useTempoTransition(transition.swap)
+
+  return (
+    <ReducedMotionConfig>
+      <AnimatePresence initial={false}>
+        {visible && (
+          <motion.span
+            key="mention"
+            initial={{ opacity: 0, scale: scale.icon }}
+            animate={{ opacity: 1, scale: 1, transition: pop }}
+            exit={{ opacity: 0, scale: scale.icon, transition: swap }}
+            title="Vous êtes mentionné"
+            className="flex size-5 shrink-0 items-center justify-center rounded-full bg-voice/15 text-xs font-bold text-voice"
+          >
+            <span aria-hidden>@</span>
+            <span className="sr-only">Vous êtes mentionné</span>
+          </motion.span>
+        )}
+      </AnimatePresence>
+    </ReducedMotionConfig>
+  )
+}
+
 /**
  * Pastille du nombre de messages non lus ; rien s'il n'y en a pas. Elle
  * apparaît et s'efface en douceur, et le nombre change sur place (un message

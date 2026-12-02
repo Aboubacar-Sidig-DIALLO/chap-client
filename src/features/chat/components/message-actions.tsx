@@ -15,7 +15,7 @@ interface MessageActionsValue {
   receipts: ReadReceipt[]
   /** Propriétaire ou administrateur du groupe : supprime n'importe quel message. */
   canModerate: boolean
-  edit: (messageId: string, content: string) => MessageRequest
+  edit: (messageId: string, content: string, mentionIds?: string[]) => MessageRequest
   unsend: (messageId: string) => MessageRequest
   removeAttachment: (messageId: string, attachmentId: string) => MessageRequest
   moderate: (messageId: string) => MessageRequest
@@ -64,7 +64,7 @@ export interface MessageActions {
   removal: MessageRemoval | null
   /** Pièces jointes que l'auteur peut retirer une à une (s'il reste autre chose après). */
   removableAttachments: Attachment[]
-  edit: (content: string) => MessageRequest
+  edit: (content: string, mentionIds?: string[]) => MessageRequest
   remove: () => MessageRequest
   removeAttachment: (attachment: Attachment) => MessageRequest
 }
@@ -89,7 +89,7 @@ export function useMessageActions(message: ChatMessage): MessageActions | null {
     canEdit: isChangeable && message.content !== "",
     removal,
     removableAttachments: isChangeable && hasOtherContent ? message.attachments : [],
-    edit: (content) => context.edit(message.id, content),
+    edit: (content, mentionIds) => context.edit(message.id, content, mentionIds),
     remove: () => (removal === "unsend" ? context.unsend(message.id) : context.moderate(message.id)),
     removeAttachment: (attachment) => context.removeAttachment(message.id, attachment.id),
   }

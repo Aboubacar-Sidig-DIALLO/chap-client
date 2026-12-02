@@ -26,6 +26,8 @@ export interface SchedulePayload {
   /** Vocal marqué important. */
   important: boolean
   replyTo?: ReplyRef
+  /** Ids des membres mentionnés (« @Nom »), revérifiés au départ. */
+  mentions?: string[]
   /** Date ISO 8601. */
   scheduledAt: string
 }

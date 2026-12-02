@@ -29,6 +29,7 @@ import { earliestLifetime, lifetimeFor } from "../lib/expiry"
 import { formatTime } from "../lib/format"
 import type { MessageRun } from "../lib/group-messages"
 import { getMessageReceipt } from "../lib/receipts"
+import { isMentioned } from "../lib/mentions"
 import { messageElementId } from "../lib/replies"
 import type { ChatMessage, ChatUser, ReadReceipt } from "../types"
 import { Emoji } from "./emoji"
@@ -38,6 +39,7 @@ import { MessageAttachments } from "./message-attachments"
 import { MessageBubble } from "./message-bubble"
 import { ExpiryCountdown } from "./expiry-countdown"
 import { MessageEditor } from "./message-editor"
+import { MessageText } from "./message-text"
 import { ReactableMessage } from "./message-reactions"
 import { MessageReceiptStatus } from "./message-receipt-status"
 import { ReplyButton } from "./reply-button"
@@ -262,8 +264,14 @@ function MessageItem({
             status={message.status}
             isFollowUp={isFollowUp}
             isImportant={message.important}
+            isMentioningYou={!isOwn && isMentioned(message, currentUserId)}
           >
-            {message.content}
+            <MessageText
+              content={message.content}
+              mentions={message.mentions}
+              currentUserId={currentUserId}
+              isOwn={isOwn}
+            />
             {/* {message.editedAt && <EditedMark editedAt={message.editedAt} />} */}
           </MessageBubble>
         )

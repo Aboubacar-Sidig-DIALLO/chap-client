@@ -1,5 +1,5 @@
 import type { CallSummary } from "@/features/call/types"
-import type { ConversationRights, GroupRole } from "@/features/social/types"
+import type { ConversationRights, GroupRole, PublicUser } from "@/features/social/types"
 import type { ReactionEmoji } from "./lib/config"
 
 /** État d'envoi local d'un message (côté expéditeur). */
@@ -96,6 +96,8 @@ export interface ServerMessage {
    * pas pour autant les heures calmes.
    */
   important?: true
+  /** Membres du groupe interpellés par « @Nom » dans le texte (vérifiés par le serveur). */
+  mentions?: ChatUser[]
 }
 
 /**
@@ -176,6 +178,8 @@ export interface SendOptions {
   important?: boolean
   /** Le message auquel on répond (et, pour un vocal, à quel moment). */
   replyTo?: ReplyRef
+  /** Membres mentionnés (« @Nom ») ; le serveur ne garde que ceux encore dans le texte. */
+  mentions?: ChatUser[]
 }
 
 /**
@@ -240,6 +244,8 @@ export interface ConversationInfo {
   expiresAt: string | null
   /** Appel de groupe prévu : son heure, qui l'a prévu, son sujet et ses détails ; `null` sinon. */
   scheduledCall: ConversationScheduledCall | null
+  /** Les membres du groupe, qu'on peut mentionner (« @Nom ») ; vide entre amis. */
+  members: PublicUser[]
 }
 
 /** Un appel de groupe prévu, tel qu'une conversation ouverte le montre. */

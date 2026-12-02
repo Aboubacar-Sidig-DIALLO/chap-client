@@ -136,6 +136,7 @@ function HomeContentView({
         friends={social.overview.friends}
         onCreate={social.createGroup}
         unreadCount={social.unreadCount}
+        hasUnreadMention={social.hasUnreadMention}
         activeKey={activeKey}
         createGroupDialog={createGroupDialog}
       />

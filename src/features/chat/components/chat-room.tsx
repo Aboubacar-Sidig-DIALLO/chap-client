@@ -22,6 +22,7 @@ import { PersonMenu } from "@/features/social/components/person-menu"
 import { getErrorMessage } from "@/lib/api"
 import { useAttachmentDrafts } from "../hooks/use-attachment-drafts"
 import { useChat } from "../hooks/use-chat"
+import { MentionMembersContext } from "../hooks/use-mention-autocomplete"
 import { useUnreadTitle } from "../hooks/use-unread-title"
 import { useVisualViewport } from "../hooks/use-visual-viewport"
 import type { ChatUser, ConversationRef } from "../types"
@@ -163,6 +164,9 @@ export function ChatRoom({
           onOpenDetails: () => setIsGroupInfoOpen(true),
         }
 
+  // En groupe : les membres qu'on peut mentionner (« @Nom »), tous sauf soi.
+  const mentionMembers = (conversationInfo?.members ?? []).filter((member) => member.id !== currentUser.id)
+
   // Propriétaire et administrateurs d'un groupe : faire venir les autres membres
   // dans l'appel, ou quelqu'un d'extérieur le temps de l'appel (le serveur revérifie).
   const groupControls =
@@ -207,119 +211,122 @@ export function ChatRoom({
           >
             {/* Talkie-walkie : maintenir le micro, c'est parler en direct à ceux qui sont là. */}
             <TalkieProvider socket={socket} currentUserId={currentUser.id} onlineUsers={onlineUsers}>
-              {/* Mobile : calé sur la zone visible, en-tête et saisie restent à l'écran même clavier ouvert.
-                  Grand écran : remplit le panneau à côté de la barre latérale.
-                  Les fichiers peuvent être déposés n'importe où dans la conversation. */}
-              <FileDropZone
-                // Déposer un fichier, c'est écrire : sans ce droit, rien n'est ajouté.
-                onDropFiles={restrictions.write ? () => {} : attachments.addFiles}
-                className="group/room fixed inset-x-0 top-(--viewport-offset-top) flex h-(--viewport-height) w-full flex-col overflow-hidden bg-background md:relative md:inset-auto md:h-full md:flex-1"
-              >
-                <ChatHeader
-                  {...audience}
-                  title={title}
-                  connectionStatus={connectionStatus}
-                  actions={
-                    <>
-                      <LiveButton
-                        disabled={connectionStatus !== "connected"}
-                        restriction={restrictionNotice(rights, "call")}
-                      />
-                      {/* Entre amis : bloquer ou débloquer, sans quitter la conversation. */}
-                      {conversation.type === "direct" && (
-                        <PersonMenu
-                          name={title}
-                          isBlocked={isBlockedByMe}
-                          onSetBlocked={(blocked) => setBlocked(conversation.userId, blocked)}
+              {/* « @ » dans la saisie (ou l'édition d'un message) propose ces membres. */}
+              <MentionMembersContext value={mentionMembers}>
+                {/* Mobile : calé sur la zone visible, en-tête et saisie restent à l'écran même clavier ouvert.
+                    Grand écran : remplit le panneau à côté de la barre latérale.
+                    Les fichiers peuvent être déposés n'importe où dans la conversation. */}
+                <FileDropZone
+                  // Déposer un fichier, c'est écrire : sans ce droit, rien n'est ajouté.
+                  onDropFiles={restrictions.write ? () => {} : attachments.addFiles}
+                  className="group/room fixed inset-x-0 top-(--viewport-offset-top) flex h-(--viewport-height) w-full flex-col overflow-hidden bg-background md:relative md:inset-auto md:h-full md:flex-1"
+                >
+                  <ChatHeader
+                    {...audience}
+                    title={title}
+                    connectionStatus={connectionStatus}
+                    actions={
+                      <>
+                        <LiveButton
+                          disabled={connectionStatus !== "connected"}
+                          restriction={restrictionNotice(rights, "call")}
                         />
-                      )}
-                    </>
-                  }
-                />
-                <ConnectionBanner status={connectionStatus} />
-                {blockError && (
-                  <div
-                    role="alert"
-                    className="flex shrink-0 items-center justify-center gap-3 border-b bg-destructive/10 px-4 py-1.5 text-xs font-medium text-destructive"
-                  >
-                    {blockError}
-                    <button type="button" onClick={() => setBlockError(null)} className="underline underline-offset-2">
-                      OK
-                    </button>
-                  </div>
-                )}
-                {conversation.type === "group" && (
-                  <ScheduledCallBanner
-                    groupId={conversation.groupId}
-                    scheduledCall={conversationInfo?.scheduledCall ?? null}
-                    // Son auteur, ou un modérateur (propriétaire, administrateurs) : le serveur revérifie.
-                    canCancel={rights.moderate || conversationInfo?.scheduledCall?.by?.id === currentUser.id}
+                        {/* Entre amis : bloquer ou débloquer, sans quitter la conversation. */}
+                        {conversation.type === "direct" && (
+                          <PersonMenu
+                            name={title}
+                            isBlocked={isBlockedByMe}
+                            onSetBlocked={(blocked) => setBlocked(conversation.userId, blocked)}
+                          />
+                        )}
+                      </>
+                    }
                   />
-                )}
-                <LiveBanner />
-
-                {/* Zone des messages : mini-lecteur et mini-direct flottent à l'intérieur,
-                    sans couvrir l'en-tête ni l'orbe. */}
-                <div className="relative flex min-h-0 flex-1 flex-col">
-                  <MessageActionsProvider
-                    value={{
-                      currentUserId: currentUser.id,
-                      receipts,
-                      canModerate: rights.moderate,
-                      edit: editMessage,
-                      unsend: unsendMessage,
-                      removeAttachment,
-                      moderate: deleteMessage,
-                      openViewOnce,
-                      react: toggleReaction,
-                      canReact: !isCutOff(rights),
-                    }}
-                  >
-                    <MessageList
-                      messages={messages}
-                      isHistoryLoaded={isHistoryLoaded}
-                      currentUserId={currentUser.id}
-                      isDirect={isDirect}
-                      activeUsers={activeUsers}
-                      receipts={receipts}
-                      unreadCount={unreadCount}
-                      latestIncomingSeq={latestIncomingSeq}
-                      onRead={markAsRead}
-                      onRetry={retryMessage}
-                      onReact={toggleReaction}
+                  <ConnectionBanner status={connectionStatus} />
+                  {blockError && (
+                    <div
+                      role="alert"
+                      className="flex shrink-0 items-center justify-center gap-3 border-b bg-destructive/10 px-4 py-1.5 text-xs font-medium text-destructive"
+                    >
+                      {blockError}
+                      <button type="button" onClick={() => setBlockError(null)} className="underline underline-offset-2">
+                        OK
+                      </button>
+                    </div>
+                  )}
+                  {conversation.type === "group" && (
+                    <ScheduledCallBanner
+                      groupId={conversation.groupId}
+                      scheduledCall={conversationInfo?.scheduledCall ?? null}
+                      // Son auteur, ou un modérateur (propriétaire, administrateurs) : le serveur revérifie.
+                      canCancel={rights.moderate || conversationInfo?.scheduledCall?.by?.id === currentUser.id}
                     />
-                  </MessageActionsProvider>
-                  <FloatingPlayer />
-                  <CallMini />
-                </div>
+                  )}
+                  <LiveBanner />
 
-                {/* Envoi programmé : le serveur garde le message (en mémoire) jusqu'à son heure. */}
-                <ScheduleProvider socket={socket}>
-                  <ChatComposer
-                    onSend={sendMessage}
-                    onExtendVoice={extendVoice}
-                    onTyping={notifyTyping}
-                    onRecordingChange={setRecording}
-                    attachments={attachments}
-                    restrictions={restrictions}
-                    restrictedAction={restrictedAction}
-                  />
-                </ScheduleProvider>
+                  {/* Zone des messages : mini-lecteur et mini-direct flottent à l'intérieur,
+                      sans couvrir l'en-tête ni l'orbe. */}
+                  <div className="relative flex min-h-0 flex-1 flex-col">
+                    <MessageActionsProvider
+                      value={{
+                        currentUserId: currentUser.id,
+                        receipts,
+                        canModerate: rights.moderate,
+                        edit: editMessage,
+                        unsend: unsendMessage,
+                        removeAttachment,
+                        moderate: deleteMessage,
+                        openViewOnce,
+                        react: toggleReaction,
+                        canReact: !isCutOff(rights),
+                      }}
+                    >
+                      <MessageList
+                        messages={messages}
+                        isHistoryLoaded={isHistoryLoaded}
+                        currentUserId={currentUser.id}
+                        isDirect={isDirect}
+                        activeUsers={activeUsers}
+                        receipts={receipts}
+                        unreadCount={unreadCount}
+                        latestIncomingSeq={latestIncomingSeq}
+                        onRead={markAsRead}
+                        onRetry={retryMessage}
+                        onReact={toggleReaction}
+                      />
+                    </MessageActionsProvider>
+                    <FloatingPlayer />
+                    <CallMini />
+                  </div>
 
-                {/* La scène de l'appel recouvre toute la conversation quand elle est ouverte. */}
-                <CallStage />
+                  {/* Envoi programmé : le serveur garde le message (en mémoire) jusqu'à son heure. */}
+                  <ScheduleProvider socket={socket}>
+                    <ChatComposer
+                      onSend={sendMessage}
+                      onExtendVoice={extendVoice}
+                      onTyping={notifyTyping}
+                      onRecordingChange={setRecording}
+                      attachments={attachments}
+                      restrictions={restrictions}
+                      restrictedAction={restrictedAction}
+                    />
+                  </ScheduleProvider>
 
-                {conversation.type === "group" && (
-                  <GroupInfoDialog
-                    groupId={conversation.groupId}
-                    currentUserId={currentUser.id}
-                    open={isGroupInfoOpen}
-                    onOpenChange={setIsGroupInfoOpen}
-                    // Plus membre : la conversation se ferme, on revient à l'accueil.
-                    onLeft={() => router.push(ROUTES.home)}
-                  />
-                )}
-              </FileDropZone>
+                  {/* La scène de l'appel recouvre toute la conversation quand elle est ouverte. */}
+                  <CallStage />
+
+                  {conversation.type === "group" && (
+                    <GroupInfoDialog
+                      groupId={conversation.groupId}
+                      currentUserId={currentUser.id}
+                      open={isGroupInfoOpen}
+                      onOpenChange={setIsGroupInfoOpen}
+                      // Plus membre : la conversation se ferme, on revient à l'accueil.
+                      onLeft={() => router.push(ROUTES.home)}
+                    />
+                  )}
+                </FileDropZone>
+              </MentionMembersContext>
             </TalkieProvider>
           </ReplyProvider>
         </ImmersivePlayerProvider>

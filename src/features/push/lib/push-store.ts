@@ -179,7 +179,7 @@ export async function clearNotifications(conversationKey: string) {
   if (!isSupported()) return
   const worker = await navigator.serviceWorker.getRegistration()
   if (!worker) return
-  for (const tag of [`message:${conversationKey}`, `call:${conversationKey}`]) {
+  for (const tag of [`message:${conversationKey}`, `mention:${conversationKey}`, `call:${conversationKey}`]) {
     const notifications = await worker.getNotifications({ tag })
     for (const notification of notifications) notification.close()
   }

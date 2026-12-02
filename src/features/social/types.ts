@@ -302,6 +302,8 @@ export interface MessageNotice {
   messageId: string
   /** Date ISO 8601 à laquelle le message disparaît. */
   expiresAt: string
+  /** Il vous mentionne (« @Nom »). */
+  mentioned?: true
 }
 
 /** Les messages pas encore vus d'une conversation, même reçus pendant votre absence. */
@@ -312,6 +314,8 @@ export interface UnreadConversation {
     id: string
     /** Date ISO 8601 à laquelle le message disparaît. */
     expiresAt: string
+    /** Il vous mentionne (« @Nom »). */
+    mentioned?: true
   }[]
 }
 

@@ -14,6 +14,8 @@ export interface UnreadMessage {
   id: string
   /** Horodatage (ms) auquel le message disparaît, partout. */
   expiresAt: number
+  /** Il vous mentionne : la conversation l'annonce d'un « @ ». */
+  mentioned?: boolean
 }
 
 /** Par conversation (voir `conversationKey`). */
@@ -27,13 +29,22 @@ export function fromServer(conversations: readonly UnreadConversation[]): Unread
   return Object.fromEntries(
     conversations.map(({ conversation, messages }) => [
       conversationKey(conversation),
-      messages.map((message) => ({ id: message.id, expiresAt: Date.parse(message.expiresAt) })),
+      messages.map((message) => ({
+        id: message.id,
+        expiresAt: Date.parse(message.expiresAt),
+        ...(message.mentioned && { mentioned: true }),
+      })),
     ])
   )
 }
 
 export function countUnread(unread: UnreadByConversation, key: string) {
   return unread[key]?.length ?? 0
+}
+
+/** Vrai si un message non lu de la conversation vous mentionne. */
+export function hasUnreadMention(unread: UnreadByConversation, key: string) {
+  return unread[key]?.some((message) => message.mentioned) ?? false
 }
 
 /** Ajoute un message non lu (ignoré s'il est déjà compté). */

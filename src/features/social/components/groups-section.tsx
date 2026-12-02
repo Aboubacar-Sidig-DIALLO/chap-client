@@ -41,6 +41,8 @@ interface GroupsSectionProps {
   onCreate: (input: NewGroupInput) => Promise<unknown>
   /** Messages non lus reçus d'une conversation (voir `conversationKey`). */
   unreadCount: (key: string) => number
+  /** Un message non lu du groupe vous mentionne. */
+  hasUnreadMention: (key: string) => boolean
   /** Conversation ouverte à l'écran (voir `conversationKey`). */
   activeKey: string | null
   createGroupDialog: DialogState
@@ -52,6 +54,7 @@ export function GroupsSection({
   friends,
   onCreate,
   unreadCount,
+  hasUnreadMention,
   activeKey,
   createGroupDialog,
 }: GroupsSectionProps) {
@@ -122,6 +125,7 @@ export function GroupsSection({
                   )
                 }
                 unreadCount={unreadCount(key)}
+                hasUnreadMention={hasUnreadMention(key)}
                 actions={
                   <>
                     {canJoinCall && (

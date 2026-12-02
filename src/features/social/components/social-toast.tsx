@@ -47,6 +47,10 @@ function NoticeText({ notice }: { notice: HomeNotice }) {
     case "message":
       return notice.conversation.type === "direct" ? (
         <>{name} vous a écrit</>
+      ) : notice.mentioned ? (
+        <>
+          {name} vous a mentionné dans « {notice.conversation.groupName} »
+        </>
       ) : (
         <>
           {name} a écrit dans « {notice.conversation.groupName} »

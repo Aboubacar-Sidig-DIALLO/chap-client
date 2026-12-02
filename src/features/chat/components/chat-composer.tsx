@@ -29,7 +29,9 @@ import { cn } from "@/lib/utils"
 import type { AttachmentDrafts } from "../hooks/use-attachment-drafts"
 import { useElementHeight } from "@/hooks/use-element-height"
 import { useIsTouchDevice } from "../hooks/use-media-query"
+import { useMentionAutocomplete, useMentionMembers } from "../hooks/use-mention-autocomplete"
 import { COMPOSER_LAYOUT_IDS } from "../lib/composer-layout"
+import { mentionedMembers } from "../lib/mentions"
 import { insertAtCursor } from "../lib/text-insert"
 import type { Attachment, SendOptions } from "../types"
 import { AttachmentDraftList } from "./attachment-draft-list"
@@ -38,6 +40,7 @@ import { useReply } from "./reply-provider"
 import { ReplyDraftBar } from "./reply-quote"
 import { SelfieDialog } from "./selfie-dialog"
 import { ImportantToggle } from "./important-flag"
+import { MentionSuggestions } from "./mention-suggestions"
 import { ViewOnceIcon, ViewOnceToggle } from "./view-once-icon"
 import { VoiceDock } from "./voice-dock"
 
@@ -118,6 +121,18 @@ export function ChatComposer({
   const { draft: replyDraft, cancelReply } = useReply()
   const schedule = useSchedule()
   const [contentRef, contentHeight] = useElementHeight<HTMLDivElement>()
+  // En groupe : « @ » propose les membres à mentionner, dans une liste calée sur le champ.
+  const mentionMembers = useMentionMembers()
+  const [mentionAnchor, setMentionAnchor] = useState<HTMLElement | null>(null)
+  const mention = useMentionAutocomplete({
+    value,
+    onValueChange: (next) => {
+      setValue(next)
+      onTyping?.()
+    },
+    fieldRef: textareaRef,
+    members: mentionMembers,
+  })
   const swap = useTempoTransition(transition.swap)
   const fade = useTempoTransition(transition.fade)
   const resize = useTempoTransition(spring.height)
@@ -209,12 +224,15 @@ export function ChatComposer({
     const appliesImportant =
       isImportant && (content !== "" || (!appliesViewOnce && files.some((file) => file.voice)))
     const important = appliesImportant ? { important: true } : {}
+    // Les membres dont le « @Nom » figure dans le texte (choisis dans la liste ou tapés en entier).
+    const mentions = mentionedMembers(content, mentionMembers)
+    const mentioned = mentions.length > 0 ? { mentions } : {}
     const parts: OutgoingPart[] = appliesViewOnce
       ? [
-          ...(content ? [{ content, files: [], options: { replyTo, ...important } }] : []),
+          ...(content ? [{ content, files: [], options: { replyTo, ...important, ...mentioned } }] : []),
           { content: "", files, options: { ...options, viewOnce: true, ...(!content && { replyTo }) } },
         ]
-      : [{ content, files, options: { ...options, replyTo, ...important } }]
+      : [{ content, files, options: { ...options, replyTo, ...important, ...mentioned } }]
 
     if (schedule.armedAt) {
       for (const part of parts) {
@@ -247,6 +265,8 @@ export function ChatComposer({
   }
 
   function handleKeyDown(event: React.KeyboardEvent<HTMLTextAreaElement>) {
+    // Liste des mentions ouverte : ↑ ↓ Entrée Tab Échap lui reviennent.
+    if (mention.handleKeyDown(event)) return
     // Échap abandonne la réponse en préparation (le texte reste).
     if (event.key === "Escape" && replyDraft) {
       event.preventDefault()
@@ -438,12 +458,14 @@ export function ChatComposer({
                     initial={{ opacity: 0, y: 8, filter: blur.icon }}
                     animate={{ opacity: 1, y: 0, filter: "blur(0px)", transition: { ...morph, opacity: swap, filter: swap } }}
                     exit={{ opacity: 0, filter: blur.icon, transition: swap }}
+                    ref={setMentionAnchor}
                     className={cn(
                       "flex flex-col rounded-3xl border bg-input/30 transition-[border-color,box-shadow] focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50",
                       // Message important armé : le champ en prend la couleur.
                       isImportant && "border-priority/50 focus-within:border-priority/70 focus-within:ring-priority/20"
                     )}
                   >
+                    <MentionSuggestions mention={mention} anchor={mentionAnchor} />
                     <AttachmentDraftList
                       drafts={attachments.drafts}
                       notice={attachments.notice}
@@ -477,10 +499,14 @@ export function ChatComposer({
                           autoCapitalize="sentences"
                           onChange={(event) => {
                             setValue(event.target.value)
+                            mention.handleSelect(event)
                             onTyping?.()
                           }}
+                          onSelect={mention.handleSelect}
+                          {...mention.fieldProps}
                           // Quitter le champ (ailleurs que dans le compositeur) rend la main à la voix.
                           onBlur={(event) => {
+                            mention.handleBlur()
                             if (!event.currentTarget.form?.contains(event.relatedTarget)) {
                               setIsKeyboardOpen(false)
                             }
@@ -520,6 +546,7 @@ export function ChatComposer({
 
       <ComposerHint
         view={view}
+        canMention={mentionMembers.length > 0}
         isViewOnce={isViewOnce}
         hasFailures={attachments.hasFailures}
         notice={restrictions.write ?? restrictions.voice}
@@ -615,11 +642,14 @@ function RestrictedComposer({
  */
 function ComposerHint({
   view,
+  canMention,
   isViewOnce,
   hasFailures,
   notice,
 }: {
   view: ComposerView
+  /** En groupe : on rappelle qu'« @ » mentionne un membre. */
+  canMention: boolean
   /** Vue unique armée : on rappelle ce qu'elle fera. */
   isViewOnce: boolean
   hasFailures: boolean
@@ -670,8 +700,13 @@ function ComposerHint({
             view === "text" ? (
               <>
                 <kbd className={kbd}>Entrée</kbd> pour envoyer ·{" "}
-                <kbd className={kbd}>Maj + Entrée</kbd> pour un saut de ligne · glissez ou
-                collez des fichiers pour les joindre
+                <kbd className={kbd}>Maj + Entrée</kbd> pour un saut de ligne ·{" "}
+                {canMention && (
+                  <>
+                    <kbd className={kbd}>@</kbd> pour mentionner ·{" "}
+                  </>
+                )}
+                glissez ou collez des fichiers pour les joindre
               </>
             ) : (
               <>
