@@ -2,6 +2,7 @@
 
 import { createContext, use, useEffect, useEffectEvent, useRef, useState } from "react"
 import { createAudioMeter, elementSource, type AudioMeter } from "@/components/voice-audio"
+import { useSimpleMode } from "@/features/simple-mode/hooks/use-simple-mode"
 import { closeAudioContext } from "@/lib/audio-context"
 import { isPlayableAudio } from "../lib/attachments"
 import { getResumePositionMs } from "../lib/listen-resume"
@@ -148,7 +149,10 @@ export function VoicePlaybackProvider({
   const playersRef = useRef(new Map<string, PlayerControls>())
   const audioContextRef = useRef<AudioContext | null>(null)
   const meterRef = useRef<AudioMeter | null>(null)
-  const [rate, setRate] = useState<PlaybackRate>(readPlaybackRate)
+  const [storedRate, setRate] = useState<PlaybackRate>(readPlaybackRate)
+  // Mode simplifié : la vitesse ne se règle plus (bouton masqué), les vocaux passent à vitesse normale.
+  const isSimple = useSimpleMode()
+  const rate: PlaybackRate = isSimple ? 1 : storedRate
   const [nowPlaying, setNowPlaying] = useState<NowPlaying | null>(null)
   /** Lecture enchaînée (« Écouter les vocaux ») : nombre de vocaux déjà passés. */
   const [sequence, setSequence] = useState<{ done: number } | null>(null)

@@ -14,6 +14,7 @@ import { SignOutDialog } from "@/features/auth/components/sign-out-dialog"
 import { NotificationSettings } from "@/features/push/components/notification-settings"
 import { QUIET_SETTINGS_ANCHOR } from "@/features/quiet-mode/components/quiet-mode-button"
 import { QuietModeSettings } from "@/features/quiet-mode/components/quiet-mode-settings"
+import { SimpleModeSettings } from "@/features/simple-mode/components/simple-mode-settings"
 import { ThemeSettings } from "@/features/theme/components/theme-settings"
 import { PAGE_ENTRANCE } from "@/lib/motion"
 import { ConnectedDevices } from "./connected-devices"
@@ -31,7 +32,7 @@ import { usePasswordStatus } from "../hooks/use-password-status"
 const COLUMN_CLASS = "flex flex-col gap-5"
 
 /**
- * Profil : identité, sécurité, préférences, puis le compte. Une seule
+ * Profil : le mode simplifié, puis identité, sécurité, préférences et le compte. Une seule
  * colonne sur mobile ; sur grand écran, deux colonnes fixes — à gauche qui
  * l'on est et comment on entre, à droite comment l'application se comporte —
  * pour ne pas laisser de grands vides de part et d'autre.
@@ -55,6 +56,12 @@ export function ProfileScreen({ user }: { user: SessionUser }) {
 
       {/* `items-start` : chaque colonne garde sa hauteur, sans s'étirer sur l'autre. */}
       <Effect {...PAGE_ENTRANCE} className="grid gap-5 lg:grid-cols-2 lg:items-start lg:gap-x-10">
+        {/* En tête, sur toute la largeur : vite trouvé par un proche qui l'active,
+            et le chemin du retour reste évident pour qui l'a activé. */}
+        <div className="lg:col-span-2">
+          <SimpleModeSettings />
+        </div>
+
         <div className={COLUMN_CLASS}>
           {/* Identité : le nom (ce que voient vos amis) et l'adresse (jamais montrée), modifiables sur place. */}
           <section aria-label="Identité" className="divide-y overflow-hidden rounded-3xl border bg-card">

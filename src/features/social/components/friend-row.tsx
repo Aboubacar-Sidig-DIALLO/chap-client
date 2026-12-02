@@ -65,7 +65,8 @@ export function FriendRow({ friend, currentUserId, now, isActive, unreadCount, o
             isBlocked={isBlockedByMe}
             onRemoveFriend={() => void onRemove(friend.id)}
             onSetBlocked={(blocked) => void onSetBlocked(friend.id, blocked)}
-            triggerClassName={REVEAL_ON_HOVER}
+            // Mode simplifié : retirer ou bloquer se fait depuis la conversation, pas d'un geste égaré dans la liste.
+            triggerClassName={`${REVEAL_ON_HOVER} simple:hidden`}
           />
         </>
       }

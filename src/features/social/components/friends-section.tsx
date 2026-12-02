@@ -80,8 +80,12 @@ export function FriendsSection({
         count={friends.length}
         action={
           <div className="flex items-center">
-            {/* Une même annonce à plusieurs amis : utile dès qu'on en a deux. */}
-            {reachable.length >= 2 && <BroadcastDialog friends={reachable} />}
+            {/* Une même annonce à plusieurs amis : utile dès qu'on en a deux (masquée en mode simplifié). */}
+            {reachable.length >= 2 && (
+              <span className="contents simple:hidden">
+                <BroadcastDialog friends={reachable} />
+              </span>
+            )}
             <InviteButton variant="ghost" size="sm" label="Inviter" className="h-9 text-voice md:h-8" />
           </div>
         }

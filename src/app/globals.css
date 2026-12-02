@@ -8,6 +8,12 @@
  */
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
+/*
+ * Mode simplifié posé sur `<html data-simple>` avant la première peinture (`features/simple-mode`) :
+ * `simple:` agrandit ou allège un élément pour qui l'a choisi, sans rien changer pour les autres.
+ */
+@custom-variant simple (&:where([data-simple], [data-simple] *));
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -268,6 +274,25 @@
   --sidebar-accent-foreground: oklch(0.985 0 0);
   --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.556 0 0);
+}
+
+/*
+ * Mode simplifié : tout ce qui est mesuré en `rem` (textes, espacements, cibles
+ * tactiles) grandit d'un huitième, comme un zoom de lecture ; les textes
+ * secondaires gagnent en contraste, pour des yeux qui fatiguent.
+ */
+:root[data-simple] {
+  font-size: 112.5%;
+}
+
+:root[data-simple]:not([data-theme="dark"]),
+[data-simple] [data-theme="light"] {
+  --muted-foreground: oklch(0.44 0 0);
+}
+
+:root[data-simple][data-theme="dark"],
+[data-simple] [data-theme="dark"] {
+  --muted-foreground: oklch(0.8 0 0);
 }
 
 /*

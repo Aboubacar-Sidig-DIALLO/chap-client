@@ -3,6 +3,7 @@ import { Figtree } from "next/font/google"
 import { ImpersonationBanner } from "@/features/admin/components/impersonation-banner"
 import { SessionEndedListener } from "@/features/auth/components/session-ended-listener"
 import { PushNavigationListener } from "@/features/push/components/push-navigation-listener"
+import { SimpleModeController } from "@/features/simple-mode/components/simple-mode-controller"
 import { IncomingCallNotifier } from "@/features/social/components/incoming-call"
 import { ThemeController } from "@/features/theme/components/theme-controller"
 import { APP_NAME } from "@/lib/config"
@@ -31,10 +32,12 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    // `data-theme` est posé sur `<html>` avant l'hydratation, par le script du thème.
+    // `data-theme` et `data-simple` sont posés sur `<html>` avant l'hydratation, par leurs scripts.
     <html lang="fr" className={`${figtree.variable} h-full font-sans antialiased`} suppressHydrationWarning>
       <body className="flex min-h-full flex-col">
         <ThemeController />
+        {/* Mode simplifié (textes agrandis, l'essentiel seulement), posé lui aussi avant la première peinture. */}
+        <SimpleModeController />
         {/* Administrateur connecté « en tant que » quelqu'un : toujours visible. */}
         <ImpersonationBanner />
         {children}

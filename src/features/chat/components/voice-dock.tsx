@@ -53,6 +53,8 @@ import { useVoicePlayback } from "./voice-playback"
 
 /** Diamètre du bouton micro (px) : l'action principale de l'application. */
 const MIC_SIZE = 68
+/** En mode simplifié, l'orbe est la seule chose à trouver : bien plus grand. */
+const SIMPLE_MIC_SIZE = 108
 
 /** Ce que fait le bouton micro, et donc l'icône qu'il montre. */
 type MicIcon = "mic" | "cancel" | "send" | "review" | "sending" | "play" | "pause"
@@ -126,6 +128,12 @@ interface VoiceDockProps {
   isScheduled?: boolean
   /** Le prochain vocal est marqué important : un « ! » sur l'orbe. */
   isImportant?: boolean
+  /**
+   * Mode simplifié : un orbe bien plus grand qui porte le chronomètre, des
+   * consignes « touchez » plutôt que « maintenez », et de chaque côté au plus
+   * un bouton, nommé en toutes lettres (ni pause, ni réécoute à part).
+   */
+  isSimple?: boolean
   disabled?: boolean
 }
 
@@ -159,6 +167,7 @@ export function VoiceDock({
   isViewOnce = false,
   isScheduled = false,
   isImportant = false,
+  isSimple = false,
   disabled,
 }: VoiceDockProps) {
   /** Ni vue unique ni envoi programmé : le vocal peut s'entendre en direct. */
@@ -526,6 +535,7 @@ export function VoiceDock({
         isExtending,
         canExtend: lastVoice !== null,
         notice,
+        isSimple,
       })
 
   const view = isSending
@@ -538,8 +548,8 @@ export function VoiceDock({
           ? "locked"
           : "idle"
   // En mains libres : un casque pour s'arrêter et se réécouter avant d'envoyer
-  // (inutile si l'orbe y mène déjà).
-  const canReview = view === "locked" && hasRecording && !alwaysReview
+  // (inutile si l'orbe y mène déjà ; absent du mode simplifié).
+  const canReview = view === "locked" && hasRecording && !alwaysReview && !isSimple
   const visibleProblem = recorder.error
     ? ({ kind: "restart", message: recorder.error } as const)
     : problem
@@ -583,23 +593,25 @@ export function VoiceDock({
         <div className="grid grid-cols-[1fr_auto_1fr] items-end gap-2">
           <DockSide side="left" view={view}>
             {view === "idle" && <div className="flex items-center gap-0.5">{leading}</div>}
-            {view === "hold" && <RecordingTimer elapsedMs={recorder.elapsedMs} isLive={isLive} />}
+            {/* Mode simplifié : le chronomètre est sur l'orbe. */}
+            {view === "hold" && !isSimple && <RecordingTimer elapsedMs={recorder.elapsedMs} isLive={isLive} />}
             {(view === "locked" || view === "sending" || view === "review") && (
               <div className="flex items-center gap-1">
                 <AnimateIcon animateOnHover animateOnTap asChild>
-                  <Button
-                    type="button"
+                  <DockAction
+                    isSimple={isSimple}
+                    label={view === "review" ? "Supprimer le vocal enregistré" : "Annuler le message vocal"}
+                    text={view === "review" ? "Supprimer" : "Annuler"}
                     variant="ghost"
-                    size="icon"
-                    aria-label={view === "review" ? "Supprimer le vocal enregistré" : "Annuler le message vocal"}
                     disabled={isSending}
                     onClick={view === "review" ? discardReview : cancel}
-                    className="size-10 text-muted-foreground hover:text-destructive"
+                    className="text-muted-foreground hover:text-destructive"
                   >
                     <Delete02 size={18} />
-                  </Button>
+                  </DockAction>
                 </AnimateIcon>
                 {view === "locked" &&
+                  !isSimple &&
                   (hasRecording ? (
                     <PausableTimer
                       elapsedMs={recorder.elapsedMs}
@@ -615,6 +627,9 @@ export function VoiceDock({
           </DockSide>
 
           <MicButton
+            size={isSimple ? SIMPLE_MIC_SIZE : MIC_SIZE}
+            // Mode simplifié : le temps écoulé, lisible sur l'orbe même, tant que le micro est ouvert.
+            elapsedMs={isSimple && isActive ? recorder.elapsedMs : null}
             tone={tone}
             icon={icon}
             getLevel={getLevel}
@@ -643,9 +658,13 @@ export function VoiceDock({
                   : { onClick: () => void finish(), "aria-label": "Envoyer le message vocal" }
                 : {
                     ...pushToTalk.buttonProps,
-                    "aria-label": canTalkLive
-                      ? `Maintenir pour parler en direct — ${formatPresent(talkie.audience)} (appui simple : mains libres)`
-                      : "Maintenir pour parler (appui simple : mains libres)",
+                    "aria-label": isSimple
+                      ? canTalkLive
+                        ? `Parler en direct — ${formatPresent(talkie.audience)}`
+                        : "Parler"
+                      : canTalkLive
+                        ? `Maintenir pour parler en direct — ${formatPresent(talkie.audience)} (appui simple : mains libres)`
+                        : "Maintenir pour parler (appui simple : mains libres)",
                   }
             }
           />
@@ -655,17 +674,17 @@ export function VoiceDock({
               <div className="flex items-center gap-0.5">
                 {trailing}
                 {onOpenKeyboard && (
-                  <Button
-                    type="button"
+                  <DockAction
+                    isSimple={isSimple}
+                    label="Écrire un message"
+                    text="Écrire"
                     variant="ghost"
-                    size="icon"
                     disabled={disabled}
-                    aria-label="Écrire un message"
                     onClick={onOpenKeyboard}
-                    className="size-10 text-muted-foreground"
+                    className="text-muted-foreground"
                   >
                     <HugeiconsIcon icon={KeyboardIcon} size={18} strokeWidth={2} />
-                  </Button>
+                  </DockAction>
                 )}
               </div>
             )}
@@ -675,16 +694,15 @@ export function VoiceDock({
                 <AnimatePresence initial={false}>
                   {canReview && <ReviewListenButton key="listen" onClick={() => void stopForReview()} />}
                 </AnimatePresence>
-                <Button
-                  type="button"
-                  size="icon"
-                  aria-label={isSending ? "Envoi du message vocal…" : "Envoyer le message vocal"}
+                <DockAction
+                  isSimple={isSimple}
+                  label={isSending ? "Envoi du message vocal…" : "Envoyer le message vocal"}
+                  text="Envoyer"
                   disabled={view === "review" ? false : !hasRecording}
                   onClick={() => void (view === "review" ? sendReview() : finish())}
-                  className="size-10"
                 >
                   {isSending ? <Spinner size={18} /> : <ArrowUp02 size={18} />}
-                </Button>
+                </DockAction>
               </div>
             )}
           </DockSide>
@@ -717,6 +735,8 @@ interface CaptionState {
   canExtend: boolean
   /** Un mot bref sur ce qui vient de se passer (« Ajouté à votre vocal »). */
   notice: string | null
+  /** Mode simplifié : le geste qui marche à coup sûr, toucher, plutôt que maintenir. */
+  isSimple: boolean
 }
 
 /** La consigne sous le bouton micro : ce que fait le geste, et qui vous entend. */
@@ -749,6 +769,10 @@ function getCaption(state: CaptionState) {
   }
   if (isHolding && state.isScheduled) return "Relâchez pour programmer"
   if (isHolding) return state.isViewOnce ? "Relâchez pour envoyer · écoute unique" : "Relâchez pour envoyer"
+  if (isActive && state.isSimple) {
+    if (state.alwaysReview) return "Touchez pour vous réécouter"
+    return state.isScheduled ? "Touchez pour programmer" : "Touchez pour envoyer"
+  }
   if (isActive && state.alwaysReview) {
     return state.isViewOnce ? "Écoute unique · touchez pour réécouter" : "Verrouillé · touchez pour réécouter"
   }
@@ -757,6 +781,10 @@ function getCaption(state: CaptionState) {
     return state.isViewOnce ? "Écoute unique · écoutez ou envoyez" : "Verrouillé · écoutez ou envoyez"
   }
   if (state.notice) return state.notice
+  if (state.isSimple) {
+    if (state.isScheduled) return "Envoi programmé · touchez pour parler"
+    return state.canTalkLive ? "Touchez pour parler en direct" : "Touchez pour parler"
+  }
   if (state.canExtend) return "Maintenir pour compléter le vocal"
   if (state.isScheduled) return "Envoi programmé · maintenir pour enregistrer"
   if (state.isViewOnce) return "Écoute unique · maintenir pour parler"
@@ -765,6 +793,10 @@ function getCaption(state: CaptionState) {
 }
 
 interface MicButtonProps {
+  /** Diamètre de l'orbe (px) ; ses icônes suivent, en proportion. */
+  size: number
+  /** Temps écoulé à afficher sur l'orbe, sous son icône (mode simplifié) ; `null` : rien. */
+  elapsedMs: number | null
   tone: VoiceHaloTone
   icon: MicIcon
   getLevel?: () => number
@@ -793,6 +825,8 @@ interface MicButtonProps {
  * ondes, une icône qui dit ce que fait l'appui, et la consigne du geste dessous.
  */
 function MicButton({
+  size,
+  elapsedMs,
   tone,
   icon,
   getLevel,
@@ -812,9 +846,12 @@ function MicButton({
   const pop = useTempoTransition(spring.pop)
   const swap = useTempoTransition(transition.swap)
   const morph = useTempoTransition(spring.morph)
+  /** Taille d'une icône dessinée pour l'orbe standard, ramenée à celui-ci. */
+  const glyph = (px: number) => Math.round((px * size) / MIC_SIZE)
 
   return (
-    <div className="relative -mt-9 flex flex-col items-center gap-2">
+    // L'orbe déborde au-dessus du dock d'un peu plus de la moitié de sa hauteur.
+    <div className="relative flex flex-col items-center gap-2" style={{ marginTop: -Math.round(size * 0.53) }}>
       {/* Pendant l'appui : glisser vers le haut verrouille, on peut alors lâcher. */}
       <AnimatePresence>
         {isHolding && <LockRail key="lock-rail" progress={lockProgress} />}
@@ -835,25 +872,30 @@ function MicButton({
               {...buttonProps}
               className="block touch-none rounded-full outline-none select-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:opacity-60"
             >
-              <VoiceHalo size={MIC_SIZE} tone={tone} getLevel={getLevel} isBreathing={isBreathing}>
-                <span className="relative inline-flex">
-                  <AnimatePresence mode="popLayout" initial={false}>
-                    <motion.span
-                      key={icon}
-                      className="inline-flex"
-                      initial={{ opacity: 0, scale: scale.icon, filter: blur.icon }}
-                      animate={{ opacity: 1, scale: 1, filter: "blur(0px)", transition: swap }}
-                      exit={{ opacity: 0, scale: scale.icon, filter: blur.icon, transition: swap }}
-                    >
-                      {icon === "mic" && <Mic size={30} />}
-                      {icon === "cancel" && <Delete02 size={26} />}
-                      {icon === "send" && <ArrowUp02 size={28} />}
-                      {icon === "review" && <HugeiconsIcon icon={HeadphonesIcon} size={28} strokeWidth={2} />}
-                      {icon === "sending" && <Spinner size={26} />}
-                      {icon === "play" && <Play size={28} fill="currentColor" className="translate-x-0.5" />}
-                      {icon === "pause" && <Pause size={28} fill="currentColor" />}
-                    </motion.span>
-                  </AnimatePresence>
+              <VoiceHalo size={size} tone={tone} getLevel={getLevel} isBreathing={isBreathing}>
+                <span className="flex flex-col items-center gap-0.5">
+                  <span className="relative inline-flex">
+                    <AnimatePresence mode="popLayout" initial={false}>
+                      <motion.span
+                        key={icon}
+                        className="inline-flex"
+                        initial={{ opacity: 0, scale: scale.icon, filter: blur.icon }}
+                        animate={{ opacity: 1, scale: 1, filter: "blur(0px)", transition: swap }}
+                        exit={{ opacity: 0, scale: scale.icon, filter: blur.icon, transition: swap }}
+                      >
+                        {icon === "mic" && <Mic size={glyph(30)} />}
+                        {icon === "cancel" && <Delete02 size={glyph(26)} />}
+                        {icon === "send" && <ArrowUp02 size={glyph(28)} />}
+                        {icon === "review" && <HugeiconsIcon icon={HeadphonesIcon} size={glyph(28)} strokeWidth={2} />}
+                        {icon === "sending" && <Spinner size={glyph(26)} />}
+                        {icon === "play" && <Play size={glyph(28)} fill="currentColor" className="translate-x-0.5" />}
+                        {icon === "pause" && <Pause size={glyph(28)} fill="currentColor" />}
+                      </motion.span>
+                    </AnimatePresence>
+                  </span>
+                  {elapsedMs !== null && (
+                    <time className="text-sm leading-none font-semibold tabular-nums">{formatDuration(elapsedMs)}</time>
+                  )}
                 </span>
               </VoiceHalo>
             </button>
@@ -903,7 +945,7 @@ function MicButton({
         La consigne déborde de l'orbe sans élargir sa colonne : sinon, invisible, la
         colonne recouvrirait les boutons voisins (le chronomètre ⏸ / ▶) et volerait leurs clics.
       */}
-      <span className="pointer-events-none relative h-4 w-full">
+      <span className="pointer-events-none relative h-4 w-full simple:h-6">
         <span className="absolute inset-y-0 left-1/2 grid -translate-x-1/2 place-items-center">
           <AnimatePresence mode="popLayout" initial={false}>
             <motion.span
@@ -913,7 +955,7 @@ function MicButton({
               animate={{ opacity: 1, filter: "blur(0px)", transition: swap }}
               exit={{ opacity: 0, filter: blur.icon, transition: swap }}
               className={cn(
-                "text-[11px] font-medium whitespace-nowrap",
+                "text-[11px] font-medium whitespace-nowrap simple:text-sm simple:font-semibold",
                 isCancelArmed ? "text-destructive" : "text-muted-foreground"
               )}
             >
@@ -1045,9 +1087,10 @@ function DockSide({
   const swap = useTempoTransition(transition.swap)
 
   return (
+    // Le fond des côtés s'arrête au-dessus de la consigne de l'orbe, qui déborde sous eux.
     <div
       className={cn(
-        "flex min-h-10 min-w-0 items-center pb-6",
+        "flex min-h-10 min-w-0 items-center pb-6 simple:pb-8",
         side === "left" ? "justify-self-start" : "justify-self-end"
       )}
     >
@@ -1062,6 +1105,43 @@ function DockSide({
         </motion.div>
       </AnimatePresence>
     </div>
+  )
+}
+
+type DockActionProps = React.ComponentProps<typeof Button> & {
+  isSimple: boolean
+  /** Nom complet, pour les lecteurs d'écran (il contient `text`). */
+  label: string
+  /** Nom court, écrit sous l'icône en mode simplifié. */
+  text: string
+}
+
+/**
+ * Bouton d'un côté du dock. En mode standard, une icône seule ; en mode
+ * simplifié, une tuile bordée, plus grande, avec son nom écrit dessous :
+ * on voit que c'est un bouton, et ce qu'il fait, sans avoir à deviner.
+ */
+function DockAction({ isSimple, label, text, variant = "default", className, children, ...props }: DockActionProps) {
+  if (!isSimple) {
+    return (
+      <Button type="button" variant={variant} size="icon" aria-label={label} className={cn("size-10", className)} {...props}>
+        {children}
+      </Button>
+    )
+  }
+
+  return (
+    <Button
+      type="button"
+      // Un bouton « fantôme » ne se voit pas comme un bouton : il prend un contour.
+      variant={variant === "ghost" ? "outline" : variant}
+      aria-label={label}
+      className={cn("h-auto min-w-18 flex-col gap-1 rounded-2xl px-3 py-2 text-sm [&_svg]:size-6", className)}
+      {...props}
+    >
+      {children}
+      <span aria-hidden>{text}</span>
+    </Button>
   )
 }
 

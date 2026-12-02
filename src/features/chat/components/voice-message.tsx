@@ -239,7 +239,7 @@ export function VoiceMessage({ attachment, message, isOwn }: VoiceMessageProps) 
       data-variant={isOwn ? "own" : "other"}
       data-listen={tone}
       className={cn(
-        "relative flex w-64 max-w-full scroll-my-24 items-center gap-2.5 rounded-2xl py-2 pr-3 pl-2",
+        "relative flex w-64 max-w-full scroll-my-24 items-center gap-2.5 rounded-2xl py-2 pr-3 pl-2 simple:w-72 simple:gap-3",
         isOwn ? "rounded-br-md" : "rounded-bl-md bg-muted",
         // En cours d'envoi ou en échec : la bulle neutre de l'expéditeur.
         isOwn && (tone ? "listen-card" : "bg-primary text-primary-foreground"),
@@ -352,7 +352,7 @@ export function VoiceMessage({ attachment, message, isOwn }: VoiceMessageProps) 
           />
         </div>
 
-        <div className="mt-0.5 flex items-center gap-1.5 text-[11px] tabular-nums">
+        <div className="mt-0.5 flex items-center gap-1.5 text-[11px] tabular-nums simple:text-sm">
           {isUnheard && (
             <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-read" />
           )}
@@ -391,7 +391,7 @@ export function VoiceMessage({ attachment, message, isOwn }: VoiceMessageProps) 
             rate={playback.rate}
             onClick={playback.cycleRate}
             className={cn(
-              "ml-auto min-w-9 px-1.5 py-px text-[11px] focus-visible:ring-current/40",
+              "ml-auto min-w-9 px-1.5 py-px text-[11px] focus-visible:ring-current/40 simple:hidden",
               tone ? "bg-tone/15" : isOwn ? "bg-primary-foreground/15" : "bg-foreground/10"
             )}
           />
@@ -402,7 +402,7 @@ export function VoiceMessage({ attachment, message, isOwn }: VoiceMessageProps) 
               onClick={() => immersive.open(attachment.id)}
               aria-label="Écouter en plein écran"
               title="Écouter en plein écran"
-              className="-mr-1 grid size-6 shrink-0 place-items-center rounded-full opacity-70 outline-none transition-[opacity,background-color] hover:bg-current/10 hover:opacity-100 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-current/40"
+              className="-mr-1 grid size-6 shrink-0 place-items-center rounded-full opacity-70 outline-none simple:hidden transition-[opacity,background-color] hover:bg-current/10 hover:opacity-100 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-current/40"
             >
               <HugeiconsIcon icon={ArrowExpand01Icon} size={13} strokeWidth={2.2} aria-hidden />
             </button>
@@ -458,7 +458,7 @@ function PlayButton({ isPlaying, resumeAtMs, isOwn, isUnheard, isToned, onToggle
         aria-label={label}
         title={label}
         className={cn(
-          "press grid size-10 shrink-0 place-items-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
+          "press grid size-10 shrink-0 place-items-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring/50 simple:size-14 simple:[&_svg]:size-6",
           isToned
             ? "bg-tone text-background shadow-sm"
             : isOwn

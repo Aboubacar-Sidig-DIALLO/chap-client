@@ -121,10 +121,11 @@ export function MessageList({
             role="log"
             aria-label="Messages"
             aria-live="polite"
-            // La pastille « Écouter » ne cache pas le dernier vocal, même haussée au-dessus de l'orbe.
+            // La pastille « Écouter » ne cache pas le dernier vocal, même haussée au-dessus de l'orbe
+            // (plus grand en mode simplifié : il déborde davantage).
             className={cn(
-              "scrollbar-subtle h-full overflow-y-auto overscroll-contain px-3 pt-4 pb-16 sm:px-4 sm:pt-6 md:px-(--reading-gutter)",
-              showListenAll && "group-has-data-orb-floating/room:pb-28"
+              "scrollbar-subtle h-full overflow-y-auto overscroll-contain px-3 pt-4 pb-16 simple:pb-20 sm:px-4 sm:pt-6 md:px-(--reading-gutter)",
+              showListenAll && "group-has-data-orb-floating/room:pb-28 simple:group-has-data-orb-floating/room:pb-32"
             )}
           >
             {/* Peu de messages : ils se posent en bas, près de la saisie, comme dans une messagerie. */}
@@ -217,7 +218,7 @@ export function MessageList({
         {/* Raccourcis du bas : écouter les vocaux en attente, revenir aux derniers messages.
             Ils apparaissent sur place (`scale.action` + `blur.icon`) et se décalent en douceur ;
             quand l'orbe flotte au-dessus du compositeur, ils montent pour lui laisser sa place. */}
-        <div className="pointer-events-none absolute inset-x-0 bottom-4 flex justify-center gap-2 transition-[bottom] duration-300 ease-out group-has-data-orb-floating/room:bottom-16 motion-reduce:transition-none">
+        <div className="pointer-events-none absolute inset-x-0 bottom-4 flex justify-center gap-2 transition-[bottom] duration-300 ease-out group-has-data-orb-floating/room:bottom-16 simple:group-has-data-orb-floating/room:bottom-20 motion-reduce:transition-none">
           <AnimatePresence mode="popLayout">
             {showListenAll && (
               <motion.div

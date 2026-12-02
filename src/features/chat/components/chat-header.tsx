@@ -106,7 +106,7 @@ export function ChatHeader(props: ChatHeaderProps) {
 
         <div className="min-w-0 flex-1">
           <div className="flex min-w-0 items-center gap-1.5">
-            <h1 className="truncate text-base font-semibold sm:text-sm">
+            <h1 className="truncate text-base font-semibold sm:text-sm simple:text-lg">
               {props.type === "group" ? (
                 <button
                   type="button"
@@ -122,10 +122,11 @@ export function ChatHeader(props: ChatHeaderProps) {
                 title
               )}
             </h1>
-            {/* Application de l'instant : rappel discret que les messages ne durent qu'une heure, une fois vus. */}
+            {/* Application de l'instant : rappel discret que les messages ne durent qu'une heure, une fois vus.
+                Masqué en mode simplifié : un détail de plus à déchiffrer, sans geste à faire. */}
             <span
               title="Les messages disparaissent une heure après avoir été vus"
-              className="relative z-10 flex shrink-0 items-center gap-0.5 rounded-full bg-muted px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground"
+              className="relative z-10 flex shrink-0 items-center gap-0.5 rounded-full bg-muted px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground simple:hidden"
             >
               <HugeiconsIcon icon={HourglassIcon} size={11} strokeWidth={2.5} aria-hidden />
               1 h
@@ -178,7 +179,7 @@ function StatusText({ status }: { status: StatusLine | null }) {
     <p
       role="status"
       className={cn(
-        "flex min-h-4 items-center gap-1.5 text-xs text-muted-foreground",
+        "flex min-h-4 items-center gap-1.5 text-xs text-muted-foreground simple:text-sm",
         status?.isOnline && "text-emerald-600 dark:text-emerald-400"
       )}
     >

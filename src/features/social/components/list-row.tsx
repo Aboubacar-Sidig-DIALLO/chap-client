@@ -54,7 +54,7 @@ export function ListRow({
     <>
       {leading}
       <span className="block min-w-0 flex-1">
-        <span className={cn("block truncate font-medium", unreadCount > 0 && "font-semibold")}>{title}</span>
+        <span className={cn("block truncate font-medium simple:text-lg", unreadCount > 0 && "font-semibold")}>{title}</span>
         {description && <span className="block truncate text-sm text-muted-foreground">{description}</span>}
       </span>
       <MentionBadge visible={hasUnreadMention && unreadCount > 0} />

@@ -5,6 +5,7 @@ import { Clock01Icon, Notification01Icon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@/components/ui/menu"
 import { ROUTES } from "@/features/auth/lib/routes"
+import { useSimpleMode } from "@/features/simple-mode/hooks/use-simple-mode"
 import { cn } from "@/lib/utils"
 import { useQuietMode } from "../hooks/use-quiet-mode"
 import { QUIET_ICON } from "../lib/quiet-icon"
@@ -22,10 +23,15 @@ const timeFormatter = new Intl.DateTimeFormat("fr-FR", { hour: "numeric", minute
  * « Ne pas déranger » en un geste, depuis l'accueil : la cloche endormie
  * s'allume tant que rien ne doit sonner. Pour une heure, jusqu'au matin, ou sans fin ; et
  * le chemin vers les heures calmes de chaque jour.
+ *
+ * Mode simplifié : n'apparaît que lorsque le mode calme est actif, pour pouvoir
+ * le couper ; le reste du temps, un bouton de moins (les heures calmes restent au profil).
  */
 export function QuietModeButton({ className }: { className?: string }) {
   const router = useRouter()
   const { reason, now, state } = useQuietMode()
+  const isSimple = useSimpleMode()
+  if (isSimple && !reason) return null
   const isManual = reason?.kind === "manual"
   const morning = nextMorning(now)
   const isMorningTomorrow = morning.toDateString() !== now.toDateString()

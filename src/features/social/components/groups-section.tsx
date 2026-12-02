@@ -68,7 +68,12 @@ export function GroupsSection({
       title="Groupes"
       icon={UserGroupIcon}
       count={groups.length}
-      action={<CreateGroupDialog {...createGroupDialog} friends={friends} onCreate={onCreate} />}
+      action={
+        // Mode simplifié : on est invité dans les groupes, on ne les crée pas (le proche s'en charge).
+        <span className="contents simple:hidden">
+          <CreateGroupDialog {...createGroupDialog} friends={friends} onCreate={onCreate} />
+        </span>
+      }
     >
       {/* Premier groupe, dernier groupe quitté : la liste et l'invitation se fondent l'une dans l'autre. */}
       <AutoHeight>
@@ -139,8 +144,11 @@ export function GroupsSection({
                         setInfoGroupId(group.id)
                         setIsInfoOpen(true)
                       }}
-                      // Des demandes attendent : la fiche, où y répondre, reste en vue.
-                      className={cn("size-10 sm:size-8", requests > 0 ? "text-voice" : `text-muted-foreground ${REVEAL_ON_HOVER}`)}
+                      // Des demandes attendent : la fiche, où y répondre, reste en vue (même en mode simplifié).
+                      className={cn(
+                        "size-10 sm:size-8",
+                        requests > 0 ? "text-voice" : `text-muted-foreground ${REVEAL_ON_HOVER} simple:hidden`
+                      )}
                     >
                       <HugeiconsIcon icon={InformationCircleIcon} size={18} strokeWidth={2} />
                     </Button>

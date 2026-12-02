@@ -25,6 +25,7 @@ import { ScheduleButton } from "@/features/scheduled/components/schedule-button"
 import { useReviewBeforeSend } from "@/features/profile/hooks/use-review-before-send"
 import { useSchedule } from "@/features/scheduled/components/schedule-provider"
 import { ScheduleStack } from "@/features/scheduled/components/schedule-stack"
+import { useSimpleMode } from "@/features/simple-mode/hooks/use-simple-mode"
 import { cn } from "@/lib/utils"
 import type { AttachmentDrafts } from "../hooks/use-attachment-drafts"
 import { useElementHeight } from "@/hooks/use-element-height"
@@ -90,6 +91,10 @@ const NO_RESTRICTIONS = { write: null, voice: null }
  * hauteur suit en douceur, le fond de la barre apparaît en fondu, l'orbe se
  * rétracte en bouton d'envoi et les boutons de pièce jointe glissent à leur
  * nouvelle place.
+ *
+ * Mode simplifié : la voix (un orbe plus grand) et le clavier, rien d'autre.
+ * Pièces jointes, selfie, vue unique, « important » et envoi programmé
+ * s'effacent, tout comme les raccourcis clavier en consigne.
  */
 export function ChatComposer({
   onSend,
@@ -114,6 +119,13 @@ export function ChatComposer({
   const [isImportant, setIsImportant] = useState(false)
   /** Préférence du profil : en mains libres, toucher l'orbe mène à la réécoute. */
   const alwaysReview = useReviewBeforeSend()
+  /** Mode simplifié : l'essentiel seulement (voir plus haut). */
+  const isSimple = useSimpleMode()
+  // Passé en mode simplifié avec une option armée : son bouton disparaît, l'option aussi.
+  if (isSimple && (isViewOnce || isImportant)) {
+    setIsViewOnce(false)
+    setIsImportant(false)
+  }
 
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
@@ -303,7 +315,7 @@ export function ChatComposer({
 
   // Fichiers et selfie comptent comme de l'écrit. Présents dans les deux modes,
   // ils glissent d'une place à l'autre (même `layoutId`).
-  const attachButtons = canWrite && (
+  const attachButtons = canWrite && !isSimple && (
     <motion.div layoutId={COMPOSER_LAYOUT_IDS.attachments} transition={morph} className="flex items-center gap-0.5 sm:gap-1">
       <AnimateIcon animateOnHover animateOnTap asChild>
         <Button
@@ -329,7 +341,7 @@ export function ChatComposer({
   // Vaut pour un vocal comme pour des fichiers : au repos, toujours là ;
   // en mode texte, seulement quand des fichiers attendent.
   // Vue unique et « important » s'excluent : armer l'un désarme l'autre.
-  const viewOnceToggle = (
+  const viewOnceToggle = !isSimple && (
     <ViewOnceToggle
       pressed={isViewOnce}
       onPressedChange={(pressed) => {
@@ -342,7 +354,7 @@ export function ChatComposer({
   )
 
   // Un texte ou un vocal : présent dans les deux modes, toujours au même endroit (avant l'horloge).
-  const importantToggle = (
+  const importantToggle = !isSimple && (
     <ImportantToggle
       pressed={isImportant}
       onPressedChange={(pressed) => {
@@ -353,6 +365,20 @@ export function ChatComposer({
       className={ICON_BUTTON_CLASS}
     />
   )
+
+  /** L'heure d'envoi, ouverte depuis l'orbe ou depuis la saisie (on y revient à la fermeture). */
+  function scheduleButton(from: ComposerView) {
+    if (isSimple) return null
+    return (
+      <ScheduleButton
+        open={schedulePickerFrom === from}
+        onOpenChange={(open) => handleSchedulePickerOpenChange(from, open)}
+        finalFocus={from === "text" ? textareaRef : undefined}
+        disabled={disabled}
+        className={ICON_BUTTON_CLASS}
+      />
+    )
+  }
 
   return (
     <form
@@ -410,7 +436,7 @@ export function ChatComposer({
               )}
             </AnimatePresence>
             {/* L'orbe déborde au-dessus du dock : de quoi ne pas couvrir les bandeaux. */}
-            {view === "voice" && hasBanner && <div aria-hidden className="h-8" />}
+            {view === "voice" && hasBanner && <div aria-hidden className="h-8 simple:h-12" />}
             <LayoutGroup id="composer">
               <AnimatePresence mode="popLayout" initial={false}>
                 {view === "voice" ? (
@@ -422,12 +448,14 @@ export function ChatComposer({
                   >
                     <VoiceDock
                       onSend={send}
-                      onExtend={onExtendVoice}
+                      // Compléter son dernier vocal (le « + » sur l'orbe) : un geste de plus, réservé au mode standard.
+                      onExtend={isSimple ? undefined : onExtendVoice}
                       // Un message écrit entre-temps : le dernier vocal n'est plus « le dernier ».
                       extendWindowKey={sentCount}
                       alwaysReview={alwaysReview}
                       onRecordingChange={onRecordingChange}
                       onOpenKeyboard={canWrite ? () => setIsKeyboardOpen(true) : undefined}
+                      isSimple={isSimple}
                       leading={
                         <>
                           {attachButtons}
@@ -437,12 +465,7 @@ export function ChatComposer({
                       trailing={
                         <>
                           {importantToggle}
-                          <ScheduleButton
-                            open={schedulePickerFrom === "voice"}
-                            onOpenChange={(open) => handleSchedulePickerOpenChange("voice", open)}
-                            disabled={disabled}
-                            className={ICON_BUTTON_CLASS}
-                          />
+                          {scheduleButton("voice")}
                         </>
                       }
                       isViewOnce={isViewOnce}
@@ -518,13 +541,7 @@ export function ChatComposer({
                       </ScrollFade>
 
                       {importantToggle}
-                      <ScheduleButton
-                        open={schedulePickerFrom === "text"}
-                        onOpenChange={(open) => handleSchedulePickerOpenChange("text", open)}
-                        finalFocus={textareaRef}
-                        disabled={disabled}
-                        className={ICON_BUTTON_CLASS}
-                      />
+                      {scheduleButton("text")}
                       <SendButton
                         hasContent={hasContent}
                         canSend={canSend}
@@ -546,6 +563,7 @@ export function ChatComposer({
 
       <ComposerHint
         view={view}
+        showShortcuts={!isSimple}
         canMention={mentionMembers.length > 0}
         isViewOnce={isViewOnce}
         hasFailures={attachments.hasFailures}
@@ -642,12 +660,15 @@ function RestrictedComposer({
  */
 function ComposerHint({
   view,
+  showShortcuts,
   canMention,
   isViewOnce,
   hasFailures,
   notice,
 }: {
   view: ComposerView
+  /** Rappel des gestes et raccourcis clavier ; masqué en mode simplifié, où l'orbe dit lui-même quoi faire. */
+  showShortcuts: boolean
   /** En groupe : on rappelle qu'« @ » mentionne un membre. */
   canMention: boolean
   /** Vue unique armée : on rappelle ce qu'elle fera. */
@@ -691,46 +712,50 @@ function ComposerHint({
             </>
           ),
         }
-      : {
-          key: view,
-          role: undefined,
-          // Utile au clavier et à la souris seulement.
-          className: "hidden text-[11px] text-muted-foreground pointer-fine:block",
-          content:
-            view === "text" ? (
-              <>
-                <kbd className={kbd}>Entrée</kbd> pour envoyer ·{" "}
-                <kbd className={kbd}>Maj + Entrée</kbd> pour un saut de ligne ·{" "}
-                {canMention && (
-                  <>
-                    <kbd className={kbd}>@</kbd> pour mentionner ·{" "}
-                  </>
-                )}
-                glissez ou collez des fichiers pour les joindre
-              </>
-            ) : (
-              <>
-                Maintenez le micro pour parler (en direct si quelqu&apos;un est là), relâchez pour
-                envoyer · glissez vers le haut pour verrouiller, vers la gauche pour annuler ·{" "}
-                <kbd className={kbd}>Échap</kbd> annule
-              </>
-            ),
-        }
+      : !showShortcuts
+        ? null
+        : {
+            key: view,
+            role: undefined,
+            // Utile au clavier et à la souris seulement.
+            className: "hidden text-[11px] text-muted-foreground pointer-fine:block",
+            content:
+              view === "text" ? (
+                <>
+                  <kbd className={kbd}>Entrée</kbd> pour envoyer ·{" "}
+                  <kbd className={kbd}>Maj + Entrée</kbd> pour un saut de ligne ·{" "}
+                  {canMention && (
+                    <>
+                      <kbd className={kbd}>@</kbd> pour mentionner ·{" "}
+                    </>
+                  )}
+                  glissez ou collez des fichiers pour les joindre
+                </>
+              ) : (
+                <>
+                  Maintenez le micro pour parler (en direct si quelqu&apos;un est là), relâchez pour
+                  envoyer · glissez vers le haut pour verrouiller, vers la gauche pour annuler ·{" "}
+                  <kbd className={kbd}>Échap</kbd> annule
+                </>
+              ),
+          }
 
   return (
     // Les deux consignes partagent la même case le temps du fondu : rien ne bouge autour.
     <div className="grid px-3 text-center sm:px-4">
       <AnimatePresence initial={false}>
-        <motion.p
-          key={hint.key}
-          role={hint.role}
-          initial={{ opacity: 0, filter: blur.icon }}
-          animate={{ opacity: 1, filter: "blur(0px)", transition: swap }}
-          exit={{ opacity: 0, filter: blur.icon, transition: swap }}
-          className={cn("col-start-1 row-start-1 mt-2", hint.className)}
-        >
-          {hint.content}
-        </motion.p>
+        {hint && (
+          <motion.p
+            key={hint.key}
+            role={hint.role}
+            initial={{ opacity: 0, filter: blur.icon }}
+            animate={{ opacity: 1, filter: "blur(0px)", transition: swap }}
+            exit={{ opacity: 0, filter: blur.icon, transition: swap }}
+            className={cn("col-start-1 row-start-1 mt-2", hint.className)}
+          >
+            {hint.content}
+          </motion.p>
+        )}
       </AnimatePresence>
     </div>
   )
