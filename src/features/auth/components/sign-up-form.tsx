@@ -21,9 +21,9 @@ interface SignUpFormProps {
 }
 
 /**
- * Inscription : nom ou pseudo, adresse email et mot de passe, puis le code
- * reçu par email pour confirmer l'adresse. On est alors connecté ; cet
- * appareil n'est pas de confiance (on peut le demander à la connexion).
+ * Inscription : nom ou pseudo, adresse email et mot de passe, et l'on est
+ * connecté (si le serveur vérifie l'adresse, après le code reçu par email).
+ * Cet appareil n'est pas de confiance (on peut le demander à la connexion).
  */
 export function SignUpForm({ initialEmail = "", next }: SignUpFormProps) {
   const form = useSignUpForm(initialEmail)

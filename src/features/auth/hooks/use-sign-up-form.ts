@@ -8,12 +8,13 @@ import { isValidEmail, normalizeEmail, normalizeName } from "../lib/validation"
 
 /**
  * État et envoi du formulaire d'inscription : nom, email et mot de passe.
- * Le compte créé, un code part à l'adresse (`step: "code"`) ; une fois
- * saisi, la session s'ouvre, et la page redirige d'elle-même dès que
- * `useSession` la voit.
- *
- * Le serveur répond de la même façon si l'adresse a déjà un compte (il ne le
- * révèle pas) : son titulaire en est prévenu par email, et aucun code n'arrive.
+ * Le compte créé, la page redirige d'elle-même dès que `useSession` voit la
+ * session :
+ * - ouverte aussitôt, si le serveur ne vérifie pas l'adresse à l'inscription
+ *   (une adresse déjà inscrite est alors refusée, message à l'appui) ;
+ * - sinon, après le code envoyé à l'adresse (`step: "code"`). Le serveur
+ *   répond alors de la même façon si l'adresse a déjà un compte (il ne le
+ *   révèle pas) : son titulaire en est prévenu par email, et aucun code n'arrive.
  */
 export function useSignUpForm(initialEmail: string) {
   const [name, setName] = useState("")
@@ -47,11 +48,13 @@ export function useSignUpForm(initialEmail: string) {
 
     setError(null)
     setIsSubmitting(true)
-    const { error: serverError } = await authClient.signUp.email({
+    const { data, error: serverError } = await authClient.signUp.email({
       name: normalizeName(name),
       email: cleanEmail,
       password,
     })
+    // Session ouverte : le bouton reste en attente le temps de la redirection.
+    if (data?.token) return
     setIsSubmitting(false)
     if (serverError) return setError(serverError)
     setStep("code")

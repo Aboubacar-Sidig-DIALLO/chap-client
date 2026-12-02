@@ -12,18 +12,26 @@ import { type PasswordReason, useSignInForm } from "../hooks/use-sign-in-form"
 import { AuthErrorMessage } from "./auth-error"
 import { EmailInput } from "./auth-fields"
 import { AuthSubmitButton } from "./auth-submit-button"
+import { EMAIL_VERIFICATION } from "@/lib/config"
 import { EmailCodeStep } from "./email-code-step"
 import { PasswordField } from "./password-field"
 import { PasswordResetFlow } from "./password-reset-flow"
 
 const ERROR_ID = "sign-in-error"
 
-/** Pourquoi le mot de passe est demandé, dit simplement. */
-const REASON_COPY: Record<PasswordReason, string> = {
-  "new-device": "Saisissez votre mot de passe. Un code vous sera ensuite envoyé par email, pour vérifier que c'est bien vous.",
-  "new-here": "Cet appareil n'est pas de confiance pour ce compte : saisissez votre mot de passe, puis le code reçu par email.",
-  admin: "Compte administrateur : saisissez votre mot de passe.",
-}
+/** Pourquoi le mot de passe est demandé, dit simplement (et le code qui suivra, s'il y en a un). */
+const REASON_COPY: Record<PasswordReason, string> = EMAIL_VERIFICATION
+  ? {
+      "new-device":
+        "Saisissez votre mot de passe. Un code vous sera ensuite envoyé par email, pour vérifier que c'est bien vous.",
+      "new-here": "Cet appareil n'est pas de confiance pour ce compte : saisissez votre mot de passe, puis le code reçu par email.",
+      admin: "Compte administrateur : saisissez votre mot de passe.",
+    }
+  : {
+      "new-device": "Saisissez votre mot de passe.",
+      "new-here": "Cet appareil n'est pas de confiance pour ce compte : saisissez votre mot de passe.",
+      admin: "Compte administrateur : saisissez votre mot de passe.",
+    }
 
 interface SignInFormProps {
   initialEmail: string
@@ -35,7 +43,8 @@ interface SignInFormProps {
 
 /**
  * Connexion : l'adresse seule sur un appareil de confiance ; ailleurs,
- * l'adresse et le mot de passe, puis un code reçu par email — et, si on le
+ * l'adresse et le mot de passe (puis un code reçu par email, si le serveur
+ * l'exige : `EMAIL_VERIFICATION`) — et, si on le
  * souhaite, « Se souvenir de cet appareil » pour ne plus avoir à le faire.
  * « Mot de passe oublié ? » ouvre, sur place, le parcours pour en choisir un
  * nouveau (`PasswordResetFlow`).
