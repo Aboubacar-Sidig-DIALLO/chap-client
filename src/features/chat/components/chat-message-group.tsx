@@ -31,7 +31,7 @@ import type { MessageRun } from "../lib/group-messages"
 import { getMessageReceipt } from "../lib/receipts"
 import { isMentioned } from "../lib/mentions"
 import { messageElementId } from "../lib/replies"
-import type { ChatMessage, ChatUser, ReadReceipt } from "../types"
+import { isSealed, type ChatMessage, type ChatUser, type ReadReceipt } from "../types"
 import { Emoji } from "./emoji"
 import { ImportantBadge } from "./important-flag"
 import { useMessageActions } from "./message-actions"
@@ -46,6 +46,7 @@ import { ReplyButton } from "./reply-button"
 import { ReplyQuote } from "./reply-quote"
 import { UserAvatar } from "./user-avatar"
 import { ViewOnceMessage } from "./view-once-message"
+import { PremiereCard } from "@/features/together/components/premiere-card"
 
 interface ChatMessageGroupProps {
   run: MessageRun
@@ -223,11 +224,17 @@ function MessageItem({
   // Vu entre-temps par un autre : l'édition se referme d'elle-même.
   const showEditor = isEditing && actions?.canEdit === true
 
-  const { viewOnce, replyTo } = message
+  const { viewOnce, premiere, replyTo } = message
   // Une réponse : le message (ou le passage du vocal) cité, au-dessus.
   const quote = replyTo && <ReplyQuote reply={replyTo} isOwn={isOwn} />
   const body = message.deletedBy ? (
     <DeletedMessage deletedBy={message.deletedBy} isOwn={isOwn} currentUserId={currentUserId} />
+  ) : premiere && isSealed(message) ? (
+    // À écouter ensemble, pas encore lancé : une carte scellée, jamais le vocal lui-même.
+    <>
+      {quote}
+      <PremiereCard message={{ ...message, premiere }} isOwn={isOwn} />
+    </>
   ) : viewOnce ? (
     // Vue unique : une carte à ouvrir une fois, jamais le contenu lui-même.
     <>

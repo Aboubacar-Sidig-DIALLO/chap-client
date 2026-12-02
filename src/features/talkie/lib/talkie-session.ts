@@ -43,6 +43,7 @@ function refusal(response: Extract<TalkStartAck, { ok: false }> | null) {
   if (response?.reason === "alone") return { ...none, status: "alone" as const }
   // Heures calmes : le talkie bascule en vocal différé.
   if (response?.reason === "quiet") return { ...none, status: "quiet" as const, deferred: response.users }
+  // Écoute ensemble en cours, vocal interdit, pas de réponse : le vocal part simplement, sans direct.
   return { ...none, status: "unavailable" as const }
 }
 

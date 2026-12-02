@@ -14,6 +14,8 @@ import { LiveButton } from "@/features/call/components/live-button"
 import { GroupInfoDialog } from "@/features/social/components/group-info/group-info-dialog"
 import { ScheduleProvider } from "@/features/scheduled/components/schedule-provider"
 import { TalkieProvider } from "@/features/talkie/components/talkie-provider"
+import { TogetherProvider } from "@/features/together/components/together-provider"
+import { TogetherStage } from "@/features/together/components/together-stage"
 import { clearNotifications } from "@/features/push/lib/push-store"
 import { conversationKey } from "@/features/social/types"
 import { isCutOff, restrictionNotice } from "@/features/social/lib/group-rights"
@@ -211,6 +213,17 @@ export function ChatRoom({
           >
             {/* Talkie-walkie : maintenir le micro, c'est parler en direct à ceux qui sont là. */}
             <TalkieProvider socket={socket} currentUserId={currentUser.id} onlineUsers={onlineUsers}>
+              {/* Écouter ensemble (groupes) : un vocal lancé au même instant pour tous ceux qui sont là. */}
+              <TogetherProvider
+                enabled={conversation.type === "group"}
+                socket={socket}
+                currentUser={currentUser}
+                messages={messages}
+                onlineUsers={onlineUsers}
+                canModerate={rights.moderate}
+                onListenProgress={reportListenProgress}
+                onListened={markListened}
+              >
               {/* « @ » dans la saisie (ou l'édition d'un message) propose ces membres. */}
               <MentionMembersContext value={mentionMembers}>
                 {/* Mobile : calé sur la zone visible, en-tête et saisie restent à l'écran même clavier ouvert.
@@ -297,6 +310,8 @@ export function ChatRoom({
                     </MessageActionsProvider>
                     <FloatingPlayer />
                     <CallMini />
+                    {/* L'écoute ensemble se pose sur les messages ; la saisie reste à portée. */}
+                    <TogetherStage />
                   </div>
 
                   {/* Envoi programmé : le serveur garde le message (en mémoire) jusqu'à son heure. */}
@@ -327,6 +342,7 @@ export function ChatRoom({
                   )}
                 </FileDropZone>
               </MentionMembersContext>
+              </TogetherProvider>
             </TalkieProvider>
           </ReplyProvider>
         </ImmersivePlayerProvider>

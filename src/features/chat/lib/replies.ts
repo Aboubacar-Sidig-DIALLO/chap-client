@@ -1,4 +1,4 @@
-import type { Attachment, ChatMessage, VoiceMetadata } from "../types"
+import { isSealed, type Attachment, type ChatMessage, type VoiceMetadata } from "../types"
 import { isPreviewableImage } from "./attachments"
 import { formatDuration } from "./format"
 import { summarizeViewOnce } from "./view-once"
@@ -11,10 +11,11 @@ import { summarizeViewOnce } from "./view-once"
 
 /**
  * Le vocal d'un message, s'il en a un dont on peut citer un moment. Un vocal
- * à écoute unique n'en a pas : sa forme d'onde n'est jamais diffusée.
+ * à écoute unique n'en a pas : sa forme d'onde n'est jamais diffusée ; un
+ * vocal à écouter ensemble non plus, tant qu'il n'a pas été lancé.
  */
 export function voiceOf(message: ChatMessage): VoiceMetadata | null {
-  if (message.viewOnce || message.deletedBy) return null
+  if (message.viewOnce || message.deletedBy || isSealed(message)) return null
   return message.attachments.find((item) => item.voice)?.voice ?? null
 }
 
@@ -44,9 +45,16 @@ export function describeQuote(message: ChatMessage | undefined): QuotePreview {
   if (!message) return { kind: "gone", text: "Message disparu" }
   if (message.deletedBy) return { kind: "gone", text: "Message supprimé" }
 
-  const { content, attachments, viewOnce } = message
+  const { content, attachments, viewOnce, premiere } = message
   if (viewOnce) {
     return { kind: "view-once", text: `${summarizeViewOnce(viewOnce.items).title} · vue unique` }
+  }
+  if (premiere && isSealed(message)) {
+    return {
+      kind: "voice",
+      text: `Vocal à écouter ensemble · ${formatDuration(premiere.durationMs)}`,
+      voice: { durationMs: premiere.durationMs, waveform: premiere.waveform },
+    }
   }
   return describeContent(content, attachments)
 }

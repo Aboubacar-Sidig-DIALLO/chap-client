@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useEffectEvent, useRef, useState } from "react"
-import { LockIcon } from "@hugeicons/core-free-icons"
+import { HeadphonesIcon, LockIcon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 import { AnimatePresence, LayoutGroup, motion } from "motion/react"
 import { AnimateIcon } from "@animate-ui/react/icons"
@@ -26,6 +26,8 @@ import { useReviewBeforeSend } from "@/features/profile/hooks/use-review-before-
 import { useSchedule } from "@/features/scheduled/components/schedule-provider"
 import { ScheduleStack } from "@/features/scheduled/components/schedule-stack"
 import { useSimpleMode } from "@/features/simple-mode/hooks/use-simple-mode"
+import { TogetherToggle } from "@/features/together/components/together-toggle"
+import { useTogether } from "@/features/together/components/together-provider"
 import { cn } from "@/lib/utils"
 import type { AttachmentDrafts } from "../hooks/use-attachment-drafts"
 import { useElementHeight } from "@/hooks/use-element-height"
@@ -117,14 +119,17 @@ export function ChatComposer({
   const [isViewOnce, setIsViewOnce] = useState(false)
   /** Le prochain vocal est marqué important (désarmé une fois parti). */
   const [isImportant, setIsImportant] = useState(false)
+  /** Le prochain vocal partira scellé, « à écouter ensemble » (groupes ; désarmé une fois parti). */
+  const [isTogether, setIsTogether] = useState(false)
   /** Préférence du profil : en mains libres, toucher l'orbe mène à la réécoute. */
   const alwaysReview = useReviewBeforeSend()
   /** Mode simplifié : l'essentiel seulement (voir plus haut). */
   const isSimple = useSimpleMode()
   // Passé en mode simplifié avec une option armée : son bouton disparaît, l'option aussi.
-  if (isSimple && (isViewOnce || isImportant)) {
+  if (isSimple && (isViewOnce || isImportant || isTogether)) {
     setIsViewOnce(false)
     setIsImportant(false)
+    setIsTogether(false)
   }
 
   const textareaRef = useRef<HTMLTextAreaElement>(null)
@@ -132,6 +137,10 @@ export function ChatComposer({
   const isTouchDevice = useIsTouchDevice()
   const { draft: replyDraft, cancelReply } = useReply()
   const schedule = useSchedule()
+  // Écouter ensemble : seulement dans un groupe (hors groupe, `useTogether()` vaut `null`).
+  const canChooseTogether = useTogether() !== null && !isSimple
+  // Un envoi programmé ne part pas scellé : choisir l'un renonce à l'autre.
+  if (isTogether && schedule.armedAt) setIsTogether(false)
   const [contentRef, contentHeight] = useElementHeight<HTMLDivElement>()
   // En groupe : « @ » propose les membres à mentionner, dans une liste calée sur le champ.
   const mentionMembers = useMentionMembers()
@@ -236,6 +245,9 @@ export function ChatComposer({
     const appliesImportant =
       isImportant && (content !== "" || (!appliesViewOnce && files.some((file) => file.voice)))
     const important = appliesImportant ? { important: true } : {}
+    // « À écouter ensemble » vaut pour un vocal seul, envoyé tout de suite.
+    const appliesTogether = isTogether && !content && files.length === 1 && Boolean(files[0].voice)
+    const together = appliesTogether ? { together: true } : {}
     // Les membres dont le « @Nom » figure dans le texte (choisis dans la liste ou tapés en entier).
     const mentions = mentionedMembers(content, mentionMembers)
     const mentioned = mentions.length > 0 ? { mentions } : {}
@@ -244,7 +256,7 @@ export function ChatComposer({
           ...(content ? [{ content, files: [], options: { replyTo, ...important, ...mentioned } }] : []),
           { content: "", files, options: { ...options, viewOnce: true, ...(!content && { replyTo }) } },
         ]
-      : [{ content, files, options: { ...options, replyTo, ...important, ...mentioned } }]
+      : [{ content, files, options: { ...options, replyTo, ...important, ...together, ...mentioned } }]
 
     if (schedule.armedAt) {
       for (const part of parts) {
@@ -258,6 +270,7 @@ export function ChatComposer({
     if (replyDraft) cancelReply()
     if (appliesViewOnce) setIsViewOnce(false)
     if (appliesImportant) setIsImportant(false)
+    if (appliesTogether) setIsTogether(false)
     return true
   }
 
@@ -346,7 +359,10 @@ export function ChatComposer({
       pressed={isViewOnce}
       onPressedChange={(pressed) => {
         setIsViewOnce(pressed)
-        if (pressed) setIsImportant(false)
+        if (pressed) {
+          setIsImportant(false)
+          setIsTogether(false)
+        }
       }}
       disabled={disabled}
       className={ICON_BUTTON_CLASS}
@@ -360,6 +376,21 @@ export function ChatComposer({
       onPressedChange={(pressed) => {
         setIsImportant(pressed)
         if (pressed) setIsViewOnce(false)
+      }}
+      disabled={disabled}
+      className={ICON_BUTTON_CLASS}
+    />
+  )
+
+  // Le prochain vocal attendra votre signal pour être écouté par tous à la fois (ni vue unique, ni programmé).
+  const togetherToggle = canChooseTogether && (
+    <TogetherToggle
+      pressed={isTogether}
+      onPressedChange={(pressed) => {
+        setIsTogether(pressed)
+        if (!pressed) return
+        setIsViewOnce(false)
+        if (schedule.armedAt) schedule.disarm()
       }}
       disabled={disabled}
       className={ICON_BUTTON_CLASS}
@@ -464,12 +495,14 @@ export function ChatComposer({
                       }
                       trailing={
                         <>
+                          {togetherToggle}
                           {importantToggle}
                           {scheduleButton("voice")}
                         </>
                       }
                       isViewOnce={isViewOnce}
                       isImportant={isImportant}
+                      isTogether={isTogether}
                       isScheduled={schedule.armedAt !== null}
                       disabled={disabled}
                     />
@@ -566,6 +599,7 @@ export function ChatComposer({
         showShortcuts={!isSimple}
         canMention={mentionMembers.length > 0}
         isViewOnce={isViewOnce}
+        isTogether={isTogether && view === "voice"}
         hasFailures={attachments.hasFailures}
         notice={restrictions.write ?? restrictions.voice}
       />
@@ -663,6 +697,7 @@ function ComposerHint({
   showShortcuts,
   canMention,
   isViewOnce,
+  isTogether,
   hasFailures,
   notice,
 }: {
@@ -673,6 +708,8 @@ function ComposerHint({
   canMention: boolean
   /** Vue unique armée : on rappelle ce qu'elle fera. */
   isViewOnce: boolean
+  /** Écoute ensemble armée : on rappelle que le vocal attendra votre signal. */
+  isTogether: boolean
   hasFailures: boolean
   /** Ce que vous ne pouvez pas envoyer ici, et pourquoi. */
   notice: string | null
@@ -700,6 +737,18 @@ function ComposerHint({
             </>
           ),
         }
+      : isTogether
+        ? {
+            key: "together",
+            role: "status",
+            className: "flex items-center justify-center gap-1.5 text-xs text-voice sm:text-[11px]",
+            content: (
+              <>
+                <HugeiconsIcon icon={HeadphonesIcon} size={12} strokeWidth={2} aria-hidden className="shrink-0" />
+                Écoute ensemble · votre vocal attendra que vous le lanciez pour tous
+              </>
+            ),
+          }
       : notice
       ? {
           key: "notice",

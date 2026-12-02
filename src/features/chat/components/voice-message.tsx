@@ -387,26 +387,28 @@ export function VoiceMessage({ attachment, message, isOwn }: VoiceMessageProps) 
           {/* L'accusé d'écoute n'a de sens qu'une fois le vocal parti. */}
           {listenState && <ListenStatus state={listenState} />}
 
-          <PlaybackRateButton
-            rate={playback.rate}
-            onClick={playback.cycleRate}
-            className={cn(
-              "ml-auto min-w-9 px-1.5 py-px text-[11px] focus-visible:ring-current/40 simple:hidden",
-              tone ? "bg-tone/15" : isOwn ? "bg-primary-foreground/15" : "bg-foreground/10"
+          <span className="ml-auto flex items-center gap-1.5">
+            <PlaybackRateButton
+              rate={playback.rate}
+              onClick={playback.cycleRate}
+              className={cn(
+                "min-w-9 px-1.5 py-px text-[11px] focus-visible:ring-current/40 simple:hidden",
+                tone ? "bg-tone/15" : isOwn ? "bg-primary-foreground/15" : "bg-foreground/10"
+              )}
+            />
+            {/* Écouter vraiment : la vue plein écran, sans le reste de la conversation. */}
+            {immersive && (
+              <button
+                type="button"
+                onClick={() => immersive.open(attachment.id)}
+                aria-label="Écouter en plein écran"
+                title="Écouter en plein écran"
+                className="-mr-1 grid size-6 shrink-0 place-items-center rounded-full opacity-70 outline-none simple:hidden transition-[opacity,background-color] hover:bg-current/10 hover:opacity-100 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-current/40"
+              >
+                <HugeiconsIcon icon={ArrowExpand01Icon} size={13} strokeWidth={2.2} aria-hidden />
+              </button>
             )}
-          />
-          {/* Écouter vraiment : la vue plein écran, sans le reste de la conversation. */}
-          {immersive && (
-            <button
-              type="button"
-              onClick={() => immersive.open(attachment.id)}
-              aria-label="Écouter en plein écran"
-              title="Écouter en plein écran"
-              className="-mr-1 grid size-6 shrink-0 place-items-center rounded-full opacity-70 outline-none simple:hidden transition-[opacity,background-color] hover:bg-current/10 hover:opacity-100 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-current/40"
-            >
-              <HugeiconsIcon icon={ArrowExpand01Icon} size={13} strokeWidth={2.2} aria-hidden />
-            </button>
-          )}
+          </span>
         </div>
       </div>
 

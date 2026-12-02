@@ -20,6 +20,8 @@ import {
 } from "../lib/socket"
 import { ACK_TIMEOUT_MS, ACTION_FAILED, settle } from "../lib/socket-ack"
 import { toViewOnceItem } from "../lib/view-once"
+import { premiereOf } from "@/features/together/lib/premiere"
+import { isSealed } from "../types"
 import type {
   ActiveUser,
   Attachment,
@@ -310,6 +312,7 @@ export function useChat(
           attachmentIds: message.attachments.map((attachment) => attachment.id),
           viewOnce: message.viewOnce !== undefined,
           important: message.important,
+          together: isSealed(message),
           replyTo: message.replyTo,
           mentions: message.mentions?.map(({ id }) => id),
         },
@@ -464,14 +467,15 @@ export function useChat(
    * `id` : fixé à l'avance pour un vocal parlé en direct (talkie-walkie), qui
    * le relie à ce direct chez ceux qui l'ont entendu. `viewOnce` : chaque
    * destinataire ne pourra ouvrir les pièces jointes qu'une fois. `important` :
-   * un vocal qui passe en tête de l'écoute enchaînée. `replyTo` : le message
+   * un vocal qui passe en tête de l'écoute enchaînée. `together` : un vocal
+   * scellé, que l'on lancera pour tous à la fois. `replyTo` : le message
    * (ou le moment d'un vocal) auquel il répond. `mentions` : les membres
    * interpellés par « @Nom » dans le texte.
    */
   function sendMessage(
     content: string,
     attachments: Attachment[] = [],
-    { id = createId(), viewOnce = false, important = false, replyTo, mentions = [] }: SendOptions = {}
+    { id = createId(), viewOnce = false, important = false, together = false, replyTo, mentions = [] }: SendOptions = {}
   ) {
     const now = Date.now()
     const message: ChatMessage = {
@@ -489,6 +493,8 @@ export function useChat(
       reactions: [],
       // Les pièces jointes restent ici le temps de l'envoi ; le serveur ne les diffusera pas.
       ...(viewOnce && { viewOnce: { items: attachments.map(toViewOnceItem), openedBy: [] } }),
+      // À écouter ensemble : scellé d'emblée, même chez soi (le fichier reste ici le temps de l'envoi).
+      ...(together && premiereOf(attachments)),
       ...(replyTo && { replyTo }),
       ...(important && { important: true as const }),
       // Provisoires, comme le reste : le serveur ne garde que les membres bien mentionnés.

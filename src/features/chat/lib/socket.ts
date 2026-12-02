@@ -4,6 +4,7 @@ import type {
   ScheduledClientEvents,
   ScheduledServerEvents,
 } from "@/features/scheduled/lib/scheduled-socket"
+import type { TogetherClientEvents, TogetherServerEvents } from "@/features/together/lib/together-socket"
 import type {
   ChatUser,
   ConversationInfo,
@@ -35,7 +36,8 @@ export type MessageActionAck = { ok: true } | { ok: false; error: string }
 /**
  * Réponse à une demande de parole en direct (talkie-walkie). Refusée, le
  * vocal part simplement comme d'habitude : personne pour écouter (`alone`),
- * quelqu'un parle déjà (`busy`), ou vocal interdit ici.
+ * quelqu'un parle déjà (`busy`), une écoute ensemble est en cours
+ * (`together`), ou vocal interdit ici.
  */
 export type TalkStartAck =
   /** `deferred` : là, mais en heures calmes ; ils recevront le vocal, sans l'entendre en direct. */
@@ -44,14 +46,15 @@ export type TalkStartAck =
   /** Tous ceux qui sont là sont en heures calmes : le vocal partira, à écouter plus tard. */
   | { ok: false; reason: "quiet"; users: ChatUser[] }
   | { ok: false; reason: "busy"; speaker: ChatUser }
+  | { ok: false; reason: "together"; by: ChatUser }
   | { ok: false; reason: "forbidden" | "invalid"; error: string }
 
 /**
  * Contrat Socket.io — à garder synchronisé avec le serveur (`sse/src/chat/chat.types.ts`).
  * L'appel y a ses événements, partagés avec la connexion des invités (`CallServerEvents`),
- * et l'envoi programmé les siens.
+ * l'envoi programmé et l'écoute ensemble les leurs.
  */
-interface ServerToClientEvents extends CallServerEvents, ScheduledServerEvents {
+interface ServerToClientEvents extends CallServerEvents, ScheduledServerEvents, TogetherServerEvents {
   /** Conversation ouverte (accès vérifié), juste avant son historique. */
   "conversation:ready": (conversation: ConversationInfo) => void
   /** Le groupe a changé : nom, photo, ou vos droits. */
@@ -96,7 +99,7 @@ interface ServerToClientEvents extends CallServerEvents, ScheduledServerEvents {
   "talkie:ended": (event: { id: string; user: ChatUser; cancelled: boolean }) => void
 }
 
-interface ClientToServerEvents extends CallClientEvents, ScheduledClientEvents {
+interface ClientToServerEvents extends CallClientEvents, ScheduledClientEvents, TogetherClientEvents {
   "message:send": (
     payload: {
       id: string
@@ -105,6 +108,8 @@ interface ClientToServerEvents extends CallClientEvents, ScheduledClientEvents {
       viewOnce?: boolean
       /** Vocal marqué important (vérifié par le serveur). */
       important?: boolean
+      /** Vocal à écouter ensemble, scellé jusqu'à son lancement (vérifié par le serveur). */
+      together?: boolean
       replyTo?: ReplyRef
       /** Ids des membres mentionnés (vérifiés par le serveur). */
       mentions?: string[]

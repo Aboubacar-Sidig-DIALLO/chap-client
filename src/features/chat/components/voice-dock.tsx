@@ -129,6 +129,12 @@ interface VoiceDockProps {
   /** Le prochain vocal est marqué important : un « ! » sur l'orbe. */
   isImportant?: boolean
   /**
+   * Le prochain vocal est « à écouter ensemble » : il part scellé, donc
+   * jamais en direct (on l'entendrait avant son lancement), et ne se complète
+   * pas. Un casque sur l'orbe.
+   */
+  isTogether?: boolean
+  /**
    * Mode simplifié : un orbe bien plus grand qui porte le chronomètre, des
    * consignes « touchez » plutôt que « maintenez », et de chaque côté au plus
    * un bouton, nommé en toutes lettres (ni pause, ni réécoute à part).
@@ -167,11 +173,12 @@ export function VoiceDock({
   isViewOnce = false,
   isScheduled = false,
   isImportant = false,
+  isTogether = false,
   isSimple = false,
   disabled,
 }: VoiceDockProps) {
-  /** Ni vue unique ni envoi programmé : le vocal peut s'entendre en direct. */
-  const canGoLive = !isViewOnce && !isScheduled
+  /** Ni vue unique, ni envoi programmé, ni écoute ensemble : le vocal peut s'entendre en direct. */
+  const canGoLive = !isViewOnce && !isScheduled && !isTogether
   const playback = useVoicePlayback()
   const talkie = useTalkie()
   const { session: talkieSession } = talkie
@@ -301,7 +308,7 @@ export function VoiceDock({
       const result = await onSend("", [attachment], { id })
       if (result === false) {
         setProblem({ kind: "resend", message: "Le vocal n'a pas pu être programmé", recording, id })
-      } else if (onExtend && !isScheduled && !isViewOnce) {
+      } else if (onExtend && canGoLive) {
         // Parti à l'instant : maintenir l'orbe dans les secondes qui suivent le complète.
         setLastVoice(justSent(id, recording))
       }
@@ -531,6 +538,7 @@ export function VoiceDock({
         isViewOnce,
         isScheduled,
         isImportant,
+        isTogether,
         alwaysReview,
         isExtending,
         canExtend: lastVoice !== null,
@@ -639,6 +647,7 @@ export function VoiceDock({
             isViewOnce={isViewOnce}
             isScheduled={isScheduled}
             isImportant={isImportant}
+            isTogether={isTogether}
             isHolding={isHolding}
             lockProgress={pushToTalk.lockProgress}
             isCancelArmed={isCancelArmed}
@@ -727,6 +736,8 @@ interface CaptionState {
   isViewOnce: boolean
   isScheduled: boolean
   isImportant: boolean
+  /** Le vocal partira scellé, à écouter ensemble. */
+  isTogether: boolean
   /** En mains libres, toucher l'orbe mène à la réécoute. */
   alwaysReview: boolean
   /** L'enregistrement en cours est la suite du dernier vocal. */
@@ -768,6 +779,7 @@ function getCaption(state: CaptionState) {
     return state.alwaysReview ? "Suite du vocal · touchez pour réécouter" : "Suite du vocal · touchez pour l'ajouter"
   }
   if (isHolding && state.isScheduled) return "Relâchez pour programmer"
+  if (isHolding && state.isTogether) return "Relâchez : il attendra votre signal"
   if (isHolding) return state.isViewOnce ? "Relâchez pour envoyer · écoute unique" : "Relâchez pour envoyer"
   if (isActive && state.isSimple) {
     if (state.alwaysReview) return "Touchez pour vous réécouter"
@@ -788,6 +800,7 @@ function getCaption(state: CaptionState) {
   if (state.canExtend) return "Maintenir pour compléter le vocal"
   if (state.isScheduled) return "Envoi programmé · maintenir pour enregistrer"
   if (state.isViewOnce) return "Écoute unique · maintenir pour parler"
+  if (state.isTogether) return "À écouter ensemble · maintenir pour parler"
   if (state.isImportant) return "Important · maintenir pour parler"
   return state.canTalkLive ? "Maintenir pour parler en direct" : "Maintenir pour parler"
 }
@@ -811,6 +824,8 @@ interface MicButtonProps {
   isScheduled: boolean
   /** Le vocal sera marqué important : un « ! » sur l'orbe. */
   isImportant: boolean
+  /** Le vocal partira scellé, à écouter ensemble : un casque sur l'orbe. */
+  isTogether: boolean
   isHolding: boolean
   /** Avancée du glissement vers le haut (0 à 1), qui verrouille l'enregistrement. */
   lockProgress: MotionValue<number>
@@ -836,6 +851,7 @@ function MicButton({
   isViewOnce,
   isScheduled,
   isImportant,
+  isTogether,
   isHolding,
   lockProgress,
   isCancelArmed,
@@ -930,7 +946,13 @@ function MicButton({
                 <HugeiconsIcon icon={Clock01Icon} size={15} strokeWidth={2.2} aria-hidden />
               </OrbBadge>
             )}
-            {isImportant && !isViewOnce && !isScheduled && (
+            {isTogether && !isViewOnce && !isScheduled && (
+              // Le vocal attendra votre signal pour être écouté par tous à la fois.
+              <OrbBadge key="together" className="size-6 bg-background text-voice">
+                <HugeiconsIcon icon={HeadphonesIcon} size={14} strokeWidth={2.2} aria-hidden />
+              </OrbBadge>
+            )}
+            {isImportant && !isViewOnce && !isScheduled && !isTogether && (
               // Le vocal partira marqué important.
               <OrbBadge key="important" className="size-6 bg-priority text-priority-foreground">
                 <ImportantMark size={13} />

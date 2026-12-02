@@ -98,6 +98,26 @@ export interface ServerMessage {
   important?: true
   /** Membres du groupe interpellés par « @Nom » dans le texte (vérifiés par le serveur). */
   mentions?: ChatUser[]
+  /**
+   * Vocal « à écouter ensemble » : tant que son auteur ne l'a pas lancé pour
+   * tous, son fichier est retenu par le serveur (`attachments` est vide) et
+   * personne ne peut l'écouter, pas même lui (voir `isSealed`).
+   */
+  premiere?: Premiere
+}
+
+/** Un vocal à écouter ensemble : ce qu'on en montre avant son lancement. */
+export interface Premiere {
+  /** Durée et forme d'onde, pour la carte scellée (rien du son lui-même). */
+  durationMs: number
+  waveform: number[]
+  /** Date ISO 8601 de son lancement (ou de sa libération) ; absente : encore scellé. */
+  releasedAt?: string
+}
+
+/** Un vocal à écouter ensemble que son auteur n'a pas encore lancé. */
+export function isSealed(message: Pick<ServerMessage, "premiere">) {
+  return message.premiere !== undefined && !message.premiere.releasedAt
 }
 
 /**
@@ -176,6 +196,8 @@ export interface SendOptions {
   viewOnce?: boolean
   /** Vocal marqué important (un vocal ordinaire seulement). */
   important?: boolean
+  /** Vocal à écouter ensemble : scellé jusqu'à ce qu'on le lance pour tous (groupes). */
+  together?: boolean
   /** Le message auquel on répond (et, pour un vocal, à quel moment). */
   replyTo?: ReplyRef
   /** Membres mentionnés (« @Nom ») ; le serveur ne garde que ceux encore dans le texte. */
