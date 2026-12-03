@@ -36,6 +36,7 @@ import type { OutgoingTalk } from "@/features/talkie/types"
 import { TogetherIcon } from "@/features/together/components/together-icon"
 import { useStreamLevel } from "../hooks/use-audio-level"
 import { useAudioPlayer } from "../hooks/use-audio-player"
+import { useIsTouchDevice } from "../hooks/use-media-query"
 import { usePushToTalk } from "../hooks/use-push-to-talk"
 import { useVoiceRecorder } from "../hooks/use-voice-recorder"
 import { COMPOSER_LAYOUT_IDS } from "../lib/composer-layout"
@@ -272,6 +273,40 @@ export function VoiceDock({
 
   // On quitte la conversation en pleine réécoute : le vocal reste, signalé au retour.
   useEffect(() => () => voiceDrafts.markKept(draftKey), [draftKey])
+
+  // Recharger ou fermer l'onglet en plein enregistrement le perdrait (le navigateur
+  // coupe le micro avant que le fichier existe) : il demande d'abord confirmation.
+  // En réécoute, rien à craindre : le vocal est déjà gardé sur l'appareil.
+  useEffect(() => {
+    if (!isActive) return
+    function confirmLeave(event: BeforeUnloadEvent) {
+      event.preventDefault()
+    }
+    window.addEventListener("beforeunload", confirmLeave)
+    return () => window.removeEventListener("beforeunload", confirmLeave)
+  }, [isActive])
+
+  // Téléphone et tablette : passer à une autre application, verrouiller l'écran ou
+  // fermer l'onglet ne préviennent pas (pas de confirmation), le micro y est coupé
+  // et la page peut être fermée par le système à tout moment. Dès que la page
+  // passe en arrière-plan, le vocal en cours est donc terminé et gardé sur
+  // l'appareil : on le retrouve en réécoute, « Vocal non envoyé ».
+  // (Sur ordinateur, un onglet en arrière-plan continue d'enregistrer.)
+  const isTouchDevice = useIsTouchDevice()
+  const keepOnHide = useEffectEvent(async () => {
+    if (recorder.status === "starting") return cancel()
+    if (!hasRecording) return
+    await stopForReview()
+    voiceDrafts.markKept(draftKey)
+  })
+  useEffect(() => {
+    if (!isTouchDevice) return
+    function handleVisibilityChange() {
+      if (document.visibilityState === "hidden") void keepOnHide()
+    }
+    document.addEventListener("visibilitychange", handleVisibilityChange)
+    return () => document.removeEventListener("visibilitychange", handleVisibilityChange)
+  }, [isTouchDevice])
 
   /**
    * La conversation s'est fermée en plein enregistrement : il se termine

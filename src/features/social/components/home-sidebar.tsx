@@ -15,6 +15,7 @@ import { HomeHeader } from "./home-header"
 import { SearchField } from "./search-field"
 import { AccountBar, SidebarBrand } from "./sidebar-chrome"
 import { SocialToast } from "./social-toast"
+import { useRestoreVoiceDrafts } from "@/features/chat/lib/voice-drafts"
 
 /** Place de la barre latérale : toute la largeur sur mobile, une colonne sur grand écran. */
 export const SIDEBAR_FRAME = "w-full md:h-dvh md:w-80 md:shrink-0 md:border-r md:bg-sidebar lg:w-96"
@@ -38,6 +39,8 @@ export function HomeSidebar({ user, activeKey, className }: HomeSidebarProps) {
   const [invitationGroupId, setInvitationGroupId] = useState<string | null>(null)
   const search = useUserSearch(searchInput)
   const social = useSocial(activeKey)
+  // Les vocaux non envoyés, gardés avant un rechargement : la liste les signale.
+  useRestoreVoiceDrafts(user.id)
 
   const focusSearch = () => searchInputRef.current?.select()
   useSearchShortcut(focusSearch)

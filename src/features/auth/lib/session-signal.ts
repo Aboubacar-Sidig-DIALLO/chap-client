@@ -1,3 +1,4 @@
+import { voiceDrafts } from "@/features/chat/lib/voice-drafts"
 import { authClient } from "@/lib/auth-client"
 
 /** Vrai quand cet onglet ferme lui-même ses sessions et a déjà prévu où aller ensuite. */
@@ -34,7 +35,8 @@ export async function endSessionsThenGo<E>(
     succeeded = !error
     return error
   } finally {
-    if (succeeded) window.location.replace(destination)
+    // Comptes fermés : les vocaux non envoyés gardés sur cet appareil disparaissent aussi.
+    if (succeeded) await voiceDrafts.clearAll().finally(() => window.location.replace(destination))
     else isLeaving = false
   }
 }

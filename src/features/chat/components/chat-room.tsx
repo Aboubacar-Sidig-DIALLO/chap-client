@@ -29,6 +29,7 @@ import { useChat } from "../hooks/use-chat"
 import { MentionMembersContext } from "../hooks/use-mention-autocomplete"
 import { useUnreadTitle } from "../hooks/use-unread-title"
 import { useVisualViewport } from "../hooks/use-visual-viewport"
+import { useRestoreVoiceDrafts } from "../lib/voice-drafts"
 import type { ChatUser, ConversationRef } from "../types"
 import { ChatComposer } from "./chat-composer"
 import { ChatHeader } from "./chat-header"
@@ -104,6 +105,8 @@ export function ChatRoom({
   const [isGuestInviteOpen, setIsGuestInviteOpen] = useState(false)
   const [blockError, setBlockError] = useState<string | null>(null)
   useUnreadTitle(unreadCount)
+  // Les vocaux gardés avant un rechargement de la page reviennent, pour ce compte.
+  useRestoreVoiceDrafts(currentUser.id)
 
   /**
    * Bloque (`true`) ou débloque un ami. La conversation se verrouille ou se
