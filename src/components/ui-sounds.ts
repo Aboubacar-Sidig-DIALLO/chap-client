@@ -1,4 +1,7 @@
-export type UiSound = "fold" | "unfold" | "drop" | "tick" | "pop" | "success" | "error" | "ring";
+export type UiSound = "fold" | "unfold" | "drop" | "tick" | "pop" | "success" | "error" | "ring" | "chime";
+
+/** Durée du carillon (`chime`), pour enchaîner après lui sans le couvrir. */
+export const CHIME_DURATION_MS = 620;
 
 let context: AudioContext | null = null;
 let noise: AudioBuffer | null = null;
@@ -93,6 +96,14 @@ export function playSound(name: UiSound, volume = 0.5) {
       tone(ctx, out, t, 0.12, { type: "triangle", from: 330, level: 0.25 });
       tone(ctx, out, t + 0.1, 0.18, { type: "triangle", from: 247, level: 0.25 });
       break;
+    case "chime":
+      // « Ding-dong » de passage, façon annonce en gare : deux notes qui résonnent
+      // (une octave au-dessus les rend claires), sans rien de strident.
+      tone(ctx, out, t, 0.45, { from: 880, level: 0.5 });
+      tone(ctx, out, t, 0.3, { from: 1760, level: 0.12 });
+      tone(ctx, out, t + 0.16, 0.45, { from: 659, level: 0.5 });
+      tone(ctx, out, t + 0.16, 0.3, { from: 1318, level: 0.1 });
+      break;
   }
-  window.setTimeout(() => out.disconnect(), 600);
+  window.setTimeout(() => out.disconnect(), CHIME_DURATION_MS + 300);
 }

@@ -3,6 +3,7 @@
 import { useRef, useState } from "react"
 import type { SessionUser } from "@/features/auth/components/session-gate"
 import { PasskeyInvite } from "@/features/auth/components/passkey-invite"
+import { ListenQueue } from "@/features/listen-queue/components/listen-queue"
 import { PushInvite } from "@/features/push/components/push-invite"
 import { cn } from "@/lib/utils"
 import { useHomeCommands } from "../hooks/use-home-commands"
@@ -93,6 +94,9 @@ export function HomeSidebar({ user, activeKey, className }: HomeSidebarProps) {
         <div className="scrollbar-subtle flex flex-1 flex-col md:min-h-0 md:overflow-y-auto md:overscroll-contain">
           <div className="mx-auto flex w-full max-w-lg flex-1 flex-col gap-5 px-4 pt-[max(1.25rem,env(safe-area-inset-top))] pb-[max(2rem,env(safe-area-inset-bottom))] md:max-w-none md:gap-3 md:px-3 md:pt-1 md:pb-4">
             <HomeHeader user={user} isPageTitle={activeKey === null} />
+
+            {/* Tous les vocaux en attente, de tous les amis et groupes, à la suite. */}
+            <ListenQueue activeKey={activeKey} />
 
             {/* Recevoir messages et appels application fermée (proposé, jamais imposé). */}
             <PushInvite />

@@ -17,12 +17,14 @@ interface UseAudioPlayerOptions {
   onPlay?: (element: HTMLAudioElement) => void
   onPause?: () => void
   onEnded?: () => void
+  /** Le fichier ne peut pas être lu (disparu, format inconnu…). */
+  onError?: () => void
   /** Position atteinte pendant la lecture (de 0 à 1), quelques fois par seconde. */
   onProgress?: (ratio: number) => void
   /**
    * Où se placer une fois le fichier prêt (ms), pour reprendre une écoute
-   * entamée lors d'une visite précédente. Lu une seule fois : sans effet si
-   * l'on s'est déjà déplacé entre-temps (moment cité, clic sur l'onde).
+   * entamée lors d'une visite précédente. Lu une seule fois par fichier :
+   * sans effet si l'on s'est déjà déplacé entre-temps (moment cité, clic sur l'onde).
    */
   initialPositionMs?: number
   /**
@@ -44,6 +46,7 @@ export function useAudioPlayer({
   onPlay,
   onPause,
   onEnded,
+  onError,
   onProgress,
   initialPositionMs = 0,
   source = null,
@@ -66,6 +69,11 @@ export function useAudioPlayer({
     setCurrentMs(0)
     setFileDurationMs(null)
   }
+
+  // Chaque nouveau fichier a sa propre position de reprise (lue une fois prêt).
+  useEffect(() => {
+    pendingStartMsRef.current = initialPositionMs
+  }, [source, initialPositionMs])
 
   const durationMs = knownDurationMs ?? fileDurationMs ?? 0
 
@@ -189,11 +197,14 @@ export function useAudioPlayer({
       renderProgress(0)
       onEnded?.()
     },
+    onError: () => onError?.(),
   } satisfies React.ComponentProps<"audio">
 
   return {
     audioProps,
     progressRef,
+    /** Le fichier est prêt à être lu (durée connue, position de reprise appliquée). */
+    isReady: fileDurationMs !== null,
     isPlaying,
     currentMs,
     durationMs,
