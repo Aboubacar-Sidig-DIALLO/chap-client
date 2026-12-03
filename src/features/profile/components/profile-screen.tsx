@@ -10,6 +10,7 @@ import { PAGE_ENTRANCE } from "@/lib/motion"
 import { EmailField } from "./email-field"
 import { NameField } from "./name-field"
 import { ProfileChrome, type ProfileNavItem } from "./profile-chrome"
+import { ProfilePhotoField } from "./profile-photo-field"
 import { ProfilePreferencesColumn } from "./profile-preferences-column"
 import { ProfileSecurityColumn } from "./profile-security-column"
 import { PROFILE_SCROLL_MT, ProfileCard, ProfileSection } from "./profile-section"
@@ -46,10 +47,11 @@ export function ProfileScreen({ user }: { user: SessionUser }) {
           <div id="identite" className={PROFILE_SCROLL_MT}>
             <ProfileSection
               title="Identité"
-              description="Ce que voient vos amis, et l'adresse qui ouvre votre compte."
+              description="Votre photo et votre nom, ce que voient vos amis, et l'adresse qui ouvre votre compte."
               icon={UserIcon}
             >
               <ProfileCard>
+                <ProfilePhotoField user={user} />
                 <NameField user={user} />
                 <EmailField currentEmail={user.email} hasPassword={hasPassword} />
               </ProfileCard>

@@ -19,13 +19,13 @@ interface ChatAppProps {
 export function ChatApp({ conversation, autoJoinCall, onAutoJoinHandled }: ChatAppProps) {
   return (
     <SessionGate>
-      {({ id, name }) => (
+      {({ id, name, image }) => (
         // `key` : nouvelle connexion et état vierge si l'utilisateur change.
         // Session refusée ou fermée par le serveur : on la relit ; si elle n'existe
         // plus, `SessionGate` renvoie à la connexion.
         <ChatRoom
           key={id}
-          currentUser={{ id, name }}
+          currentUser={{ id, name, avatarUrl: image ?? undefined }}
           conversation={conversation}
           onSessionExpired={refreshSession}
           autoJoinCall={autoJoinCall}

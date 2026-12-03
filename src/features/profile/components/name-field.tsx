@@ -1,10 +1,11 @@
 "use client"
 
 import { useEffect, useState } from "react"
+import { UserIcon } from "@hugeicons/core-free-icons"
+import { HugeiconsIcon } from "@hugeicons/react"
 import { Input } from "@/components/ui/input"
 import { type AuthError, getAuthErrorMessage } from "@/features/auth/lib/errors"
 import { MAX_NAME_LENGTH, normalizeName } from "@/features/auth/lib/validation"
-import { UserAvatar } from "@/features/chat/components/user-avatar"
 import type { SessionUser } from "@/features/auth/components/session-gate"
 import { authClient } from "@/lib/auth-client"
 import { ProfileField, ProfileFieldEditor } from "./profile-field"
@@ -15,7 +16,7 @@ const ERROR_ID = "name-error"
 const SAVED_FEEDBACK_MS = 2500
 
 /**
- * Nom ou pseudo, avec l'avatar : ce que voient les amis. Better Auth met la
+ * Nom ou pseudo : ce que voient les amis. Better Auth met la
  * session à jour ; le serveur prévient les amis, dont les listes affichent
  * aussitôt le nouveau nom.
  */
@@ -32,11 +33,9 @@ export function NameField({ user }: { user: SessionUser }) {
   return (
     <ProfileField
       leading={
-        <UserAvatar
-          aria-hidden
-          user={{ id: user.id, name: user.name, avatarUrl: user.image ?? undefined }}
-          className="size-11 shrink-0 *:data-[slot=avatar-fallback]:font-semibold"
-        />
+        <span aria-hidden className="grid size-11 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground">
+          <HugeiconsIcon icon={UserIcon} size={20} strokeWidth={1.8} />
+        </span>
       }
       label="Nom ou pseudo"
       caption="visible par vos amis"

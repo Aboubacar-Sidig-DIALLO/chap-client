@@ -18,6 +18,7 @@ export type ConnectionStatus =
 export interface ChatUser {
   id: string
   name: string
+  /** Photo de profil (adresse relative à l'API) ; absente sans photo. */
   avatarUrl?: string
   /** Invité d'un appel de groupe, sans compte : présent le temps de l'appel seulement. */
   isGuest?: boolean

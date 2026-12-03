@@ -58,3 +58,12 @@ export function getErrorMessage(error: unknown) {
 export function apiUrl(path: string) {
   return `${API_URL}${path}`
 }
+
+/**
+ * Adresse affichable d'une photo de profil : seules celles servies par l'API
+ * (`/profile-photos/…`) le sont. Une adresse d'un autre site, d'un ancien
+ * compte, révélerait à ce site l'IP de chaque personne qui la voit.
+ */
+export function profilePhotoSrc(avatarUrl: string | null | undefined): string | undefined {
+  return avatarUrl?.startsWith("/") ? apiUrl(avatarUrl) : undefined
+}
