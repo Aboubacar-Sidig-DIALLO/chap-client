@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button"
 import { VoiceHalo } from "@/features/chat/components/voice-halo"
 import { getInitials } from "@/features/chat/lib/format"
 import { useElapsed } from "../hooks/use-elapsed"
+import type { CallSession, CallSnapshot } from "../lib/call-session"
 import { getLiveSince, isRinging, micRestriction, orderParticipants } from "../lib/participants"
 import { useCall } from "./call-provider"
 import { FlashTimer } from "./flash-timer"
@@ -22,7 +23,7 @@ const MAX_ORBS = 3
  * un coin ou on le range contre un bord.
  */
 export function CallMini() {
-  const { call, isDirect, isInCall, isExpanded } = useCall()
+  const { call, session, isDirect, title, currentUserId, isInCall, isExpanded, setIsExpanded } = useCall()
   const fade = useTempoTransition(transition.fade)
 
   return (
@@ -44,7 +45,14 @@ export function CallMini() {
             live={call.status === "joined"}
             edgePeek={<LiveDot className="size-2.5" />}
           >
-            <MiniCard />
+            <CallMiniCard
+              call={call}
+              session={session}
+              title={title}
+              isDirect={isDirect}
+              currentUserId={currentUserId}
+              onOpen={() => setIsExpanded(true)}
+            />
           </Float>
         </motion.div>
       )}
@@ -52,13 +60,35 @@ export function CallMini() {
   )
 }
 
-function MiniCard() {
-  const { call, session, isDirect, title, setIsExpanded, currentUserId } = useCall()
+interface CallMiniCardProps {
+  call: CallSnapshot
+  session: CallSession
+  /** Nom de l'ami ou du groupe. */
+  title: string
+  isDirect: boolean
+  currentUserId: string
+  /** Ouvre la scène (et, hors de la conversation, y ramène). */
+  onOpen: () => void
+  /** Hors de la conversation : on dit aussi où a lieu le direct. */
+  showGroupName?: boolean
+}
+
+/** Le mini-direct : qui parle, depuis quand, micro et raccrocher à portée de doigt. */
+export function CallMiniCard({
+  call,
+  session,
+  title,
+  isDirect,
+  currentUserId,
+  onOpen,
+  showGroupName = false,
+}: CallMiniCardProps) {
   const restriction = micRestriction(call, currentUserId)
   const elapsed = useElapsed(call.flash ? null : getLiveSince(call.participants, isDirect))
   const isCallRinging = isRinging(call.participants, isDirect)
-  const status = isCallRinging ? "Ça sonne…" : elapsed
+  const status = call.status === "joining" ? "Connexion…" : isCallRinging ? "Ça sonne…" : elapsed
   const noun = isDirect ? "l'appel" : "le direct"
+  const name = isDirect || showGroupName ? title : "Direct"
   const participants = orderParticipants(call.participants, call.selfId)
   const hiddenCount = participants.length - MAX_ORBS
 
@@ -66,8 +96,8 @@ function MiniCard() {
     <div className="flex items-center gap-2 rounded-full border bg-card/95 p-1.5 pr-2 shadow-xl backdrop-blur-lg">
       <button
         type="button"
-        onClick={() => setIsExpanded(true)}
-        aria-label={`Ouvrir ${noun}`}
+        onClick={onOpen}
+        aria-label={`Ouvrir ${noun}${showGroupName ? ` : ${title}` : ""}`}
         className="flex items-center gap-2 rounded-full pr-1 outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
       >
         <span aria-hidden className="flex -space-x-2 py-1 pl-1">
@@ -90,7 +120,7 @@ function MiniCard() {
         </span>
         <span className="text-left leading-tight">
           <span className="flex items-center gap-1.5 text-sm font-medium">
-            <LiveDot /> <span className="max-w-32 truncate">{isDirect ? title : "Direct"}</span>
+            <LiveDot /> <span className="max-w-32 truncate">{name}</span>
           </span>
           {/* Appel éclair : le temps restant, toujours sous les yeux, même réduit. */}
           {call.flash && !isCallRinging ? (
@@ -119,7 +149,7 @@ function MiniCard() {
         variant="ghost"
         size="icon-sm"
         aria-label={`Ouvrir ${noun} en grand`}
-        onClick={() => setIsExpanded(true)}
+        onClick={onOpen}
         className="hidden size-9 sm:grid"
       >
         <HugeiconsIcon icon={ArrowExpand01Icon} size={18} strokeWidth={1.8} />

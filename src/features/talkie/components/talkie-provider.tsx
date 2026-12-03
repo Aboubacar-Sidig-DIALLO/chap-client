@@ -1,7 +1,7 @@
 "use client"
 
 import { createContext, use, useEffect, useEffectEvent, useState, useSyncExternalStore } from "react"
-import { useCall } from "@/features/call/components/call-provider"
+import { useIsInAnyCall } from "@/features/call/hooks/use-active-call"
 import { useVoicePlayback } from "@/features/chat/components/voice-playback"
 import type { ChatSocket } from "@/features/chat/lib/socket"
 import type { ChatUser } from "@/features/chat/types"
@@ -30,14 +30,15 @@ interface TalkieProviderProps {
 }
 
 /**
- * Le talkie-walkie de la conversation : à placer dans `CallProvider` (en
- * appel, il se met en retrait) et `VoicePlaybackProvider` (une voix en direct
- * met en pause le vocal en cours de lecture).
+ * Le talkie-walkie de la conversation (en appel, où que ce soit, il se met en
+ * retrait) : à placer dans `VoicePlaybackProvider` (une voix en direct met en
+ * pause le vocal en cours de lecture).
  */
 export function TalkieProvider({ socket, currentUserId, onlineUsers, children }: TalkieProviderProps) {
   const [session] = useState(() => new TalkieSession(socket, currentUserId))
   const snapshot = useSyncExternalStore(session.subscribe, session.getSnapshot, session.getServerSnapshot)
-  const { isInCall } = useCall()
+  // En appel, où que ce soit : les voix se mêleraient.
+  const isInCall = useIsInAnyCall()
   const playback = useVoicePlayback()
 
   useEffect(() => session.attach(), [session])

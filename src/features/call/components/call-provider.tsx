@@ -1,8 +1,11 @@
 "use client"
 
 import { createContext, use, useEffect, useState, useSyncExternalStore } from "react"
+import { usePathname } from "next/navigation"
+import { activeCall } from "../lib/active-call"
 import { CallSession, type CallSnapshot } from "../lib/call-session"
 import type { CallSocket } from "../lib/call-socket"
+import { useActiveCall } from "../hooks/use-active-call"
 
 /** Ce que peuvent faire le propriétaire et les administrateurs d'un groupe pendant son appel. */
 export interface GroupCallControls {
@@ -53,6 +56,8 @@ export function useCall() {
 interface CallProviderProps {
   /** La connexion qui porte la signalisation : celle du chat, ou celle d'un invité. */
   socket: CallSocket
+  /** La conversation de l'appel (`conversationKey`) : on y retrouve l'appel en revenant. */
+  callKey: string
   isDirect: boolean
   title: string
   currentUserId: string
@@ -61,9 +66,15 @@ interface CallProviderProps {
   children: React.ReactNode
 }
 
-/** L'appel de la conversation, pour toute la page (en-tête, scène, mini-appel). */
+/**
+ * L'appel de la conversation, pour toute la page (en-tête, scène, mini-appel).
+ *
+ * Une fois lancé, l'appel ne dépend plus de la page : la quitter le laisse
+ * continuer (`activeCall`), et y revenir le reprend là où il en est.
+ */
 export function CallProvider({
   socket,
+  callKey,
   isDirect,
   title,
   currentUserId,
@@ -71,20 +82,50 @@ export function CallProvider({
   groupControls = null,
   children,
 }: CallProviderProps) {
-  const [session] = useState(() => new CallSession(socket))
-  const [isExpanded, setIsExpanded] = useState(true)
+  const pathname = usePathname()
+  const [ownSession] = useState(() => new CallSession(socket))
+  const [ownIsExpanded, setOwnIsExpanded] = useState(true)
+  const { call: active } = useActiveCall()
+
+  // L'appel de cette conversation, lancé ici ou depuis une page quittée depuis : on le reprend.
+  const current = active?.key === callKey ? active : null
+  const session = current?.session ?? ownSession
   const call = useSyncExternalStore(session.subscribe, session.getSnapshot, session.getServerSnapshot)
 
-  useEffect(() => session.attach(), [session])
+  // La page se ferme : sa session s'arrête, sauf si elle porte l'appel en cours.
+  useEffect(() => {
+    ownSession.attach()
+    return () => {
+      if (!activeCall.holds(ownSession)) ownSession.dispose()
+    }
+  }, [ownSession])
 
-  function join() {
-    setIsExpanded(true)
-    void session.join()
+  useEffect(() => activeCall.openPage(callKey), [callKey])
+
+  // Le nom arrive parfois après l'entrée dans l'appel : le mini-appel global le reprend.
+  useEffect(() => {
+    if (current) activeCall.rename(current.session, title)
+  }, [current, title])
+
+  const isExpanded = current ? current.isExpanded : ownIsExpanded
+
+  function setIsExpanded(expanded: boolean) {
+    if (current) activeCall.setExpanded(expanded)
+    else setOwnIsExpanded(expanded)
   }
 
-  function startFlashCall(minutes: number) {
-    setIsExpanded(true)
-    void session.join(minutes)
+  function enter(flashMinutes?: number) {
+    // Déjà dans l'appel (repris d'une autre page) : on rouvre simplement la scène.
+    if (current) return activeCall.setExpanded(true)
+
+    setOwnIsExpanded(true)
+    void ownSession.join(flashMinutes)
+    // Entrée refusée d'emblée (retiré du direct) : rien ne commence.
+    if (ownSession.getSnapshot().status === "idle") return
+    activeCall.start(
+      { session: ownSession, socket, key: callKey, title, isDirect, currentUserId, href: pathname },
+      true
+    )
   }
 
   return (
@@ -98,27 +139,13 @@ export function CallProvider({
         isInCall: call.status !== "idle",
         isExpanded,
         setIsExpanded,
-        join,
-        startFlashCall,
+        join: () => enter(),
+        startFlashCall: enter,
         isGuest,
         groupControls,
       }}
     >
       {children}
-      <RemoteAudio streams={call.remoteStreams} />
     </CallContext>
   )
-}
-
-/** Le son des autres participants, joué que la scène soit ouverte ou réduite. */
-function RemoteAudio({ streams }: { streams: ReadonlyMap<string, MediaStream> }) {
-  return [...streams].map(([peerId, stream]) => (
-    <audio
-      key={peerId}
-      autoPlay
-      ref={(element) => {
-        if (element && element.srcObject !== stream) element.srcObject = stream
-      }}
-    />
-  ))
 }

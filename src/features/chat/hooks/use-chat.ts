@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useEffectEvent, useRef, useState } from "react"
+import { activeCall } from "@/features/call/lib/active-call"
 import { type ReactionEmoji, UNSEEN_MESSAGE_TTL_MS } from "../lib/config"
 import { lifetimeFor } from "../lib/expiry"
 import { createId } from "../lib/id"
@@ -260,7 +261,8 @@ export function useChat(
       typingTimeoutRef.current = undefined
       unlisten()
       socket.io.off("reconnect_attempt", markReconnecting)
-      socket.disconnect()
+      // En plein appel, la connexion le porte : elle reste ouverte jusqu'à ce qu'on raccroche.
+      if (!activeCall.retainSocket(socket)) socket.disconnect()
     }
   }, [socket, userId, friendId])
 

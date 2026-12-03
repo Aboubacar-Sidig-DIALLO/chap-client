@@ -1,7 +1,7 @@
 "use client"
 
 import { createContext, use, useEffect, useEffectEvent, useState, useSyncExternalStore } from "react"
-import { useCall } from "@/features/call/components/call-provider"
+import { useIsInAnyCall } from "@/features/call/hooks/use-active-call"
 import { useVoicePlayback } from "@/features/chat/components/voice-playback"
 import type { ChatSocket } from "@/features/chat/lib/socket"
 import type { ChatMessage, ChatUser } from "@/features/chat/types"
@@ -39,8 +39,8 @@ interface TogetherProviderProps extends ActiveTogetherProps {
 }
 
 /**
- * Écouter ensemble, dans un groupe : à placer dans `CallProvider` (en appel,
- * on quitte l'écoute, qu'on peut rejoindre ensuite) et `VoicePlaybackProvider`
+ * Écouter ensemble, dans un groupe (en appel, où que ce soit, on quitte
+ * l'écoute, qu'on peut rejoindre ensuite) : à placer dans `VoicePlaybackProvider`
  * (une seule voix à la fois : l'écoute met en pause le vocal en cours, et
  * lancer un autre vocal fait quitter l'écoute).
  */
@@ -74,7 +74,8 @@ function ActiveTogetherProvider({
 }: ActiveTogetherProps) {
   const [session] = useState(() => new TogetherSession(socket, currentUser))
   const snapshot = useSyncExternalStore(session.subscribe, session.getSnapshot, session.getServerSnapshot)
-  const { isInCall } = useCall()
+  // En appel, où que ce soit : les voix se mêleraient.
+  const isInCall = useIsInAnyCall()
   const playback = useVoicePlayback()
 
   useEffect(() => session.attach(), [session])

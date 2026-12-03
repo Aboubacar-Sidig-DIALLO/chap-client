@@ -183,6 +183,7 @@ export function ChatRoom({
     // L'appel (audio / vidéo) partage la connexion du chat.
     <CallProvider
       socket={socket}
+      callKey={key}
       isDirect={isDirect}
       title={title}
       currentUserId={currentUser.id}

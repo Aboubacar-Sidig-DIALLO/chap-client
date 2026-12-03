@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next"
 import { Figtree } from "next/font/google"
+import { ActiveCallLayer } from "@/features/call/components/active-call-layer"
 import { ImpersonationBanner } from "@/features/admin/components/impersonation-banner"
 import { SessionEndedListener } from "@/features/auth/components/session-ended-listener"
 import { PushNavigationListener } from "@/features/push/components/push-navigation-listener"
@@ -43,6 +44,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         {children}
         {/* Les appels des amis et des groupes sonnent sur toutes les pages. */}
         <IncomingCallNotifier />
+        {/* L'appel en cours continue quand on change de page : son son, et de quoi y revenir. */}
+        <ActiveCallLayer />
         {/* Sessions fermées depuis un autre appareil : retour à la connexion, partout. */}
         <SessionEndedListener />
         {/* Notification touchée, application déjà ouverte : on y navigue sur place. */}

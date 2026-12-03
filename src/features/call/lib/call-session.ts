@@ -154,6 +154,7 @@ export class CallSession {
   /** Change à chaque entrée ou sortie : une entrée périmée s'abandonne d'elle-même. */
   private generation = 0
   private reactionId = 0
+  private unlisten: (() => void) | null = null
   private readonly socket: CallSocket
 
   constructor(socket: CallSocket) {
@@ -183,9 +184,14 @@ export class CallSession {
     return reader
   }
 
-  /** Écoute la signalisation ; renvoie de quoi s'en détacher (et quitter le direct). */
+  /**
+   * Écoute la signalisation (une seule fois, même appelée de nouveau). Elle
+   * continue tant que la session n'est pas libérée (`dispose`) : l'appel
+   * survit à la page qui l'a lancé.
+   */
   attach = () => {
-    const unlisten = listen(this.socket, {
+    if (this.unlisten) return
+    this.unlisten = listen(this.socket, {
       "call:participants": this.handleParticipants,
       "call:signal": this.handleSignal,
       "call:reaction": this.handleReaction,
@@ -207,10 +213,13 @@ export class CallSession {
         }
       },
     })
-    return () => {
-      unlisten()
-      this.leave()
-    }
+  }
+
+  /** Quitte le direct et cesse d'écouter la signalisation. */
+  dispose = () => {
+    this.leave()
+    this.unlisten?.()
+    this.unlisten = null
   }
 
   // ── Actions ─────────────────────────────────────────────────────────────

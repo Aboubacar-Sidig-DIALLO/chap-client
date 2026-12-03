@@ -58,7 +58,14 @@ export function GuestCallRoom({ claim, onOutcome }: GuestCallRoomProps) {
   }, [socket])
 
   return (
-    <CallProvider socket={socket} isDirect={false} title={claim.group.name} currentUserId={claim.guest.id} isGuest>
+    <CallProvider
+      socket={socket}
+      callKey={`guest:${claim.guest.id}`}
+      isDirect={false}
+      title={claim.group.name}
+      currentUserId={claim.guest.id}
+      isGuest
+    >
       <main className="relative h-dvh overflow-hidden bg-background">
         <JoinOnArrival onLeft={(error) => settle({ reason: "left", error })} />
         <CallStage />
