@@ -1,8 +1,10 @@
 "use client"
 
 import Link from "next/link"
+import { HugeiconsIcon } from "@hugeicons/react"
 import { AnimatedItem } from "@/components/motion/animated-list"
 import { cn } from "@/lib/utils"
+import { MUTED_ICON } from "./mute-icons"
 import { MentionBadge, UnreadBadge } from "./unread-badge"
 
 /**
@@ -27,6 +29,8 @@ interface ListRowProps {
   unreadCount?: number
   /** L'un d'eux vous mentionne : un « @ » le signale à côté du nombre. */
   hasUnreadMention?: boolean
+  /** Conversation en sourdine : une cloche barrée suit le nom, et la pastille se fait discrète. */
+  isMuted?: boolean
   /** Boutons à droite. */
   actions?: React.ReactNode
 }
@@ -48,17 +52,26 @@ export function ListRow({
   isActive = false,
   unreadCount = 0,
   hasUnreadMention = false,
+  isMuted = false,
   actions,
 }: ListRowProps) {
   const identity = (
     <>
       {leading}
       <span className="block min-w-0 flex-1">
-        <span className={cn("block truncate font-medium simple:text-lg", unreadCount > 0 && "font-semibold")}>{title}</span>
+        <span className="flex min-w-0 items-center gap-1">
+          <span className={cn("truncate font-medium simple:text-lg", unreadCount > 0 && "font-semibold")}>{title}</span>
+          {isMuted && (
+            <span title="Notifications coupées" className="shrink-0 text-muted-foreground">
+              <HugeiconsIcon icon={MUTED_ICON} size={14} strokeWidth={2} aria-hidden />
+              <span className="sr-only">, notifications coupées</span>
+            </span>
+          )}
+        </span>
         {description && <span className="block truncate text-sm text-muted-foreground">{description}</span>}
       </span>
       <MentionBadge visible={hasUnreadMention && unreadCount > 0} />
-      <UnreadBadge count={unreadCount} />
+      <UnreadBadge count={unreadCount} muted={isMuted} />
     </>
   )
 

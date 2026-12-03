@@ -168,6 +168,18 @@ export interface NewGroupInput {
   expiresAt: string | null
 }
 
+/** Durées de sourdine proposées : 8 heures, 1 semaine, ou toujours. */
+export type MuteDuration = "8h" | "1w" | "forever"
+
+/**
+ * Votre sourdine du groupe (personne d'autre ne la voit) : ses messages
+ * arrivent sans notification ni annonce, jusqu'à `until` (ISO 8601), ou
+ * jusqu'à ce que vous la leviez (`null`).
+ */
+export interface GroupMute {
+  until: string | null
+}
+
 export interface GroupSummary {
   id: string
   name: string
@@ -194,6 +206,8 @@ export interface GroupSummary {
   permissions: GroupPermissions
   /** Appel en cours dans le groupe. */
   call: OngoingCall | null
+  /** Votre sourdine en cours (voir `isMuted`) ; `null` : vous êtes prévenu de tout. */
+  mute: GroupMute | null
 }
 
 /** Membre d'un groupe tel que le voit un invité : qui il rejoindrait. */

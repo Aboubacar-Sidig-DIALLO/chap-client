@@ -8,6 +8,7 @@ import type {
   GroupSearchResult,
   GroupVisibility,
   JoinStatus,
+  MuteDuration,
   NewGroupInput,
   ScheduleCallInput,
   SearchResult,
@@ -89,6 +90,9 @@ export const socialApi = {
     apiFetch<GroupSummary>(`${groupPath(groupId)}/lock`, { method: "PUT", body: { locked } }),
 
   /** Nouvelle date de dissolution (ISO 8601), ou `null` pour garder le groupe (propriétaire). */
+  setGroupMute: (groupId: string, duration: MuteDuration | null) =>
+    apiFetch<GroupSummary>(`${groupPath(groupId)}/mute`, { method: "PUT", body: { duration } }),
+
   setGroupLifetime: (groupId: string, expiresAt: string | null) =>
     apiFetch<GroupSummary>(`${groupPath(groupId)}/lifetime`, { method: "PUT", body: { expiresAt } }),
 

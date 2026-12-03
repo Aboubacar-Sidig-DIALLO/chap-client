@@ -6,6 +6,7 @@ import { isQuietNow } from "@/features/quiet-mode/lib/quiet-store"
 import { EXPIRY_CHECK_INTERVAL_MS } from "@/features/chat/lib/config"
 import { getErrorMessage } from "@/lib/api"
 import { socialApi } from "../lib/api"
+import { isMuted } from "../lib/group-mute"
 import {
   addUnread,
   clearUnread,
@@ -130,6 +131,13 @@ export function useSocial(activeKey: string | null = null) {
     if (!isQuietNow()) playSound("pop")
   }
 
+  /** Le message vient-il d'un groupe que vous avez mis en sourdine ? */
+  function isMutedGroup({ conversation }: MessageNotice) {
+    if (conversation.type !== "group") return false
+    const group = groups?.find((item) => item.id === conversation.groupId)
+    return isMuted(group?.mute ?? null, Date.now())
+  }
+
   useSocialEvents({
     onConnect: () => void reload(),
     onChange: (notice) => {
@@ -146,6 +154,8 @@ export function useSocial(activeKey: string | null = null) {
       }
       liveDuringLoadRef.current.push({ key, message })
       setUnread((current) => addUnread(current, key, message))
+      // Groupe en sourdine : le message se compte, sans annonce ni son. Une mention passe quand même.
+      if (!notice.mentioned && isMutedGroup(notice)) return
       announce({ type: "message", ...notice })
     },
     // Retiré par son auteur (ou supprimé) avant d'être lu : décompté, et son annonce s'efface.

@@ -18,6 +18,7 @@ import { MemberList } from "./group-members"
 import { GroupCountdownCard, GroupLifetimeRow, GroupLifetimeView } from "./group-lifetime"
 import { GroupScheduledCall, ScheduleCallView } from "./group-scheduled-call"
 import { GroupLockedBanner, GroupLockRow } from "./group-lock"
+import { GroupMuteRow, GroupMuteView } from "./group-mute"
 import { GroupVisibilityRow } from "./group-visibility"
 import { InviteFriends } from "./invite-friends"
 import { JoinRequests } from "./join-requests"
@@ -31,11 +32,10 @@ type GroupDetails = ReturnType<typeof useGroupDetails>
 
 /** Vue affichée dans la fiche : la fiche elle-même, ou l'un de ses écrans. */
 type View =
+  | { name: "info" }
+  | { name: "mute" }
   | { name: "lifetime" }
   | { name: "call" }
-| { name: "permissions" }
-  | { name: "lifetime" }
-| { name: "info" }
   | { name: "add" }
   | { name: "invite" }
   | { name: "permissions" }
@@ -179,6 +179,7 @@ function allowedView(view: View, group: GroupSummary, userId: string): View {
     case "delete":
       return isOwner ? view : INFO
     case "info":
+    case "mute":
       return view
   }
 }
@@ -229,6 +230,9 @@ function GroupInfoView({ view, group, details, currentUserId, error, run, go, ba
       return (
         <GroupPermissionsView group={group} run={run} error={errorNotice} onSave={details.setPermissions} onBack={back} />
       )
+
+    case "mute":
+      return <GroupMuteView group={group} run={run} error={errorNotice} onChange={details.setMute} onBack={back} />
 
     case "lifetime":
       return (
@@ -320,6 +324,8 @@ function GroupInfoView({ view, group, details, currentUserId, error, run, go, ba
             onAccept={details.acceptJoinRequest}
             onDecline={details.declineJoinRequest}
           />
+          {/* Pour vous seul : faire taire un groupe bavard, sans le quitter. */}
+          <GroupMuteRow group={group} onClick={() => go({ name: "mute" })} />
           {/* Les réglages du groupe, réunis : qui le trouve, s'il vit, qui peut quoi. */}
           {isOwner ? (
             <section aria-labelledby="group-settings" className="flex flex-col gap-1.5">

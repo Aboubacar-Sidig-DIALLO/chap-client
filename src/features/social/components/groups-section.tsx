@@ -12,6 +12,8 @@ import { conversationKey, type GroupSummary, type NewGroupInput, type PublicUser
 import { CreateGroupDialog, type DialogState } from "./create-group-dialog"
 import { GroupAvatar } from "./group-avatar"
 import { GroupInfoDialog } from "./group-info/group-info-dialog"
+import { useNow } from "../hooks/use-now"
+import { isMuted } from "../lib/group-mute"
 import { LifetimeCountdown } from "./lifetime-countdown"
 import { ScheduledCallLabel } from "./scheduled-call-label"
 import { ListRow, REVEAL_ON_HOVER } from "./list-row"
@@ -61,6 +63,8 @@ export function GroupsSection({
   /** Groupe de la fiche, gardé à la fermeture pour qu'elle s'efface en douceur. */
   const [infoGroupId, setInfoGroupId] = useState<string | null>(null)
   const [isInfoOpen, setIsInfoOpen] = useState(false)
+  // Une sourdine de 8 h s'achève d'elle-même : la cloche barrée disparaît à l'heure.
+  const now = useNow()
 
   return (
     <>
@@ -131,6 +135,7 @@ export function GroupsSection({
                 }
                 unreadCount={unreadCount(key)}
                 hasUnreadMention={hasUnreadMention(key)}
+                isMuted={isMuted(group.mute, now)}
                 actions={
                   <>
                     {canJoinCall && (

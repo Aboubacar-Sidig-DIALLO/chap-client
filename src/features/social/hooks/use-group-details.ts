@@ -3,7 +3,14 @@
 import { useRef, useState } from "react"
 import { ApiError } from "@/lib/api"
 import { socialApi } from "../lib/api"
-import type { GroupPermissions, GroupSummary, GroupVisibility, PublicUser, ScheduleCallInput } from "../types"
+import type {
+  GroupPermissions,
+  GroupSummary,
+  GroupVisibility,
+  MuteDuration,
+  PublicUser,
+  ScheduleCallInput,
+} from "../types"
 import { useSocialEvents } from "./use-social-events"
 
 /** `missing` : le groupe n'existe plus, ou vous n'en faites plus partie. */
@@ -57,6 +64,8 @@ export function useGroupDetails(groupId: string) {
     setPermissions: (permissions: GroupPermissions) => apply(socialApi.setGroupPermissions(groupId, permissions)),
     setVisibility: (visibility: GroupVisibility) => apply(socialApi.setGroupVisibility(groupId, visibility)),
     setLocked: (locked: boolean) => apply(socialApi.setGroupLocked(groupId, locked)),
+    /** Met le groupe en sourdine pour vous seul, ou la lève (`null`). */
+    setMute: (duration: MuteDuration | null) => apply(socialApi.setGroupMute(groupId, duration)),
     /** Nouvelle date de dissolution, ou `null` pour garder le groupe. */
     setLifetime: (expiresAt: Date | null) =>
       apply(socialApi.setGroupLifetime(groupId, expiresAt?.toISOString() ?? null)),

@@ -9,6 +9,7 @@ import {
   transition,
   useTempoTransition,
 } from "@animate-ui/react/utils/motion"
+import { cn } from "@/lib/utils"
 
 /** « @ » à côté de la pastille : un message non lu vous mentionne. */
 export function MentionBadge({ visible }: { visible: boolean }) {
@@ -40,8 +41,11 @@ export function MentionBadge({ visible }: { visible: boolean }) {
  * Pastille du nombre de messages non lus ; rien s'il n'y en a pas. Elle
  * apparaît et s'efface en douceur, et le nombre change sur place (un message
  * retiré par son auteur la fait redescendre, ou disparaître).
+ *
+ * `muted` : conversation en sourdine, la pastille compte toujours mais se
+ * fait discrète (grise plutôt que colorée).
  */
-export function UnreadBadge({ count }: { count: number }) {
+export function UnreadBadge({ count, muted = false }: { count: number; muted?: boolean }) {
   const pop = useTempoTransition(spring.pop)
   const swap = useTempoTransition(transition.swap)
   const label = count > 99 ? "99+" : String(count)
@@ -55,7 +59,10 @@ export function UnreadBadge({ count }: { count: number }) {
             initial={{ opacity: 0, scale: scale.icon }}
             animate={{ opacity: 1, scale: 1, transition: pop }}
             exit={{ opacity: 0, scale: scale.icon, transition: swap }}
-            className="flex h-5 min-w-5 shrink-0 items-center justify-center overflow-hidden rounded-full bg-voice px-1.5 text-xs font-semibold text-voice-foreground tabular-nums"
+            className={cn(
+              "flex h-5 min-w-5 shrink-0 items-center justify-center overflow-hidden rounded-full px-1.5 text-xs font-semibold tabular-nums transition-colors",
+              muted ? "bg-foreground/10 text-muted-foreground" : "bg-voice text-voice-foreground"
+            )}
           >
             <AnimatePresence mode="popLayout" initial={false}>
               <motion.span
