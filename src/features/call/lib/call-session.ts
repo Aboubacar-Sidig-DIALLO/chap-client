@@ -233,6 +233,9 @@ export class CallSession {
       const selfId = this.socket.id ?? null
       if (selfId) this.meter(selfId, new MediaStream([micTrack]))
       this.update({ status: "joined", selfId, readmittedBy: null })
+      // Direct déjà bien rempli : on entre micro coupé, libre de l'ouvrir pour parler.
+      // Coupé avant toute liaison : pas un mot ne part par mégarde.
+      if (ack.mutedOnArrival) this.muteOnArrival(ack.participants.length)
       // Micro bloqué, ou tour de parole qui n'est pas le nôtre : on entre micro coupé.
       this.enforceMicRules()
       for (const participant of ack.participants) this.connect(participant.peerId, true)
@@ -516,6 +519,14 @@ export class CallSession {
       notice: { text: `${by.name} a réactivé votre micro`, tone: "unmuted" },
     })
     this.announceMedia()
+  }
+
+  /** Entrée dans un direct où `present` personnes parlent déjà : micro coupé, et on dit pourquoi. */
+  private muteOnArrival(present: number) {
+    this.silenceMic()
+    this.update({
+      notice: { text: `${present} personnes déjà là : vous entrez micro coupé`, tone: "muted" },
+    })
   }
 
   private silenceMic() {

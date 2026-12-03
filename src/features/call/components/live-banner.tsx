@@ -1,7 +1,14 @@
 "use client"
 
 import { useEffect } from "react"
-import { Alert02Icon, Cancel01Icon, CallEnd01Icon, HeadsetIcon, UserRemove01Icon } from "@hugeicons/core-free-icons"
+import {
+  Alert02Icon,
+  Cancel01Icon,
+  CallEnd01Icon,
+  HeadsetIcon,
+  MicOff01Icon,
+  UserRemove01Icon,
+} from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 import { AnimatePresence, motion } from "motion/react"
 import {
@@ -14,6 +21,7 @@ import { Button } from "@/components/ui/button"
 import { VoiceHalo } from "@/features/chat/components/voice-halo"
 import { formatNameList, getInitials } from "@/features/chat/lib/format"
 import type { ChatUser } from "@/features/chat/types"
+import { MUTED_ARRIVAL_FROM } from "../lib/config"
 import { useCall } from "./call-provider"
 import { LiveDot } from "./live-dot"
 
@@ -155,6 +163,7 @@ function Invite() {
   const { participants, readmittedBy } = call
   const names = formatNameList(participants.map((participant) => participant.user.name))
   const verb = participants.length > 1 ? "sont" : "est"
+  const arrivesMuted = participants.length >= MUTED_ARRIVAL_FROM
 
   return (
     <div className="flex items-center gap-3 bg-voice/8 px-3 py-2 sm:px-4">
@@ -175,6 +184,13 @@ function Invite() {
       <p className="min-w-0 flex-1 text-sm">
         <span className="flex items-center gap-1.5 font-medium text-voice">
           <LiveDot /> En direct
+          {/* Direct déjà bien rempli : on sait avant d'entrer qu'on n'interrompra personne. */}
+          {arrivesMuted && (
+            <span className="flex min-w-0 items-center gap-1 text-xs font-normal text-muted-foreground">
+              <HugeiconsIcon icon={MicOff01Icon} size={12} strokeWidth={2} aria-hidden className="shrink-0" />
+              <span className="truncate">Vous entrerez micro coupé</span>
+            </span>
+          )}
         </span>
         <span className="block truncate text-xs text-muted-foreground">
           {/* Rajouté après un retrait : on sait qui vous fait revenir. */}
@@ -184,6 +200,7 @@ function Invite() {
       <Button
         size="sm"
         onClick={join}
+        aria-label={arrivesMuted ? "Rejoindre le direct, micro coupé" : undefined}
         className="rounded-full bg-voice px-4 text-voice-foreground hover:bg-voice/90"
       >
         Rejoindre

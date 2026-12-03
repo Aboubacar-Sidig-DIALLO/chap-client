@@ -90,5 +90,14 @@ export interface CallReaction {
 export type CallRingAck = { ok: true; rungIds: string[] } | { ok: false; error: string }
 
 export type CallJoinAck =
-  | { ok: true; participants: CallParticipant[] }
+  | {
+      ok: true
+      /** Ceux qui étaient déjà là : à qui se connecter. */
+      participants: CallParticipant[]
+      /**
+       * Vous entrez micro coupé : le direct compte déjà du monde
+       * (`MUTED_ARRIVAL_FROM`). Libre à vous de l'ouvrir pour parler.
+       */
+      mutedOnArrival: boolean
+    }
   | { ok: false; error: string }
