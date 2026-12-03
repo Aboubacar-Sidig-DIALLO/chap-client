@@ -19,6 +19,9 @@ export const FLASH_WARNING_MS = 60_000
 /** Les dernières secondes : le minuteur palpite. */
 export const FLASH_FINAL_MS = 10_000
 
+/** Secondes avant la fin où un top retentit, comme un signal horaire : 3, 2, 1… */
+export const FLASH_PIP_SECONDS = [3, 2, 1] as const
+
 /** « 10 min », « 1 h ». */
 export function formatFlashDuration(minutes: number) {
   return minutes >= 60 ? `${minutes / 60} h` : `${minutes} min`

@@ -5,6 +5,7 @@ import {
   Alert02Icon,
   CallRinging01Icon,
   HandIcon,
+  HourglassIcon,
   ArrowShrink02Icon,
   Mic01Icon,
   MicOff01Icon,
@@ -254,6 +255,7 @@ const NOTICE_ICONS: Record<CallNotice["tone"], typeof MicOff01Icon> = {
   ringing: CallRinging01Icon,
   floor: HandIcon,
   host: UserStar01Icon,
+  ending: HourglassIcon,
   error: Alert02Icon,
 }
 
@@ -283,7 +285,13 @@ function StageNotice() {
               size={15}
               strokeWidth={2}
               aria-hidden
-              className={call.notice.tone === "error" ? "text-destructive" : "text-muted-foreground"}
+              className={
+                call.notice.tone === "error"
+                  ? "text-destructive"
+                  : call.notice.tone === "ending"
+                    ? "text-amber-600 dark:text-amber-400"
+                    : "text-muted-foreground"
+              }
             />
             {call.notice.text}
           </motion.p>

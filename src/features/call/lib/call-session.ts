@@ -1,3 +1,4 @@
+import { playSound } from "@/components/ui-sounds"
 import { createAudioMeter, type AudioMeter } from "@/components/voice-audio"
 import { closeAudioContext } from "@/lib/audio-context"
 import type { ReactionEmoji } from "@/features/chat/lib/config"
@@ -20,11 +21,14 @@ import {
   MICROPHONE_CONSTRAINTS,
   REACTION_LIFETIME_MS,
 } from "./config"
+import { FLASH_PIP_SECONDS, FLASH_WARNING_MS } from "./flash-call"
 import { callAuthorityOf } from "./participants"
 import { LinkQuality, QUALITY_INTERVAL_MS } from "./link-quality"
 import { PeerLink } from "./peer-link"
 
 const JOIN_TIMEOUT_MS = 8000
+/** Durée de vie de l'annonce « Plus qu'une minute » : passé ce délai, elle n'a plus lieu d'être. */
+const FLASH_WARNING_NOTICE_MS = 10_000
 
 export type CallStatus = "idle" | "joining" | "joined"
 
@@ -38,7 +42,7 @@ export interface FloatingReaction {
 /** Ce qui vient de se passer, à dire sur la scène ; `tone` choisit son icône. */
 export interface CallNotice {
   text: string
-  tone: "muted" | "unmuted" | "ringing" | "floor" | "host" | "error"
+  tone: "muted" | "unmuted" | "ringing" | "floor" | "host" | "ending" | "error"
 }
 
 /** Tout ce que l'interface affiche du direct ; remplacé (jamais modifié) à chaque changement. */
@@ -147,6 +151,8 @@ export class CallSession {
   /** La qualité de chaque liaison, mesurée à intervalles réguliers. */
   private readonly qualities = new Map<string, LinkQuality>()
   private qualityTimer: ReturnType<typeof setInterval> | null = null
+  /** Les alertes de fin d'un appel éclair (son et annonce), programmées à l'heure de fin. */
+  private flashTimers: ReturnType<typeof setTimeout>[] = []
   private isMeasuring = false
   private micTrack: MediaStreamTrack | null = null
   private cameraTrack: MediaStreamTrack | null = null
@@ -268,6 +274,8 @@ export class CallSession {
       this.enforceMicRules()
       for (const participant of ack.participants) this.connect(participant.peerId, true)
       this.qualityTimer = setInterval(() => void this.measureLinks(), QUALITY_INTERVAL_MS)
+      // Appel éclair déjà en cours : ses alertes de fin sont programmées dès l'entrée.
+      this.scheduleFlashAlerts()
     } catch {
       if (generation === this.generation) this.reset("Le direct ne répond pas, réessayez")
     }
@@ -516,10 +524,48 @@ export class CallSession {
 
   /**
    * L'appel éclair change (entre amis, son minuteur part à la réponse) ou
-   * prend fin. Le minuteur de la scène prévient de la dernière minute ; c'est
+   * prend fin : ses alertes se recalent sur la nouvelle heure de fin. C'est
    * le serveur qui met fin à l'appel.
    */
-  private handleFlash = (flash: CallFlash | null) => this.update({ flash })
+  private handleFlash = (flash: CallFlash | null) => {
+    this.update({ flash })
+    this.scheduleFlashAlerts()
+  }
+
+  /**
+   * Les alertes de fin d'un appel éclair, où que l'on soit dans l'application
+   * (scène ouverte, réduite, ou conversation quittée) :
+   * - une minute avant : trois notes qui descendent, et « Plus qu'une minute »
+   *   sur la scène, le temps de conclure ;
+   * - les dernières secondes : un top par seconde (3, 2, 1).
+   * Chacun les entend chez soi : elles ne passent pas dans l'appel. Une alerte
+   * dont l'heure est déjà passée (arrivée tardive) ne sonne pas après coup.
+   */
+  private scheduleFlashAlerts() {
+    this.clearFlashAlerts()
+    const endsAt = this.snapshot.flash?.endsAt
+    if (this.snapshot.status !== "joined" || !endsAt) return
+
+    const at = (msBeforeEnd: number, alert: () => void) => {
+      const delay = Date.parse(endsAt) - msBeforeEnd - Date.now()
+      if (delay > 0) this.flashTimers.push(setTimeout(alert, delay))
+    }
+    const warning: CallNotice = { text: "Plus qu’une minute : pensez à conclure", tone: "ending" }
+    at(FLASH_WARNING_MS, () => {
+      playSound("ending", 0.8)
+      this.update({ notice: warning })
+    })
+    // Scène réduite pendant l'annonce : elle ne doit pas réapparaître, périmée, plus tard.
+    at(FLASH_WARNING_MS - FLASH_WARNING_NOTICE_MS, () => {
+      if (this.snapshot.notice === warning) this.update({ notice: null })
+    })
+    for (const seconds of FLASH_PIP_SECONDS) at(seconds * 1000, () => playSound("pip", 0.7))
+  }
+
+  private clearFlashAlerts() {
+    for (const timer of this.flashTimers) clearTimeout(timer)
+    this.flashTimers = []
+  }
 
   /** Notre identifiant d'utilisateur dans le direct (une fois entré). */
   private selfUserId() {
@@ -684,6 +730,7 @@ export class CallSession {
   /** Quitte le direct localement : liaisons fermées, micro et caméra libérés. */
   private reset(error: string | null) {
     this.generation++
+    this.clearFlashAlerts()
     if (this.qualityTimer) clearInterval(this.qualityTimer)
     this.qualityTimer = null
     for (const peerId of [...this.links.keys()]) this.disconnect(peerId)

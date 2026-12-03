@@ -1,4 +1,4 @@
-export type UiSound = "fold" | "unfold" | "drop" | "tick" | "pop" | "success" | "error" | "ring" | "chime";
+export type UiSound = "fold" | "unfold" | "drop" | "tick" | "pop" | "success" | "error" | "ring" | "chime" | "ending" | "pip";
 
 /** Durée du carillon (`chime`), pour enchaîner après lui sans le couvrir. */
 export const CHIME_DURATION_MS = 620;
@@ -103,6 +103,19 @@ export function playSound(name: UiSound, volume = 0.5) {
       tone(ctx, out, t, 0.3, { from: 1760, level: 0.12 });
       tone(ctx, out, t + 0.16, 0.45, { from: 659, level: 0.5 });
       tone(ctx, out, t + 0.16, 0.3, { from: 1318, level: 0.1 });
+      break;
+    case "ending":
+      // « Bientôt la fin » : trois notes de cloche qui descendent (sol, mi, do),
+      // comme un rideau qui tombe — clair au-dessus des voix, jamais alarmant.
+      [784, 659, 523].forEach((pitch, index) => {
+        const at = t + index * 0.17;
+        tone(ctx, out, at, 0.42, { from: pitch, level: 0.36 });
+        tone(ctx, out, at, 0.22, { from: pitch * 2, level: 0.07 });
+      });
+      break;
+    case "pip":
+      // Top bref, façon signal horaire : le compte à rebours des dernières secondes.
+      tone(ctx, out, t, 0.09, { from: 1000, level: 0.26 });
       break;
   }
   window.setTimeout(() => out.disconnect(), CHIME_DURATION_MS + 300);
