@@ -342,6 +342,7 @@ export function ChatRoom({
                   {/* Envoi programmé : le serveur garde le message (en mémoire) jusqu'à son heure. */}
                   <ScheduleProvider socket={socket}>
                     <ChatComposer
+                      draftKey={key}
                       onSend={sendMessage}
                       onExtendVoice={extendVoice}
                       onTyping={notifyTyping}

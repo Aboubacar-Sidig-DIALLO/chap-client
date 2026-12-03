@@ -44,6 +44,7 @@ import { MAX_VOICE_DURATION_MS, MIN_VOICE_DURATION_MS } from "../lib/config"
 import { formatDuration } from "../lib/format"
 import { createId } from "../lib/id"
 import { canContinue, concatRecordings } from "../lib/voice-concat"
+import { useVoiceDraft, voiceDrafts, type VoiceDraft } from "../lib/voice-drafts"
 import type { VoiceRecording } from "../lib/voice-recording"
 import type { Attachment, SendHandler } from "../types"
 import { ImportantMark } from "./important-flag"
@@ -86,14 +87,13 @@ function isStillExtendable(voice: LastVoice | null): voice is LastVoice {
   return voice !== null && Date.now() - voice.sentAt < EXTEND_WINDOW_MS
 }
 
-/** Le vocal enregistré, mis de côté pour être réécouté avant de partir. */
-interface Review {
-  recording: VoiceRecording
-  /** Adresse locale du fichier (`blob:`), libérée dès qu'il est envoyé ou jeté. */
-  url: string
-}
-
 interface VoiceDockProps {
+  /**
+   * La conversation (`conversationKey`) : son vocal non envoyé y est gardé en
+   * mémoire. La quitter en pleine réécoute ou en plein enregistrement ne le
+   * perd pas : on le retrouve au retour, « Vocal non envoyé ».
+   */
+  draftKey: string
   /** `id` : celui du direct (talkie-walkie) que ce vocal prolonge. */
   onSend: SendHandler
   /**
@@ -164,6 +164,7 @@ interface VoiceDockProps {
  * blanc, ni trace dans l'onde). Envoyer ou réécouter reste possible en pause.
  */
 export function VoiceDock({
+  draftKey,
   onSend,
   onExtend,
   extendWindowKey,
@@ -190,7 +191,11 @@ export function VoiceDock({
   const [isCancelArmed, setIsCancelArmed] = useState(false)
   const [isSending, setIsSending] = useState(false)
   const [problem, setProblem] = useState<Problem | null>(null)
-  const [review, setReview] = useState<Review | null>(null)
+  /**
+   * Le vocal mis de côté pour être réécouté. Il est gardé hors de la page
+   * (`voiceDrafts`) : la quitter ne le perd pas, on le retrouve au retour.
+   */
+  const review = useVoiceDraft(draftKey)
   /** La suite d'une reprise rejoint le vocal réécouté (quelques instants). */
   const [isJoining, setIsJoining] = useState(false)
   const uploadRef = useRef<AbortController | null>(null)
@@ -231,6 +236,8 @@ export function VoiceDock({
     // Durée maximale atteinte : le vocal part tout seul (ou, en mains libres
     // pour qui aime se réécouter, s'arrête pour la réécoute).
     onMaxDuration: () => void (mode === "locked" && alwaysReview ? stopForReview() : finish()),
+    // On quitte la conversation en plein enregistrement : le vocal est gardé, comme en réécoute.
+    onInterrupted: (pending) => void keepInterrupted(pending, review),
   })
   const microphoneLevel = useStreamLevel(recorder.stream)
 
@@ -255,10 +262,35 @@ export function VoiceDock({
   // Fermeture pendant l'envoi : on l'annule.
   useEffect(() => () => uploadRef.current?.abort(), [])
 
-  // Le fichier réécouté ne reste en mémoire que le temps de la réécoute.
-  useEffect(() => {
-    if (review) return () => URL.revokeObjectURL(review.url)
-  }, [review])
+  /** Remplace le vocal réécouté (`null` : envoyé ou jeté) ; l'ancien fichier est libéré. */
+  function replaceReview(recording: VoiceRecording | null) {
+    voiceDrafts.set(
+      draftKey,
+      recording && { recording, url: URL.createObjectURL(recording.file), wasKept: false }
+    )
+  }
+
+  // On quitte la conversation en pleine réécoute : le vocal reste, signalé au retour.
+  useEffect(() => () => voiceDrafts.markKept(draftKey), [draftKey])
+
+  /**
+   * La conversation s'est fermée en plein enregistrement : il se termine
+   * (micro libéré) et devient le vocal en attente, comme s'il avait été mis
+   * en réécoute. La suite d'une reprise rejoint le vocal réécouté (`base`) ;
+   * si l'assemblage échoue, celui-ci reste tel quel. Trop court, rien n'est gardé.
+   */
+  async function keepInterrupted(pending: Promise<VoiceRecording>, base: VoiceDraft | null) {
+    try {
+      const recording = await pending
+      const full = base ? await concatRecordings(base.recording, recording) : recording
+      if (full.durationMs < MIN_VOICE_DURATION_MS) return
+      // Revenu entre-temps, on a déjà fait autre chose de ce vocal : on n'y touche pas.
+      if (voiceDrafts.get(draftKey)?.url !== base?.url) return
+      voiceDrafts.set(draftKey, { recording: full, url: URL.createObjectURL(full.file), wasKept: true })
+    } catch {
+      // Enregistrement illisible : le vocal réécouté, s'il y en avait un, reste tel quel.
+    }
+  }
 
   // Une seule voix à la fois : un vocal de la conversation lancé met la réécoute en pause.
   const isConversationPlaying = playback.nowPlaying?.isPlaying ?? false
@@ -408,7 +440,7 @@ export function VoiceDock({
       return
     }
     // Une reprise part entière : le vocal réécouté et sa suite ne font qu'un.
-    setReview(null)
+    replaceReview(null)
     await send(recording, id, extending)
   }
 
@@ -438,7 +470,7 @@ export function VoiceDock({
       setProblem({ kind: "restart", message: "Message vocal trop court — enregistrez un peu plus longtemps" })
       return
     }
-    setReview({ recording, url: URL.createObjectURL(recording.file) })
+    replaceReview(recording)
   }
 
   /**
@@ -475,7 +507,7 @@ export function VoiceDock({
   /** Jette le vocal réécouté. */
   function discardReview() {
     preview.pause()
-    setReview(null)
+    replaceReview(null)
     takeExtendTarget()
   }
 
@@ -485,7 +517,7 @@ export function VoiceDock({
     preview.pause()
     const { recording } = review
     const extending = takeExtendTarget()
-    setReview(null)
+    replaceReview(null)
     await send(recording, createId(), extending)
   }
 
@@ -631,6 +663,7 @@ export function VoiceDock({
               durationMs={preview.durationMs}
               isPlaying={preview.isPlaying}
               canResume={canResume}
+              wasKept={review.wasKept}
               onSeek={preview.seek}
             />
           )}

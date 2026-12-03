@@ -3,9 +3,11 @@
 import { UserBlock01Icon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 import { ROUTES } from "@/features/auth/lib/routes"
+import { VoiceDraftBadge } from "@/features/chat/components/voice-draft-badge"
+import { useHasVoiceDraft } from "@/features/chat/lib/voice-drafts"
 import type { PinControl } from "../lib/pins"
 import { formatPresence } from "../lib/presence"
-import type { Friend } from "../types"
+import { conversationKey, type Friend } from "../types"
 import { REVEAL_ON_HOVER } from "./list-row"
 import { FriendCallLabel, JoinCallLink } from "./ongoing-call"
 import { PersonMenu } from "./person-menu"
@@ -42,6 +44,7 @@ export function FriendRow({
   const isBlockedByMe = friend.blocking === "by-me"
   const isIncomingCall =
     friend.call !== null && !friend.call.participants.some((participant) => participant.id === currentUserId)
+  const hasVoiceDraft = useHasVoiceDraft(conversationKey({ type: "direct", userId: friend.id }))
 
   return (
     <PersonRow
@@ -58,6 +61,9 @@ export function FriendRow({
           </span>
         ) : friend.call ? (
           <FriendCallLabel call={friend.call} isIncoming={isIncomingCall} />
+        ) : hasVoiceDraft ? (
+          // Un vocal attend ici, gardé en quittant la réécoute : on sait où le retrouver.
+          <VoiceDraftBadge />
         ) : (
           <span className={friend.presence.online ? "text-emerald-600 dark:text-emerald-400" : undefined}>
             {formatPresence(friend.presence, now)}

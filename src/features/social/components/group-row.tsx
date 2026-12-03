@@ -5,8 +5,10 @@ import { HugeiconsIcon } from "@hugeicons/react"
 import { Button } from "@/components/ui/button"
 import { ROUTES } from "@/features/auth/lib/routes"
 import { cn } from "@/lib/utils"
+import { VoiceDraftBadge } from "@/features/chat/components/voice-draft-badge"
+import { useHasVoiceDraft } from "@/features/chat/lib/voice-drafts"
 import { isMuted } from "../lib/group-mute"
-import type { GroupSummary, PublicUser } from "../types"
+import { conversationKey, type GroupSummary, type PublicUser } from "../types"
 import { GroupAvatar } from "./group-avatar"
 import { LifetimeCountdown } from "./lifetime-countdown"
 import { ListRow, REVEAL_ON_HOVER } from "./list-row"
@@ -60,6 +62,7 @@ export function GroupRow({
   const canJoinCall =
     group.call && !group.call.removedBy && !group.call.participants.some((user) => user.id === currentUserId)
   const requests = group.joinRequests.length
+  const hasVoiceDraft = useHasVoiceDraft(conversationKey({ type: "group", groupId: group.id }))
 
   return (
     <ListRow
@@ -70,6 +73,9 @@ export function GroupRow({
       description={
         group.call ? (
           <OngoingCallLabel call={group.call} />
+        ) : hasVoiceDraft ? (
+          // Un vocal attend ici, gardé en quittant la réécoute : on sait où le retrouver.
+          <VoiceDraftBadge />
         ) : group.lockedAt ? (
           <span className="flex items-center gap-1">
             <HugeiconsIcon icon={LockIcon} size={13} strokeWidth={2} aria-hidden />

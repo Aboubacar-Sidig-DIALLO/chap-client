@@ -14,6 +14,12 @@ interface UseVoiceRecorderOptions {
   maxDurationMs: number
   /** Appelé une fois, quand la durée maximale est atteinte. */
   onMaxDuration: () => void
+  /**
+   * Démontage en plein enregistrement (on quitte la page) : l'enregistrement
+   * est terminé plutôt qu'abandonné, et le vocal (à venir) remis ici. Absent :
+   * il est abandonné.
+   */
+  onInterrupted?: (recording: Promise<VoiceRecording>) => void
 }
 
 /**
@@ -21,14 +27,16 @@ interface UseVoiceRecorderOptions {
  * Le micro n'est ouvert que pendant l'enregistrement, et toujours libéré au
  * démontage.
  */
-export function useVoiceRecorder({ maxDurationMs, onMaxDuration }: UseVoiceRecorderOptions) {
+export function useVoiceRecorder({ maxDurationMs, onMaxDuration, onInterrupted }: UseVoiceRecorderOptions) {
   const sessionRef = useRef<VoiceRecordingSession | null>(null)
   /** Incrémenté à chaque annulation : un micro qui s'ouvre trop tard est refermé aussitôt. */
   const generationRef = useRef(0)
-  // Toujours la dernière version du rappel : il est appelé depuis le minuteur d'enregistrement.
+  // Toujours la dernière version des rappels : appelés depuis le minuteur, ou au démontage.
   const onMaxDurationRef = useRef(onMaxDuration)
+  const onInterruptedRef = useRef(onInterrupted)
   useEffect(() => {
     onMaxDurationRef.current = onMaxDuration
+    onInterruptedRef.current = onInterrupted
   })
 
   const [status, setStatus] = useState<RecorderStatus>("idle")
@@ -36,10 +44,17 @@ export function useVoiceRecorder({ maxDurationMs, onMaxDuration }: UseVoiceRecor
   const [stream, setStream] = useState<MediaStream | null>(null)
   const [error, setError] = useState<string | null>(null)
 
+  // Démontage : le micro est toujours libéré ; le vocal en cours, terminé et
+  // remis si on le demande (`onInterrupted`), sinon abandonné.
   useEffect(
     () => () => {
       generationRef.current++
-      sessionRef.current?.cancel()
+      const session = sessionRef.current
+      sessionRef.current = null
+      if (!session) return
+      const handOver = onInterruptedRef.current
+      if (handOver) handOver(session.stop())
+      else session.cancel()
     },
     []
   )

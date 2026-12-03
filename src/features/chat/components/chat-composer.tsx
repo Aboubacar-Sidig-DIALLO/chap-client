@@ -62,6 +62,8 @@ interface OutgoingPart {
 }
 
 interface ChatComposerProps {
+  /** La conversation (`conversationKey`) : un vocal non envoyé y est gardé quand on la quitte. */
+  draftKey: string
   onSend: (content: string, attachments: Attachment[], options?: SendOptions) => void
   /** Complète son dernier vocal (version complète déjà envoyée) ; renvoie l'erreur, ou `null`. */
   onExtendVoice?: (messageId: string, attachment: Attachment) => Promise<string | null>
@@ -100,6 +102,7 @@ const NO_RESTRICTIONS = { write: null, voice: null }
  * s'effacent, tout comme les raccourcis clavier en consigne.
  */
 export function ChatComposer({
+  draftKey,
   onSend,
   onExtendVoice,
   onTyping,
@@ -480,6 +483,7 @@ export function ChatComposer({
                     exit={{ opacity: 0, filter: blur.icon, transition: swap }}
                   >
                     <VoiceDock
+                      draftKey={draftKey}
                       onSend={send}
                       // Compléter son dernier vocal (le « + » sur l'orbe) : un geste de plus, réservé au mode standard.
                       onExtend={isSimple ? undefined : onExtendVoice}
