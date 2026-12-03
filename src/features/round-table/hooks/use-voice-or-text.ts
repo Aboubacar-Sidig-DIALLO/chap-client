@@ -1,11 +1,12 @@
 "use client"
 
 import { useState } from "react"
+import type { VoiceOrTextMode } from "@/features/chat/components/voice-or-text-switch"
 import type { RoundTableReply } from "@/features/chat/types"
 import { useVoiceSubmission } from "./use-voice-submission"
 
 /** Une question ou une réponse de tour de table : dite, ou écrite — l'une ou l'autre. */
-export type ReplyMode = "voice" | "text"
+export type ReplyMode = VoiceOrTextMode
 
 interface UseVoiceOrTextOptions {
   /** Ce qu'on a le droit de faire ici : parler, écrire (au moins l'un des deux). */

@@ -12,6 +12,7 @@ import { type InvitationResponders, useInvitationResponse } from "../../hooks/us
 import { useNow } from "../../hooks/use-now"
 import { formatInvitedAgo, formatMemberCount } from "../../lib/invitations"
 import type { GroupInvitation } from "../../types"
+import { GroupAbout } from "../group-about"
 import { GroupAvatar } from "../group-avatar"
 import { toAvatarUser } from "../group-info/shared"
 import { InvitationMembers } from "./invitation-members"
@@ -90,6 +91,9 @@ function InvitationDetails({ invitation, onClose, ...responders }: InvitationDet
           </Dialog.Description>
         </div>
       </header>
+
+      {/* Ce qu'est le groupe, de la voix ou des mots de qui l'a créé : de quoi choisir en connaissance de cause. */}
+      <GroupAbout name={group.name} description={group.description} voiceDescription={group.voiceDescription} />
 
       <div className="flex items-center gap-3 rounded-2xl bg-muted/60 p-3">
         <UserAvatar user={toAvatarUser(invitedBy)} size="lg" />

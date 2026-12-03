@@ -29,8 +29,8 @@ interface PinnedSectionProps {
 }
 
 /**
- * Les conversations préférées, amis et groupes mêlés, en haut de l'accueil :
- * à portée de main, dans l'ordre où on les a épinglées. Mêmes lignes que dans
+ * Les conversations préférées en haut de l'accueil (3 amis, puis 3 groupes au plus) :
+ * à portée de main, chacune à sa place d'épingle. Mêmes lignes que dans
  * leur section, qu'elles quittent le temps d'être épinglées.
  */
 export function PinnedSection({

@@ -10,21 +10,22 @@ import { SettingLinkRow, SettingsCard } from "./group-permissions"
 import { OptionRow } from "./option-row"
 import { type RunAction, ViewHeader } from "./shared"
 
-/** Les notifications du groupe, pour vous : leur état d'un coup d'œil ; la ligne ouvre leur écran. */
+/**
+ * Les notifications du groupe, pour vous : leur état d'un coup d'œil ; la
+ * ligne ouvre leur écran. À placer dans une `SettingsCard`.
+ */
 export function GroupMuteRow({ group, onClick }: { group: GroupSummary; onClick: () => void }) {
   const now = useNow()
   const muted = isMuted(group.mute, now)
 
   return (
-    <SettingsCard label="Vos notifications">
-      <SettingLinkRow
-        icon={muted ? MUTED_ICON : Notification01Icon}
-        label="Notifications"
-        hint={describeMute(group.mute, new Date(now))}
-        tone={muted ? "voice" : "default"}
-        onClick={onClick}
-      />
-    </SettingsCard>
+    <SettingLinkRow
+      icon={muted ? MUTED_ICON : Notification01Icon}
+      label="Notifications"
+      hint={describeMute(group.mute, new Date(now))}
+      tone={muted ? "voice" : "default"}
+      onClick={onClick}
+    />
   )
 }
 

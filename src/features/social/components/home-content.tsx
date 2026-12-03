@@ -9,7 +9,7 @@ import type { SessionUser } from "@/features/auth/components/session-gate"
 import { PAGE_ENTRANCE } from "@/lib/motion"
 import type { useSocial } from "../hooks/use-social"
 import type { useUserSearch } from "../hooks/use-user-search"
-import { MAX_PINNED_CONVERSATIONS, pinnedConversations } from "../lib/pins"
+import { countPinned, MAX_PINNED, PIN_LIMIT_HINTS, pinnedConversations } from "../lib/pins"
 import type { DialogState } from "./create-group-dialog"
 import { FriendsSection } from "./friends-section"
 import { GroupInfoDialog } from "./group-info/group-info-dialog"
@@ -114,9 +114,12 @@ function HomeContentView({
   }
 
   const pinned = pinnedConversations(social.overview.friends, social.groups)
+  const pinnedCount = countPinned(pinned)
+  // 3 amis et 3 groupes : un groupe épinglé ne prend jamais la place d'un ami.
   const pinOf: PinOf = (target, pinnedAt) => ({
     isPinned: pinnedAt !== null,
-    canPin: pinned.length < MAX_PINNED_CONVERSATIONS,
+    canPin: pinnedCount[target.type] < MAX_PINNED[target.type],
+    limitHint: PIN_LIMIT_HINTS[target.type],
     onChange: (next) => void social.setPinned(target, next),
   })
 

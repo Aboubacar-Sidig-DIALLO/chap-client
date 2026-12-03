@@ -18,7 +18,10 @@ import { MemberList } from "./group-members"
 import { GroupCountdownCard, GroupLifetimeRow, GroupLifetimeView } from "./group-lifetime"
 import { GroupScheduledCall, ScheduleCallView } from "./group-scheduled-call"
 import { GroupLockedBanner, GroupLockRow } from "./group-lock"
+import { GroupAbout } from "../group-about"
+import { GroupDescriptionView } from "./group-description"
 import { GroupMuteRow, GroupMuteView } from "./group-mute"
+import { GroupPinRow } from "./group-pin"
 import { GroupVisibilityRow } from "./group-visibility"
 import { InviteFriends } from "./invite-friends"
 import { JoinRequests } from "./join-requests"
@@ -34,6 +37,7 @@ type GroupDetails = ReturnType<typeof useGroupDetails>
 type View =
   | { name: "info" }
   | { name: "mute" }
+  | { name: "description" }
   | { name: "lifetime" }
   | { name: "call" }
   | { name: "add" }
@@ -167,6 +171,7 @@ function allowedView(view: View, group: GroupSummary, userId: string): View {
       return canAddMembers(role) ? view : INFO
     case "permissions":
     case "lifetime":
+    case "description":
       return isOwner ? view : INFO
     case "call":
       return canStartCall(group, userId) ? view : INFO
@@ -234,6 +239,11 @@ function GroupInfoView({ view, group, details, currentUserId, error, run, go, ba
     case "mute":
       return <GroupMuteView group={group} run={run} error={errorNotice} onChange={details.setMute} onBack={back} />
 
+    case "description":
+      return (
+        <GroupDescriptionView group={group} run={run} error={errorNotice} onChange={details.setDescription} onBack={back} />
+      )
+
     case "lifetime":
       return (
         <GroupLifetimeView group={group} run={run} error={errorNotice} onChange={details.setLifetime} onBack={back} />
@@ -299,6 +309,12 @@ function GroupInfoView({ view, group, details, currentUserId, error, run, go, ba
             onPhotoChange={details.setPhoto}
             onPhotoRemove={details.removePhoto}
           />
+          <GroupAbout
+            name={group.name}
+            description={group.description}
+            voiceDescription={group.voiceDescription}
+            onEdit={isOwner ? () => go({ name: "description" }) : undefined}
+          />
           {errorNotice}
           {/* Verrouillé : c'est la première chose à savoir. */}
           <GroupLockedBanner group={group} isOwner={isOwner} />
@@ -324,8 +340,11 @@ function GroupInfoView({ view, group, details, currentUserId, error, run, go, ba
             onAccept={details.acceptJoinRequest}
             onDecline={details.declineJoinRequest}
           />
-          {/* Pour vous seul : faire taire un groupe bavard, sans le quitter. */}
-          <GroupMuteRow group={group} onClick={() => go({ name: "mute" })} />
+          {/* Pour vous seul : faire taire un groupe bavard, ou garder un préféré en haut de l'accueil. */}
+          <SettingsCard label="Pour vous">
+            <GroupMuteRow group={group} onClick={() => go({ name: "mute" })} />
+            <GroupPinRow group={group} run={run} onChange={details.setPinned} />
+          </SettingsCard>
           {/* Les réglages du groupe, réunis : qui le trouve, s'il vit, qui peut quoi. */}
           {isOwner ? (
             <section aria-labelledby="group-settings" className="flex flex-col gap-1.5">

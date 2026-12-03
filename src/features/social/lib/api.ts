@@ -4,6 +4,7 @@ import type {
   FriendsOverview,
   GroupInvitation,
   GroupPermissions,
+  GroupPresentationInput,
   GroupSummary,
   Relation,
   GroupSearchResult,
@@ -81,6 +82,10 @@ export const socialApi = {
   /** Propriétaire uniquement, comme les modifications ci-dessous (sauf mention contraire). */
   renameGroup: (groupId: string, name: string) =>
     apiFetch<GroupSummary>(groupPath(groupId), { method: "PATCH", body: { name } }),
+
+  /** Remplace la présentation du groupe, ou la supprime (les deux à `null`) ; propriétaire. */
+  setGroupDescription: (groupId: string, presentation: GroupPresentationInput) =>
+    apiFetch<GroupSummary>(`${groupPath(groupId)}/description`, { method: "PUT", body: presentation }),
 
   setGroupPhoto: (groupId: string, photo: Blob) => {
     const form = new FormData()

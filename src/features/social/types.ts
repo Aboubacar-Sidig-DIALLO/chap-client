@@ -163,11 +163,29 @@ export interface ScheduleCallInput {
 }
 
 /** Un groupe à créer : son nom, les amis invités, et sa date de fin s'il est éphémère. */
-export interface NewGroupInput {
+/**
+ * La présentation d'un groupe à enregistrer : quelques mots, ou un vocal
+ * déjà envoyé (`uploadAttachment`) — l'un ou l'autre ; les deux à `null` : aucune.
+ */
+export interface GroupPresentationInput {
+  description: string | null
+  voiceAttachmentId: string | null
+}
+
+export interface NewGroupInput extends GroupPresentationInput {
   name: string
   memberIds: string[]
   /** Date ISO 8601 de dissolution ; `null` : le groupe dure. */
   expiresAt: string | null
+}
+
+/** La présentation vocale d'un groupe : de quoi l'écouter, sa durée et son onde. */
+export interface GroupVoiceDescription {
+  /** Adresse relative à l'API. */
+  url: string
+  durationMs: number
+  /** Amplitudes de 0 à 100. */
+  waveform: number[]
 }
 
 /** Durées de sourdine proposées : 8 heures, 1 semaine, ou toujours. */
@@ -187,6 +205,10 @@ export interface GroupSummary {
   name: string
   /** Adresse de la photo, relative à l'API (voir `apiUrl`) ; `null` sans photo. */
   photoUrl: string | null
+  /** Ce qu'est le groupe, en quelques mots ; `null` sans description. */
+  description: string | null
+  /** Sa présentation vocale ; `null` sans elle. */
+  voiceDescription: GroupVoiceDescription | null
   /** Celui qui administre le groupe ; au départ, son créateur. */
   ownerId: string | null
   /** Date ISO 8601. */
@@ -226,6 +248,9 @@ export interface GroupInvitation {
     id: string
     name: string
     photoUrl: string | null
+    /** Sa présentation, à lire ou écouter avant d'accepter. */
+    description: string | null
+    voiceDescription: GroupVoiceDescription | null
     /** Par ordre d'arrivée. */
     members: InvitationGroupMember[]
   }

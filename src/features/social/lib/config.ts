@@ -7,6 +7,13 @@ export const GROUP_MAX_MEMBERS = 50
 /** Côté de la photo de groupe envoyée (px) : nette sur écran dense, légère à charger. */
 export const GROUP_PHOTO_SIZE = 512
 
+/**
+ * Présentation d'un groupe, choisie à sa création : quelques mots, et/ou un
+ * court vocal — à garder synchronisés avec le serveur.
+ */
+export const GROUP_DESCRIPTION_MAX_LENGTH = 300
+export const GROUP_VOICE_DESCRIPTION_MAX_MS = 60 * 1000
+
 /** Attente après la dernière frappe avant de lancer la recherche. */
 export const SEARCH_DEBOUNCE_MS = 300
 

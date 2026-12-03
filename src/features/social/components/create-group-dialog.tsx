@@ -15,6 +15,13 @@ import { useNow } from "../hooks/use-now"
 import { defaultCustomLifetime, type LifetimeChoice, lifetimeChoices, lifetimeError } from "../lib/group-lifetime"
 import type { NewGroupInput, PublicUser } from "../types"
 import { FriendPicker, toggleId } from "./friend-picker"
+import {
+  type DescriptionDraft,
+  EMPTY_DESCRIPTION,
+  GroupDescriptionFields,
+  hasVoiceToUpload,
+  toPresentation,
+} from "./group-description-fields"
 import { LifetimePicker, type LifetimeValue } from "./lifetime-picker"
 
 /** Ouverture d'une fenêtre, tenue par le parent. */
@@ -29,7 +36,8 @@ interface CreateGroupFormProps {
 }
 
 /**
- * Création d'un groupe : un nom, une durée s'il est éphémère, des amis cochés, c'est fait.
+ * Création d'un groupe : un nom, une présentation si l'on veut (écrite ou
+ * vocale, l'une ou l'autre), une durée s'il est éphémère, des amis cochés, c'est fait.
  * Feuille ancrée en bas sur mobile, fenêtre centrée sur grand écran.
  * L'ouverture est pilotée par le parent : elle peut aussi venir du panneau de bienvenue.
  */
@@ -55,7 +63,7 @@ export function CreateGroupDialog({ open, onOpenChange, friends, onCreate }: Dia
             <Dialog.Title className="text-lg font-semibold">Nouveau groupe</Dialog.Title>
             <Dialog.Description className="text-sm text-muted-foreground">
               {friends.length > 0
-                ? "Un nom, une durée si c'est pour une soirée, et les amis à inviter."
+                ? "Un nom, quelques mots ou un vocal pour le présenter, et les amis à inviter."
                 : "Un groupe réunit vos amis. Ajoutez d'abord des amis grâce à la recherche."}
             </Dialog.Description>
           </div>
@@ -82,8 +90,11 @@ function CreateGroupForm({
   const [name, setName] = useState("")
   const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(new Set())
   const [lifetime, setLifetime] = useState<LifetimeValue>(null)
+  const [description, setDescription] = useState<DescriptionDraft>(EMPTY_DESCRIPTION)
   const [error, setError] = useState<string | null>(null)
-  const [isSubmitting, setIsSubmitting] = useState(false)
+  /** Où en est l'envoi : le vocal part d'abord, puis le groupe est créé. */
+  const [step, setStep] = useState<"voice" | "group" | null>(null)
+  const isSubmitting = step !== null
   const now = new Date(useNow())
   const choices = lifetimeChoices(now)
   const [customDate, setCustomDate] = useState(() => defaultCustomLifetime(now))
@@ -91,7 +102,8 @@ function CreateGroupForm({
   // Une date libre hors de la plage permise : son problème s'affiche sous le calendrier.
   const isCustomInvalid = lifetime === "custom" && lifetimeError(customDate, now) !== null
   const isFull = selectedIds.size >= GROUP_MAX_MEMBERS - 1
-  const canSubmit = name.trim() !== "" && selectedIds.size > 0 && !isCustomInvalid && !isSubmitting
+  // Micro encore ouvert : on attend la fin de l'enregistrement, pour ne rien perdre.
+  const canSubmit = name.trim() !== "" && selectedIds.size > 0 && !isCustomInvalid && !description.isRecording && !isSubmitting
 
   function toggle(userId: string) {
     setError(null)
@@ -122,15 +134,23 @@ function CreateGroupForm({
       return
     }
 
-    setIsSubmitting(true)
     try {
-      await onCreate({ name: name.trim(), memberIds: [...selectedIds], expiresAt: expiresAt?.toISOString() ?? null })
+      setStep(hasVoiceToUpload(description) ? "voice" : "group")
+      const presentation = await toPresentation(description)
+      setStep("group")
+      await onCreate({
+        name: name.trim(),
+        memberIds: [...selectedIds],
+        expiresAt: expiresAt?.toISOString() ?? null,
+        ...presentation,
+      })
       onDone()
     } catch (createError) {
       setError(getErrorMessage(createError))
-      setIsSubmitting(false)
+      setStep(null)
     }
   }
+
 
   return (
     <form onSubmit={handleSubmit} className="flex min-h-0 flex-col gap-4">
@@ -153,6 +173,16 @@ function CreateGroupForm({
             className="h-12 px-4 text-base sm:h-11"
           />
         </label>
+
+        {/* Se présenter, comme on lance un tour de table : par écrit, ou de vive voix. */}
+        <GroupDescriptionFields
+          draft={description}
+          onChange={(next) => {
+            setDescription(next)
+            setError(null)
+          }}
+          disabled={isSubmitting}
+        />
 
         {/* Une soirée, un week-end : le groupe peut se dissoudre tout seul, comme les messages. */}
         <LifetimePicker
@@ -187,7 +217,7 @@ function CreateGroupForm({
       <Button type="submit" size="lg" disabled={!canSubmit} className="h-12 shrink-0 text-base sm:h-11">
         {isSubmitting ? (
           <>
-            <Spinner /> Création…
+            <Spinner /> {step === "voice" ? "Envoi du vocal…" : "Création…"}
           </>
         ) : selectedIds.size > 0 ? (
           "Créer et inviter"

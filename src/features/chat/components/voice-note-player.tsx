@@ -24,7 +24,8 @@ interface VoiceNotePlayerProps {
 
 /**
  * Écouter un court vocal : l'orbe lecture / pause, qui suit la voix, et
- * l'onde à parcourir. Pour un mot vocal hors d'une conversation (invitation).
+ * l'onde à parcourir. Pour un vocal hors d'une conversation (mot d'une invitation,
+ * présentation d'un groupe).
  */
 export function VoiceNotePlayer({ note, label }: VoiceNotePlayerProps) {
   const source = apiUrl(note.url)

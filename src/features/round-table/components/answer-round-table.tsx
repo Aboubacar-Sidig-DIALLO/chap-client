@@ -12,7 +12,8 @@ import type { ChatUser, RoundTableReply } from "@/features/chat/types"
 import { useVoiceOrText } from "../hooks/use-voice-or-text"
 import { ANSWER_EMOJIS, ANSWER_MAX_LENGTH, VOICE_MAX_MS } from "../lib/round-table"
 import { RoundTableSheet } from "./round-table-sheet"
-import { MODES, ModeSwitch, SubmitError, SwitchModeConfirm } from "./voice-or-text"
+import { MODES, ModeSwitch, SwitchModeConfirm } from "@/features/chat/components/voice-or-text-switch"
+import { SubmitError } from "./voice-or-text"
 
 interface AnswerRoundTableSheetProps {
   open: boolean

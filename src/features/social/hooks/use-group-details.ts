@@ -5,6 +5,7 @@ import { ApiError } from "@/lib/api"
 import { socialApi } from "../lib/api"
 import type {
   GroupPermissions,
+  GroupPresentationInput,
   GroupSummary,
   GroupVisibility,
   MuteDuration,
@@ -59,6 +60,9 @@ export function useGroupDetails(groupId: string) {
     status,
     reload,
     rename: (name: string) => apply(socialApi.renameGroup(groupId, name)),
+    /** Remplace la présentation du groupe, ou la supprime (les deux à `null`). */
+    setDescription: (presentation: GroupPresentationInput) =>
+      apply(socialApi.setGroupDescription(groupId, presentation)),
     setPhoto: (photo: Blob) => apply(socialApi.setGroupPhoto(groupId, photo)),
     removePhoto: () => apply(socialApi.removeGroupPhoto(groupId)),
     setPermissions: (permissions: GroupPermissions) => apply(socialApi.setGroupPermissions(groupId, permissions)),
@@ -66,6 +70,14 @@ export function useGroupDetails(groupId: string) {
     setLocked: (locked: boolean) => apply(socialApi.setGroupLocked(groupId, locked)),
     /** Met le groupe en sourdine pour vous seul, ou la lève (`null`). */
     setMute: (duration: MuteDuration | null) => apply(socialApi.setGroupMute(groupId, duration)),
+    /**
+     * Épingle le groupe en haut de votre accueil (`true`), ou le remet à sa
+     * place. Pour vous seul ; l'accueil suit en temps réel.
+     */
+    setPinned: async (pinned: boolean) => {
+      await socialApi.setPinned({ type: "group", groupId }, pinned)
+      setGroup((current) => current && { ...current, pinnedAt: pinned ? new Date().toISOString() : null })
+    },
     /** Nouvelle date de dissolution, ou `null` pour garder le groupe. */
     setLifetime: (expiresAt: Date | null) =>
       apply(socialApi.setGroupLifetime(groupId, expiresAt?.toISOString() ?? null)),

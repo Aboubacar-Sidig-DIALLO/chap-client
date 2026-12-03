@@ -15,7 +15,8 @@ import { cn } from "@/lib/utils"
 import { useVoiceOrText } from "../hooks/use-voice-or-text"
 import { QUESTION_MAX_LENGTH, ROUND_TABLE_ICON, SUGGESTED_QUESTIONS, VOICE_MAX_MS } from "../lib/round-table"
 import { RoundTableSheet } from "./round-table-sheet"
-import { ModeSwitch, SubmitError, SwitchModeConfirm } from "./voice-or-text"
+import { ModeSwitch, SwitchModeConfirm } from "@/features/chat/components/voice-or-text-switch"
+import { SubmitError } from "./voice-or-text"
 
 /** La question à poser : dite (un vocal déjà envoyé) ou écrite — l'une ou l'autre. */
 export type StartRoundTable = (question: { attachment: Attachment } | { text: string }) => void
