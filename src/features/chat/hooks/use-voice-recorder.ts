@@ -51,19 +51,24 @@ export function useVoiceRecorder({ maxDurationMs, onMaxDuration }: UseVoiceRecor
     setElapsedMs(0)
   }
 
-  /** Ouvre le micro et commence à enregistrer (à appeler depuis un geste de l'utilisateur). */
-  async function start() {
+  /**
+   * Ouvre le micro et commence à enregistrer (à appeler depuis un geste de
+   * l'utilisateur). `offsetMs` : la suite d'un vocal repris, dont la durée
+   * compte déjà, au chronomètre comme pour la durée maximale.
+   */
+  async function start({ offsetMs = 0 }: { offsetMs?: number } = {}) {
     if (status !== "idle") return
 
     const generation = ++generationRef.current
     let hasReachedMax = false
     setError(null)
-    setElapsedMs(0)
+    setElapsedMs(offsetMs)
     setStatus("starting")
 
     try {
       const session = await startVoiceRecording({
-        onTick: ({ elapsedMs }) => {
+        onTick: ({ elapsedMs: sessionMs }) => {
+          const elapsedMs = offsetMs + sessionMs
           setElapsedMs(elapsedMs)
           if (elapsedMs >= maxDurationMs && !hasReachedMax) {
             hasReachedMax = true

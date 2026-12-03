@@ -6,13 +6,15 @@ import { VoiceScrubber, type VoiceScrubberProps } from "./voice-scrubber"
 
 interface VoiceReviewCardProps extends VoiceScrubberProps {
   isPlaying: boolean
+  /** « Reprendre » est proposé : la consigne le rappelle (sur mobile, le bouton n'a pas de texte). */
+  canResume?: boolean
 }
 
 /**
  * Au-dessus du dock : le vocal qu'on vient d'enregistrer, à réécouter avant
- * de l'envoyer (voir `VoiceScrubber`).
+ * de l'envoyer (voir `VoiceScrubber`), ou à reprendre pour y ajouter la suite.
  */
-export function VoiceReviewCard({ isPlaying, ...scrubber }: VoiceReviewCardProps) {
+export function VoiceReviewCard({ isPlaying, canResume = false, ...scrubber }: VoiceReviewCardProps) {
   const unfold = useTempoTransition(transition.disclosure)
 
   return (
@@ -27,7 +29,11 @@ export function VoiceReviewCard({ isPlaying, ...scrubber }: VoiceReviewCardProps
       {/* Au-dessus de l'orbe, qui dépasse de la barre : la marge lui laisse sa place. */}
       <div className="mb-14 flex flex-col gap-2 rounded-3xl border bg-background/95 px-4 pt-3 pb-2.5 shadow-sm backdrop-blur">
         <p className="text-xs font-medium text-muted-foreground">
-          {isPlaying ? "Réécoute en cours…" : "Réécoutez votre vocal avant de l'envoyer"}
+          {isPlaying
+            ? "Réécoute en cours…"
+            : canResume
+              ? "Réécoutez votre vocal · reprenez-le pour ajouter la suite"
+              : "Réécoutez votre vocal avant de l'envoyer"}
         </p>
         <VoiceScrubber {...scrubber} />
       </div>

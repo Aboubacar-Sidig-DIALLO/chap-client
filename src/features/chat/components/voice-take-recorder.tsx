@@ -19,6 +19,7 @@ import { useAudioPlayer } from "@/features/chat/hooks/use-audio-player"
 import { useVoiceRecorder } from "@/features/chat/hooks/use-voice-recorder"
 import { MAX_VOICE_DURATION_MS, MIN_VOICE_DURATION_MS } from "@/features/chat/lib/config"
 import { formatDuration } from "@/features/chat/lib/format"
+import { canContinue, concatRecordings } from "@/features/chat/lib/voice-concat"
 import type { VoiceRecording } from "@/features/chat/lib/voice-recording"
 
 const ORB_SIZE = 52
@@ -51,7 +52,8 @@ interface VoiceTakeRecorderProps {
 }
 
 /**
- * Enregistrer une fois, réécouter, recommencer si besoin : un vocal à
+ * Enregistrer une fois, réécouter, reprendre pour ajouter la suite ou
+ * recommencer si besoin : un vocal à
  * préparer avant de l'envoyer (annonce à plusieurs, mot d'une invitation…).
  * Un toucher pour commencer, un autre pour terminer (les mains libres, le
  * temps de dire ce qu'on a à dire).
@@ -64,6 +66,7 @@ export function VoiceTakeRecorder({
   prompt = "Enregistrez votre message",
 }: VoiceTakeRecorderProps) {
   const [problem, setProblem] = useState<string | null>(null)
+  const [isJoining, setIsJoining] = useState(false)
 
   const recorder = useVoiceRecorder({
     maxDurationMs,
@@ -82,8 +85,21 @@ export function VoiceTakeRecorder({
     await recorder.start()
   }
 
+  /**
+   * « Reprendre » : la suite s'enregistre à la fin du vocal, au lieu de tout
+   * recommencer. Il reste de côté pendant ce temps (annuler la suite y ramène).
+   */
+  function resume() {
+    if (!take) return
+    player.pause()
+    setProblem(null)
+    void recorder.start({ offsetMs: take.recording.durationMs })
+  }
+
   async function finish() {
-    const recording = await recorder.stop()
+    const tail = await recorder.stop()
+    if (!tail) return
+    const recording = take ? await join(take.recording, tail) : tail
     if (!recording) return
     if (recording.durationMs < MIN_VOICE_DURATION_MS) {
       setProblem("Trop court — enregistrez un peu plus longtemps")
@@ -92,13 +108,29 @@ export function VoiceTakeRecorder({
     onTakeChange({ recording, url: URL.createObjectURL(recording.file) })
   }
 
+  /** La suite, ajoutée à la fin du vocal repris ; `null` si l'assemblage échoue (le vocal reste tel quel). */
+  async function join(head: VoiceRecording, tail: VoiceRecording) {
+    setIsJoining(true)
+    try {
+      return await concatRecordings(head, tail)
+    } catch {
+      setProblem("La suite n'a pas pu être ajoutée : votre vocal est resté tel quel")
+      return null
+    } finally {
+      setIsJoining(false)
+    }
+  }
+
   function discard() {
     player.pause()
     onTakeChange(null)
   }
 
   const isActive = recorder.status !== "idle"
-  const view = take ? "take" : isActive ? "recording" : "idle"
+  /** La suite d'un vocal repris s'enregistre (ou le rejoint). */
+  const isContinuing = take !== null && (isActive || isJoining)
+  // Pendant une reprise, l'enregistrement passe devant le vocal, gardé de côté.
+  const view = isActive || isJoining ? "recording" : take ? "take" : "idle"
   const visibleProblem = recorder.error ?? problem
 
   return (
@@ -140,14 +172,21 @@ export function VoiceTakeRecorder({
                   <time>{formatDuration(recorder.elapsedMs)}</time>
                 </p>
                 <p className="text-xs text-muted-foreground">
-                  {recorder.status === "recording" ? "Touchez pour terminer" : "Ouverture du micro…"}
+                  {isJoining
+                    ? "Ajout de la suite…"
+                    : recorder.status !== "recording"
+                      ? "Ouverture du micro…"
+                      : isContinuing
+                        ? "Suite du vocal · touchez pour terminer"
+                        : "Touchez pour terminer"}
                 </p>
               </div>
               <Button
                 type="button"
                 variant="ghost"
                 size="icon"
-                aria-label="Annuler l'enregistrement"
+                disabled={isJoining}
+                aria-label={isContinuing ? "Annuler la suite et revenir au vocal" : "Annuler l'enregistrement"}
                 onClick={recorder.cancel}
                 className="size-10 shrink-0 text-muted-foreground"
               >
@@ -178,6 +217,23 @@ export function VoiceTakeRecorder({
                 durationMs={player.durationMs}
                 onSeek={player.seek}
               />
+              {/* Ajouter la suite au même vocal, tant qu'il reste du temps. */}
+              {canContinue(take.recording, maxDurationMs, MIN_VOICE_DURATION_MS) && (
+                <AnimateIcon animateOnHover animateOnTap asChild>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    disabled={disabled}
+                    aria-label="Reprendre : ajouter la suite à ce vocal"
+                    title="Reprendre : ajouter la suite à ce vocal"
+                    onClick={resume}
+                    className="size-10 shrink-0 text-voice hover:bg-voice/10 hover:text-voice"
+                  >
+                    <Mic size={18} />
+                  </Button>
+                </AnimateIcon>
+              )}
               <AnimateIcon animateOnHover animateOnTap asChild>
                 <Button
                   type="button"

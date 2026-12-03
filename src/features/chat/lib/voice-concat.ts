@@ -73,6 +73,14 @@ export function mergeWaveforms(first: VoiceRecording, second: VoiceRecording, ba
   return [...resample(first.waveform, firstBars), ...resample(second.waveform, bars - firstBars)]
 }
 
+/**
+ * Peut-on encore reprendre ce vocal ? Il faut lui laisser de quoi ajouter
+ * une suite audible avant la durée maximale.
+ */
+export function canContinue(recording: VoiceRecording, maxDurationMs: number, minTailMs: number) {
+  return recording.durationMs + minTailMs < maxDurationMs
+}
+
 /** Le vocal complet : `first`, puis `second`, en un seul fichier. */
 export async function concatRecordings(first: VoiceRecording, second: VoiceRecording): Promise<VoiceRecording> {
   const [head, tail] = await Promise.all([decode(first.file), decode(second.file)])

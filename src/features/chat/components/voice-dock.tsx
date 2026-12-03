@@ -43,7 +43,7 @@ import { uploadAttachment } from "../lib/attachments"
 import { MAX_VOICE_DURATION_MS, MIN_VOICE_DURATION_MS } from "../lib/config"
 import { formatDuration } from "../lib/format"
 import { createId } from "../lib/id"
-import { concatRecordings } from "../lib/voice-concat"
+import { canContinue, concatRecordings } from "../lib/voice-concat"
 import type { VoiceRecording } from "../lib/voice-recording"
 import type { Attachment, SendHandler } from "../types"
 import { ImportantMark } from "./important-flag"
@@ -154,7 +154,8 @@ interface VoiceDockProps {
  * tous (déjà « écouté » par ceux qui l'ont entendu en direct).
  *
  * Réécoute : en mains libres, un bouton casque arrête sans envoyer pour
- * s'écouter (l'orbe devient lecture / pause), puis envoyer ou jeter le vocal.
+ * s'écouter (l'orbe devient lecture / pause), puis envoyer ou jeter le vocal,
+ * ou le reprendre : la suite s'ajoute au même vocal (« Reprendre »).
  * En direct, ce geste coupe aussi le talkie : le vocal partira ensuite comme
  * un message ordinaire, après réécoute.
  *
@@ -190,6 +191,8 @@ export function VoiceDock({
   const [isSending, setIsSending] = useState(false)
   const [problem, setProblem] = useState<Problem | null>(null)
   const [review, setReview] = useState<Review | null>(null)
+  /** La suite d'une reprise rejoint le vocal réécouté (quelques instants). */
+  const [isJoining, setIsJoining] = useState(false)
   const uploadRef = useRef<AbortController | null>(null)
   /** Le dernier vocal envoyé, qu'un nouvel appui sur l'orbe complète encore (quelques secondes). */
   const [lastVoice, setLastVoice] = useState<LastVoice | null>(null)
@@ -369,11 +372,31 @@ export function VoiceDock({
     return id
   }
 
+  /**
+   * Arrête le micro. En reprise, la suite rejoint la fin du vocal réécouté :
+   * un seul vocal. Si l'assemblage échoue, rien n'est perdu : le vocal
+   * réécouté reste tel quel (`null`), et on le dit.
+   */
+  async function stopRecording(): Promise<VoiceRecording | null> {
+    const recording = await recorder.stop()
+    if (!recording || !review) return recording
+
+    setIsJoining(true)
+    try {
+      return await concatRecordings(review.recording, recording)
+    } catch {
+      setProblem({ kind: "restart", message: "La suite n'a pas pu être ajoutée : votre vocal est resté tel quel" })
+      return null
+    } finally {
+      setIsJoining(false)
+    }
+  }
+
   async function finish() {
     setMode("locked")
     setIsCancelArmed(false)
     const id = takeTalkId()
-    const recording = await recorder.stop()
+    const recording = await stopRecording()
     const isTooShort = !recording || recording.durationMs < MIN_VOICE_DURATION_MS
     // Pas de vocal à suivre : le direct est annoncé comme annulé.
     talkieSession.end({ cancelled: isTooShort })
@@ -384,16 +407,19 @@ export function VoiceDock({
       setProblem({ kind: "restart", message: "Message vocal trop court — maintenez un peu plus longtemps" })
       return
     }
+    // Une reprise part entière : le vocal réécouté et sa suite ne font qu'un.
+    setReview(null)
     await send(recording, id, extending)
   }
 
+  /** Abandonne l'enregistrement ; en reprise, seule la suite s'efface : retour à la réécoute. */
   function cancel() {
     talkieSession.end({ cancelled: true })
     takeTalkId()
     recorder.cancel()
     setIsCancelArmed(false)
     setMode("locked")
-    takeExtendTarget()
+    if (!review) takeExtendTarget()
   }
 
   /**
@@ -406,13 +432,28 @@ export function VoiceDock({
     setIsCancelArmed(false)
     talkieSession.end({ cancelled: true })
     takeTalkId()
-    const recording = await recorder.stop()
+    const recording = await stopRecording()
     if (!recording) return
     if (recording.durationMs < MIN_VOICE_DURATION_MS) {
       setProblem({ kind: "restart", message: "Message vocal trop court — enregistrez un peu plus longtemps" })
       return
     }
     setReview({ recording, url: URL.createObjectURL(recording.file) })
+  }
+
+  /**
+   * « Reprendre » : la suite s'enregistre à la fin du vocal réécouté, au lieu
+   * de tout recommencer. Il reste de côté le temps de la suite (l'annuler y
+   * ramène). Comme la réécoute, la suite ne part pas en direct.
+   */
+  function resumeReview() {
+    if (!review) return
+    navigator.vibrate?.(10)
+    preview.pause()
+    setProblem(null)
+    setNotice(null)
+    setMode("locked")
+    void recorder.start({ offsetMs: review.recording.durationMs })
   }
 
   /**
@@ -507,8 +548,12 @@ export function VoiceDock({
       : isSpeaking
         ? playback.getLevel
         : undefined
-  const isReviewing = review !== null && !isSending
-  const icon: MicIcon = isSending
+  /** Occupé : le vocal part, ou la suite d'une reprise le rejoint. Rien d'autre à faire. */
+  const isBusy = isSending || isJoining
+  /** La suite d'un vocal réécouté s'enregistre : il attend, de côté. */
+  const isContinuing = isActive && review !== null
+  const isReviewing = review !== null && !isActive && !isBusy
+  const icon: MicIcon = isBusy
     ? "sending"
     : isReviewing
       ? preview.isPlaying
@@ -522,7 +567,9 @@ export function VoiceDock({
             : "send"
           : "mic"
 
-  const caption = isReviewing
+  const caption = isJoining
+    ? "Ajout de la suite…"
+    : isReviewing
     ? preview.isPlaying
       ? "Touchez pour mettre en pause"
       : "Touchez pour réécouter"
@@ -542,12 +589,13 @@ export function VoiceDock({
         isTogether,
         alwaysReview,
         isExtending,
+        isContinuing,
         canExtend: lastVoice !== null,
         notice,
         isSimple,
       })
 
-  const view = isSending
+  const view = isBusy
     ? "sending"
     : isReviewing
       ? "review"
@@ -559,6 +607,13 @@ export function VoiceDock({
   // En mains libres : un casque pour s'arrêter et se réécouter avant d'envoyer
   // (inutile si l'orbe y mène déjà ; absent du mode simplifié).
   const canReview = view === "locked" && hasRecording && !alwaysReview && !isSimple
+  // En réécoute : « Reprendre » ajoute la suite au même vocal, tant qu'il reste du temps
+  // (absent du mode simplifié, où chaque côté garde un seul bouton).
+  const canResume =
+    review !== null &&
+    isReviewing &&
+    !isSimple &&
+    canContinue(review.recording, MAX_VOICE_DURATION_MS, MIN_VOICE_DURATION_MS)
   const visibleProblem = recorder.error
     ? ({ kind: "restart", message: recorder.error } as const)
     : problem
@@ -575,6 +630,7 @@ export function VoiceDock({
               currentMs={preview.currentMs}
               durationMs={preview.durationMs}
               isPlaying={preview.isPlaying}
+              canResume={canResume}
               onSeek={preview.seek}
             />
           )}
@@ -609,10 +665,16 @@ export function VoiceDock({
                 <AnimateIcon animateOnHover animateOnTap asChild>
                   <DockAction
                     isSimple={isSimple}
-                    label={view === "review" ? "Supprimer le vocal enregistré" : "Annuler le message vocal"}
+                    label={
+                      view === "review"
+                        ? "Supprimer le vocal enregistré"
+                        : isContinuing
+                          ? "Annuler la suite et revenir à la réécoute"
+                          : "Annuler le message vocal"
+                    }
                     text={view === "review" ? "Supprimer" : "Annuler"}
                     variant="ghost"
-                    disabled={isSending}
+                    disabled={isBusy}
                     onClick={view === "review" ? discardReview : cancel}
                     className="text-muted-foreground hover:text-destructive"
                   >
@@ -653,7 +715,7 @@ export function VoiceDock({
             lockProgress={pushToTalk.lockProgress}
             isCancelArmed={isCancelArmed}
             caption={caption}
-            disabled={disabled || isSending}
+            disabled={disabled || isBusy}
             // Au repos : le geste « maintenir pour parler ». En mains libres : toucher envoie.
             // En réécoute : l'orbe lit le vocal (ou le met en pause).
             buttonProps={
@@ -703,6 +765,7 @@ export function VoiceDock({
               <div className="flex items-center gap-1">
                 <AnimatePresence initial={false}>
                   {canReview && <ReviewListenButton key="listen" onClick={() => void stopForReview()} />}
+                  {canResume && <ResumeButton key="resume" onClick={resumeReview} />}
                 </AnimatePresence>
                 <DockAction
                   isSimple={isSimple}
@@ -743,6 +806,8 @@ interface CaptionState {
   alwaysReview: boolean
   /** L'enregistrement en cours est la suite du dernier vocal. */
   isExtending: boolean
+  /** L'enregistrement en cours est la suite du vocal réécouté (« Reprendre »). */
+  isContinuing: boolean
   /** Le dernier vocal vient de partir : maintenir l'orbe le complète. */
   canExtend: boolean
   /** Un mot bref sur ce qui vient de se passer (« Ajouté à votre vocal »). */
@@ -778,6 +843,9 @@ function getCaption(state: CaptionState) {
   if (isHolding && state.isExtending) return "Relâchez pour compléter votre vocal"
   if (isActive && state.isExtending) {
     return state.alwaysReview ? "Suite du vocal · touchez pour réécouter" : "Suite du vocal · touchez pour l'ajouter"
+  }
+  if (isActive && state.isContinuing) {
+    return state.alwaysReview ? "Suite du vocal · touchez pour réécouter" : "Suite du vocal · écoutez ou envoyez"
   }
   if (isHolding && state.isScheduled) return "Relâchez pour programmer"
   if (isHolding && state.isTogether) return "Relâchez : il attendra votre signal"
@@ -1192,6 +1260,36 @@ function ReviewListenButton({ onClick }: { onClick: () => void }) {
         <HugeiconsIcon icon={HeadphonesIcon} size={18} strokeWidth={2} aria-hidden />
         <span className="hidden text-xs font-medium sm:inline">Écouter</span>
       </Button>
+    </motion.div>
+  )
+}
+
+/**
+ * « Reprendre », en réécoute : la suite s'ajoute au même vocal, au lieu de
+ * tout recommencer. Le pendant du casque, à la même place.
+ */
+function ResumeButton({ onClick }: { onClick: () => void }) {
+  const pop = useTempoTransition(spring.pop)
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, scale: scale.icon, filter: blur.icon }}
+      animate={{ opacity: 1, scale: 1, filter: "blur(0px)", transition: pop }}
+      exit={{ opacity: 0, scale: scale.icon, filter: blur.icon }}
+    >
+      <AnimateIcon animateOnHover animateOnTap asChild>
+        <Button
+          type="button"
+          variant="ghost"
+          aria-label="Reprendre : ajouter la suite à ce vocal"
+          title="Reprendre : ajouter la suite à ce vocal"
+          onClick={onClick}
+          className="h-10 gap-1.5 rounded-full px-2.5 text-voice hover:bg-voice/10 hover:text-voice sm:pr-3"
+        >
+          <Mic size={18} aria-hidden />
+          <span className="hidden text-xs font-medium sm:inline">Reprendre</span>
+        </Button>
+      </AnimateIcon>
     </motion.div>
   )
 }
