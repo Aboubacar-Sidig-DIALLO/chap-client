@@ -7,6 +7,8 @@ import { ConfirmDialog } from "@/components/confirm-dialog"
 import { buttonVariants } from "@/components/ui/button"
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu"
 import { cn } from "@/lib/utils"
+import type { PinControl } from "../lib/pins"
+import { PinMenuItem } from "./pin-menu-item"
 
 interface PersonMenuProps {
   name: string
@@ -16,16 +18,18 @@ interface PersonMenuProps {
   onRemoveFriend?: () => void
   /** Bloquer (`true`) ou débloquer (`false`). */
   onSetBlocked: (blocked: boolean) => void
+  /** L'épingler en haut de l'accueil (absent : l'option n'est pas proposée). */
+  pin?: PinControl
   triggerClassName?: string
 }
 
 /**
- * Le « … » d'un ami dans la liste : bloquer / débloquer, et éventuellement
- * le retirer. Plusieurs actions → un menu. En conversation, préférer
- * `BlockPersonButton` (icône directe).
- * Bloquer et retirer se confirment ; débloquer est immédiat.
+ * Le « … » d'un ami dans la liste : l'épingler en haut, bloquer / débloquer,
+ * et éventuellement le retirer. Plusieurs actions → un menu. En conversation,
+ * préférer `BlockPersonButton` (icône directe).
+ * Bloquer et retirer se confirment ; épingler et débloquer sont immédiats.
  */
-export function PersonMenu({ name, isBlocked, onRemoveFriend, onSetBlocked, triggerClassName }: PersonMenuProps) {
+export function PersonMenu({ name, isBlocked, onRemoveFriend, onSetBlocked, pin, triggerClassName }: PersonMenuProps) {
   const [confirming, setConfirming] = useState<"remove" | "block" | null>(null)
   const close = (open: boolean) => !open && setConfirming(null)
 
@@ -43,6 +47,7 @@ export function PersonMenu({ name, isBlocked, onRemoveFriend, onSetBlocked, trig
           <HugeiconsIcon icon={MoreHorizontalIcon} size={18} strokeWidth={2} />
         </MenuTrigger>
         <MenuContent>
+          {pin && <PinMenuItem pin={pin} />}
           {isBlocked ? (
             <MenuItem onClick={() => onSetBlocked(false)}>
               <HugeiconsIcon icon={UserUnlock01Icon} strokeWidth={2} />

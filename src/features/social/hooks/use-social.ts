@@ -20,6 +20,7 @@ import {
 } from "../lib/unread"
 import {
   conversationKey,
+  type ConversationRef,
   type FriendsOverview,
   type GroupInvitation,
   type GroupSummary,
@@ -232,6 +233,33 @@ export function useSocial(activeKey: string | null = null) {
     await reload()
   }
 
+  /** Pose (ou retire, `null`) l'épingle d'une conversation, sur place. */
+  function applyPin(target: ConversationRef, pinnedAt: string | null) {
+    if (target.type === "direct") {
+      setOverview((current) =>
+        current && {
+          ...current,
+          friends: current.friends.map((friend) => (friend.id === target.userId ? { ...friend, pinnedAt } : friend)),
+        }
+      )
+    } else {
+      setGroups((current) =>
+        current && current.map((group) => (group.id === target.groupId ? { ...group, pinnedAt } : group))
+      )
+    }
+  }
+
+  /**
+   * Épingle une conversation en haut de l'accueil (`true`), ou la remet à sa
+   * place. Elle bouge aussitôt ; si le serveur refuse (limite atteinte…),
+   * l'erreur s'affiche et les listes reprennent leur état réel.
+   */
+  async function setPinned(target: ConversationRef, pinned: boolean) {
+    applyPin(target, pinned ? new Date().toISOString() : null)
+    const done = await run(() => socialApi.setPinned(target, pinned).then(() => true))
+    if (!done) await reload()
+  }
+
   /**
    * Demande à rejoindre un groupe public ; déjà invité, on y entre. Renvoie
    * où l'on en est (`undefined` en cas d'échec, l'erreur s'affiche).
@@ -289,6 +317,7 @@ export function useSocial(activeKey: string | null = null) {
     addFriend,
     removeFriend,
     setBlocked,
+    setPinned,
     createGroup,
     requestToJoin,
     cancelJoinRequest,

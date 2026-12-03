@@ -1,5 +1,6 @@
 import { apiFetch } from "@/lib/api"
 import type {
+  ConversationRef,
   FriendsOverview,
   GroupInvitation,
   GroupPermissions,
@@ -21,6 +22,15 @@ export const socialApi = {
     apiFetch<SearchResult[]>(`/users/search?q=${encodeURIComponent(query)}`, { signal }),
 
   getFriends: () => apiFetch<FriendsOverview>("/friends"),
+
+  /** Épingle la conversation en haut de l'accueil (`true`), ou la remet à sa place. */
+  setPinned: (target: ConversationRef, pinned: boolean) =>
+    apiFetch<void>(
+      target.type === "direct"
+        ? `/pins/friends/${encodeURIComponent(target.userId)}`
+        : `/pins/groups/${encodeURIComponent(target.groupId)}`,
+      { method: pinned ? "PUT" : "DELETE" }
+    ),
 
   /** Messages pas encore vus, par conversation, y compris ceux reçus hors ligne. */
   getUnread: () => apiFetch<UnreadConversation[]>("/conversations/unread"),

@@ -51,6 +51,8 @@ export interface Friend extends PublicUser {
    * restez amis, mais rien ne passe ; `null` sinon.
    */
   blocking: Blocking | null
+  /** Épinglé en haut de votre accueil depuis (ISO 8601) ; `null` sinon. Lui n'en sait rien. */
+  pinnedAt: string | null
 }
 
 /** Un ami arrive ou quitte l'application. */
@@ -208,6 +210,8 @@ export interface GroupSummary {
   call: OngoingCall | null
   /** Votre sourdine en cours (voir `isMuted`) ; `null` : vous êtes prévenu de tout. */
   mute: GroupMute | null
+  /** Épinglé en haut de votre accueil depuis (ISO 8601) ; `null` sinon. */
+  pinnedAt: string | null
 }
 
 /** Membre d'un groupe tel que le voit un invité : qui il rejoindrait. */
@@ -339,9 +343,10 @@ export interface MessageRemovedNotice {
   messageId: string
 }
 
+/** Une conversation, désignée par l'ami ou le groupe. */
+export type ConversationRef = { type: "direct"; userId: string } | { type: "group"; groupId: string }
+
 /** Clé d'une conversation pour compter ses messages non lus. */
-export function conversationKey(
-  target: { type: "direct"; userId: string } | { type: "group"; groupId: string }
-) {
+export function conversationKey(target: ConversationRef) {
   return target.type === "direct" ? `direct:${target.userId}` : `group:${target.groupId}`
 }

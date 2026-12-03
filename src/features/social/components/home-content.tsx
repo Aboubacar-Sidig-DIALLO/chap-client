@@ -1,5 +1,6 @@
 "use client"
 
+import { useState } from "react"
 import { Effect } from "@animate-ui/react/primitives/effects/effect"
 import { Reveal } from "@/components/motion/reveal"
 import { Swap } from "@/components/motion/swap"
@@ -8,11 +9,14 @@ import type { SessionUser } from "@/features/auth/components/session-gate"
 import { PAGE_ENTRANCE } from "@/lib/motion"
 import type { useSocial } from "../hooks/use-social"
 import type { useUserSearch } from "../hooks/use-user-search"
+import { MAX_PINNED_CONVERSATIONS, pinnedConversations } from "../lib/pins"
 import type { DialogState } from "./create-group-dialog"
 import { FriendsSection } from "./friends-section"
+import { GroupInfoDialog } from "./group-info/group-info-dialog"
 import { GroupInvitationsSection } from "./group-invitations/group-invitations-section"
 import { GroupsSection } from "./groups-section"
 import { LoadError, SectionsSkeleton } from "./load-states"
+import { type PinOf, PinnedSection } from "./pinned-section"
 import { SearchResults } from "./search-results"
 
 interface HomeContentProps {
@@ -73,6 +77,10 @@ function HomeContentView({
   createGroupDialog,
   openInvitation,
 }: HomeContentProps) {
+  /** Groupe de la fiche, gardé à la fermeture pour qu'elle s'efface en douceur. */
+  const [infoGroupId, setInfoGroupId] = useState<string | null>(null)
+  const [isInfoOpen, setIsInfoOpen] = useState(false)
+
   if (search.isActive) {
     return (
       <SearchResults
@@ -98,6 +106,20 @@ function HomeContentView({
     return <SectionsSkeleton />
   }
 
+  // Une seule fiche de groupe pour tout l'accueil : elle reste ouverte quand on
+  // épingle le groupe depuis elle, et que sa ligne monte dans « Épinglées ».
+  function openGroupInfo(groupId: string) {
+    setInfoGroupId(groupId)
+    setIsInfoOpen(true)
+  }
+
+  const pinned = pinnedConversations(social.overview.friends, social.groups)
+  const pinOf: PinOf = (target, pinnedAt) => ({
+    isPinned: pinnedAt !== null,
+    canPin: pinned.length < MAX_PINNED_CONVERSATIONS,
+    onChange: (next) => void social.setPinned(target, next),
+  })
+
   return (
     // `--home-gap` : l'espace entre les sections, repris par celles qui se déplient.
     <Effect {...PAGE_ENTRANCE} className="flex flex-col gap-(--home-gap) [--home-gap:1.5rem] md:[--home-gap:1.25rem]">
@@ -112,6 +134,20 @@ function HomeContentView({
             OK
           </Button>
         </div>
+      </Reveal>
+      {/* Les préférées, en haut : elles se déplient à la première épingle, se replient à la dernière. */}
+      <Reveal show={pinned.length > 0} gap="var(--home-gap)" gapSide="after">
+        <PinnedSection
+          conversations={pinned}
+          currentUserId={user.id}
+          unreadCount={social.unreadCount}
+          hasUnreadMention={social.hasUnreadMention}
+          activeKey={activeKey}
+          onRemove={onRemove}
+          onSetBlocked={onSetBlocked}
+          onOpenGroupInfo={openGroupInfo}
+          pinOf={pinOf}
+        />
       </Reveal>
       <GroupInvitationsSection
         invitations={social.invitations}
@@ -129,6 +165,7 @@ function HomeContentView({
         onFindFriends={onFindFriends}
         unreadCount={social.unreadCount}
         activeKey={activeKey}
+        pinOf={pinOf}
       />
       <GroupsSection
         currentUserId={user.id}
@@ -138,8 +175,17 @@ function HomeContentView({
         unreadCount={social.unreadCount}
         hasUnreadMention={social.hasUnreadMention}
         activeKey={activeKey}
+        onOpenInfo={openGroupInfo}
         createGroupDialog={createGroupDialog}
       />
+      {infoGroupId && (
+        <GroupInfoDialog
+          groupId={infoGroupId}
+          currentUserId={user.id}
+          open={isInfoOpen}
+          onOpenChange={setIsInfoOpen}
+        />
+      )}
     </Effect>
   )
 }

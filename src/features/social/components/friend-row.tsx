@@ -3,6 +3,7 @@
 import { UserBlock01Icon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 import { ROUTES } from "@/features/auth/lib/routes"
+import type { PinControl } from "../lib/pins"
 import { formatPresence } from "../lib/presence"
 import type { Friend } from "../types"
 import { REVEAL_ON_HOVER } from "./list-row"
@@ -20,13 +21,24 @@ interface FriendRowProps {
   onRemove: (userId: string) => Promise<unknown>
   /** Bloque l'ami (`true`) ou le débloque (`false`). */
   onSetBlocked: (userId: string, blocked: boolean) => Promise<unknown>
+  /** L'épingler en haut de l'accueil, ou l'y retirer. */
+  pin: PinControl
 }
 
 /**
  * Un ami : sa présence ou votre appel en cours, la conversation en un clic.
  * Un appel entre amis n'existe sans vous que s'il vous appelle : « Répondre ».
  */
-export function FriendRow({ friend, currentUserId, now, isActive, unreadCount, onRemove, onSetBlocked }: FriendRowProps) {
+export function FriendRow({
+  friend,
+  currentUserId,
+  now,
+  isActive,
+  unreadCount,
+  onRemove,
+  onSetBlocked,
+  pin,
+}: FriendRowProps) {
   const isBlockedByMe = friend.blocking === "by-me"
   const isIncomingCall =
     friend.call !== null && !friend.call.participants.some((participant) => participant.id === currentUserId)
@@ -65,6 +77,7 @@ export function FriendRow({ friend, currentUserId, now, isActive, unreadCount, o
             isBlocked={isBlockedByMe}
             onRemoveFriend={() => void onRemove(friend.id)}
             onSetBlocked={(blocked) => void onSetBlocked(friend.id, blocked)}
+            pin={pin}
             // Mode simplifié : retirer ou bloquer se fait depuis la conversation, pas d'un geste égaré dans la liste.
             triggerClassName={`${REVEAL_ON_HOVER} simple:hidden`}
           />

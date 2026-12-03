@@ -12,6 +12,7 @@ import { byPresenceThenName } from "../lib/presence"
 import { conversationKey, type FriendsOverview } from "../types"
 import { FriendRow } from "./friend-row"
 import { InviteButton } from "./invite-button"
+import { AllPinnedNote, type PinOf } from "./pinned-section"
 import { PersonRow } from "./person-row"
 import { RelationActions } from "./relation-actions"
 import { Section, SectionEmpty, SectionList } from "./section"
@@ -29,9 +30,14 @@ interface FriendsSectionProps {
   unreadCount: (key: string) => number
   /** Conversation ouverte à l'écran (voir `conversationKey`). */
   activeKey: string | null
+  /** L'épingle d'une conversation, à proposer dans son menu. */
+  pinOf: PinOf
 }
 
-/** Demandes reçues en tête (elles attendent une réponse), puis les amis et les demandes envoyées. */
+/**
+ * Demandes reçues en tête (elles attendent une réponse), puis les amis — hors
+ * ceux épinglés en haut de l'accueil — et les demandes envoyées.
+ */
 export function FriendsSection({
   currentUserId,
   overview,
@@ -41,6 +47,7 @@ export function FriendsSection({
   onFindFriends,
   unreadCount,
   activeKey,
+  pinOf,
 }: FriendsSectionProps) {
   const { incoming, outgoing } = overview
   // Amis en ligne en tête ; « depuis 5 min » se met à jour tout seul.
@@ -48,6 +55,10 @@ export function FriendsSection({
   const now = useNow()
   // Une annonce ne passe pas là où la communication est bloquée.
   const reachable = friends.filter((friend) => !friend.blocking)
+  // Les épinglés sont déjà en haut de l'accueil : ils n'apparaissent pas deux fois.
+  const unpinned = friends.filter((friend) => !friend.pinnedAt)
+  const view =
+    unpinned.length === 0 && outgoing.length === 0 ? (friends.length === 0 ? "empty" : "all-pinned") : "list"
 
   return (
     <>
@@ -92,8 +103,10 @@ export function FriendsSection({
       >
         {/* Premier ami, dernier ami parti : la liste et l'invitation se fondent l'une dans l'autre. */}
         <AutoHeight>
-        <Swap swapKey={friends.length === 0 && outgoing.length === 0 ? "empty" : "list"}>
-        {friends.length === 0 && outgoing.length === 0 ? (
+        <Swap swapKey={view}>
+        {view === "all-pinned" ? (
+          <AllPinnedNote>Vos amis sont tous épinglés, en haut</AllPinnedNote>
+        ) : view === "empty" ? (
           <SectionEmpty
             icon={<HugeiconsIcon icon={UserAdd01Icon} strokeWidth={2} />}
             title="Pas encore d'amis"
@@ -107,7 +120,7 @@ export function FriendsSection({
           />
         ) : (
           <SectionList>
-            {friends.map((friend) => {
+            {unpinned.map((friend) => {
               const key = conversationKey({ type: "direct", userId: friend.id })
               return (
                 <FriendRow
@@ -119,6 +132,7 @@ export function FriendsSection({
                   unreadCount={unreadCount(key)}
                   onRemove={onRemove}
                   onSetBlocked={onSetBlocked}
+                  pin={pinOf({ type: "direct", userId: friend.id }, friend.pinnedAt)}
                 />
               )
             })}
