@@ -28,6 +28,7 @@ import { Spinner } from "@/components/ui/spinner"
 import { useElapsed } from "../hooks/use-elapsed"
 import { AddToCallDialog } from "./add-to-call-dialog"
 import { DirectCallView } from "./direct-call-view"
+import { FlashCountdown } from "./flash-countdown"
 import { FloorBar } from "./floor-bar"
 import type { CallNotice } from "../lib/call-session"
 import type { ChatUser } from "@/features/chat/types"
@@ -78,6 +79,8 @@ export function CallStage() {
           >
             <StageHeader onMinimize={() => setIsExpanded(false)} />
             <StageNotice />
+            {/* Appel éclair : son minuteur, en grand, au cœur de la scène. */}
+            {call.flash && call.status === "joined" && <FlashCountdown flash={call.flash} />}
 
             {/* Entre deux personnes, la vidéo prend toute la place : moins de marge. */}
             <div
@@ -200,11 +203,15 @@ function MicrophonesMenu() {
   )
 }
 
-/** Appel entre amis : son nom, puis « Ça sonne… » jusqu'à la réponse, et le temps écoulé. */
+/**
+ * Appel entre amis : son nom, puis « Ça sonne… » jusqu'à la réponse, et le
+ * temps écoulé. Appel éclair : le minuteur est en grand sur la scène, l'en-tête
+ * ne le répète pas.
+ */
 function DirectCallHeading() {
   const { call, title } = useCall()
-  const elapsed = useElapsed(getLiveSince(call.participants, true))
-  const status = isRinging(call.participants, true) ? "Ça sonne…" : elapsed
+  const elapsed = useElapsed(call.flash ? null : getLiveSince(call.participants, true))
+  const status = isRinging(call.participants, true) ? "Ça sonne…" : call.flash ? "Appel éclair" : elapsed
 
   return (
     <>
@@ -216,16 +223,16 @@ function DirectCallHeading() {
   )
 }
 
-/** Direct de groupe : le groupe, combien y sont, et depuis quand. */
+/** Direct de groupe : le groupe, combien y sont, et depuis quand (direct éclair : le minuteur est sur la scène). */
 function GroupLiveHeading() {
   const { call, title, isGuest } = useCall()
-  const elapsed = useElapsed(getLiveSince(call.participants, false))
+  const elapsed = useElapsed(call.flash ? null : getLiveSince(call.participants, false))
   const count = call.participants.length
 
   return (
     <>
       <h2 className="flex items-center gap-2 text-base font-semibold">
-        <LiveDot /> Direct
+        <LiveDot /> {call.flash ? "Direct éclair" : "Direct"}
         <span className="truncate font-normal text-muted-foreground">· {title}</span>
       </h2>
       <p className="text-xs text-muted-foreground tabular-nums">

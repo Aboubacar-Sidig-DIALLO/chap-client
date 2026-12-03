@@ -1,6 +1,6 @@
 "use client"
 
-import { CallEnd01Icon, CallMissed02Icon, HeadsetIcon, Video01Icon } from "@hugeicons/core-free-icons"
+import { CallEnd01Icon, CallMissed02Icon, FlashIcon, HeadsetIcon, Video01Icon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 import { motion } from "motion/react"
 import { spring, transition, useTempoTransition } from "@animate-ui/react/utils/motion"
@@ -49,7 +49,23 @@ const OUTCOME_STYLE: Record<CallOutcome, string> = {
 function getIcon(call: CallSummary, outcome: CallOutcome) {
   if (outcome === "missed") return CallMissed02Icon
   if (outcome === "declined") return CallEnd01Icon
+  if (call.flash) return FlashIcon
   return call.hadVideo ? Video01Icon : HeadsetIcon
+}
+
+/** « audio », « vidéo », ou « éclair » : ce qui distingue l'appel avant tout. */
+function kindOf(call: CallSummary) {
+  if (call.flash) return "éclair"
+  return call.hadVideo ? "vidéo" : "audio"
+}
+
+/**
+ * Sa durée ; appel éclair allé au bout du minuteur : « terminé à l'heure »,
+ * c'était le principe.
+ */
+function durationOf(call: CallSummary) {
+  const duration = formatCallDuration(call.durationMs)
+  return call.flash?.ranOut ? `${duration} · terminé à l'heure` : duration
 }
 
 interface CallText {
@@ -63,10 +79,10 @@ interface CallText {
  * avec qui), seulement ce qui s'est passé et le temps de conversation.
  */
 function describeDirectCall(call: CallSummary, outcome: CallOutcome, isCaller: boolean): CallText {
-  const kind = call.hadVideo ? "vidéo" : "audio"
+  const kind = kindOf(call)
   switch (outcome) {
     case "attended":
-      return { title: `Appel ${kind}`, description: formatCallDuration(call.durationMs) }
+      return { title: `Appel ${kind}`, description: durationOf(call) }
     case "missed":
       return { title: `Appel ${kind} manqué`, description: null }
     case "alone":
@@ -80,8 +96,8 @@ function describeDirectCall(call: CallSummary, outcome: CallOutcome, isCaller: b
 
 /** Direct de groupe : sa durée et qui y était. */
 function describeGroupLive(call: CallSummary, outcome: CallOutcome, currentUserId: string): CallText {
-  const kind = call.hadVideo ? "vidéo" : "audio"
-  const duration = formatCallDuration(call.durationMs)
+  const kind = kindOf(call)
+  const duration = durationOf(call)
   const others = call.participants.filter((user) => user.id !== currentUserId)
   const names = formatNameList(others.map(participantName))
 

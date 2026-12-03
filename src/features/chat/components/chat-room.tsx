@@ -10,6 +10,7 @@ import { CallStage } from "@/features/call/components/call-stage"
 import { GuestInviteDialog } from "@/features/call-guests/components/guest-invite-dialog"
 import { LiveBanner } from "@/features/call/components/live-banner"
 import { ScheduledCallBanner } from "@/features/call/components/scheduled-call-banner"
+import { FlashCallButton } from "@/features/call/components/flash-call-button"
 import { LiveButton } from "@/features/call/components/live-button"
 import { GroupInfoDialog } from "@/features/social/components/group-info/group-info-dialog"
 import { ScheduleProvider } from "@/features/scheduled/components/schedule-provider"
@@ -255,6 +256,11 @@ export function ChatRoom({
                             }
                           />
                         )}
+                        {/* Un point rapide : l'appel se termine tout seul à l'heure choisie. */}
+                        <FlashCallButton
+                          disabled={connectionStatus !== "connected"}
+                          restriction={restrictionNotice(rights, "call")}
+                        />
                         <LiveButton
                           disabled={connectionStatus !== "connected"}
                           restriction={restrictionNotice(rights, "call")}

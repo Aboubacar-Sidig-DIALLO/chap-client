@@ -2,6 +2,7 @@ import type { Socket } from "socket.io-client"
 import type { ReactionEmoji } from "@/features/chat/lib/config"
 import type { MessageActionAck } from "@/features/chat/lib/socket"
 import type {
+  CallFlash,
   CallFloor,
   CallJoinAck,
   CallMedia,
@@ -41,11 +42,18 @@ export interface CallServerEvents {
   "call:floor": (floor: CallFloor | null) => void
   /** `by` (propriétaire ou administrateur) vous a retiré la parole : elle passe à un autre. */
   "call:floor-revoked": (event: CallModeration) => void
+  /** L'appel éclair en cours (durée, heure de fin) ; `null` : appel ordinaire, ou aucun. */
+  "call:flash": (flash: CallFlash | null) => void
+}
+
+/** Entrer dans l'appel ; `flashMinutes` (de 1 à 60) : qui le lance en fait un appel éclair. */
+export interface CallJoinRequest extends CallMedia {
+  flashMinutes?: number
 }
 
 export interface CallClientEvents {
   /** Rejoint l'appel ; la réponse liste les participants à qui se connecter. */
-  "call:join": (media: CallMedia, ack: (response: CallJoinAck) => void) => void
+  "call:join": (request: CallJoinRequest, ack: (response: CallJoinAck) => void) => void
   /** Quitte l'appel ; entre amis, raccroche (l'appel prend fin pour les deux). */
   "call:leave": () => void
   /** Refuse l'appel d'un ami qui sonne (sans effet pour un invité). */

@@ -5,7 +5,15 @@ import type { ChatUser } from "@/features/chat/types"
 import { listen } from "@/features/chat/lib/socket"
 import { formatNameList } from "@/features/chat/lib/format"
 import { ACK_TIMEOUT_MS, ACTION_FAILED, settle } from "@/features/chat/lib/socket-ack"
-import type { CallFloor, CallModeration, CallParticipant, CallReaction, CallRingAck, CallSignal } from "../types"
+import type {
+  CallFlash,
+  CallFloor,
+  CallModeration,
+  CallParticipant,
+  CallReaction,
+  CallRingAck,
+  CallSignal,
+} from "../types"
 import type { CallSocket } from "./call-socket"
 import {
   CAMERA_CONSTRAINTS,
@@ -57,6 +65,11 @@ export interface CallSnapshot {
   readmittedBy: ChatUser | null
   /** Tour de parole du direct de groupe ; `null` : chacun parle librement. */
   floor: CallFloor | null
+  /**
+   * L'appel en cours est un appel éclair (durée, heure de fin) : connu même
+   * sans y être, pour l'annoncer avant de répondre. `null` sinon.
+   */
+  flash: CallFlash | null
   /** Votre caméra, quand elle est allumée. */
   cameraStream: MediaStream | null
   /** Son et image de chaque autre participant. */
@@ -88,6 +101,7 @@ const INITIAL_SNAPSHOT: CallSnapshot = {
   removedBy: null,
   readmittedBy: null,
   floor: null,
+  flash: null,
   cameraStream: null,
   remoteStreams: new Map(),
   reactions: [],
@@ -179,6 +193,7 @@ export class CallSession {
       "call:unmuted": this.handleUnmuted,
       "call:removed": this.handleRemoved,
       "call:floor": this.handleFloor,
+      "call:flash": this.handleFlash,
       // Son micro se coupe avec la mise à jour du tour ; on dit qui a repris la parole.
       "call:floor-revoked": ({ by }: CallModeration) =>
         this.update({ notice: { text: `${by.name} vous a retiré la parole`, tone: "floor" } }),
@@ -200,8 +215,12 @@ export class CallSession {
 
   // ── Actions ─────────────────────────────────────────────────────────────
 
-  /** Entre dans le direct, micro ouvert et caméra éteinte : la voix d'abord. */
-  join = async () => {
+  /**
+   * Entre dans le direct, micro ouvert et caméra éteinte : la voix d'abord.
+   * `flashMinutes` : lance un appel éclair de cette durée, qui se terminera
+   * tout seul (sans effet sur un appel déjà en cours).
+   */
+  join = async (flashMinutes?: number) => {
     // Retiré du direct : on n'y entre pas de soi-même (le bandeau l'explique) ;
     // seuls le propriétaire ou un administrateur peuvent nous y rajouter.
     if (this.snapshot.status !== "idle" || this.snapshot.removedBy) return
@@ -226,7 +245,7 @@ export class CallSession {
     try {
       const ack = await this.socket
         .timeout(JOIN_TIMEOUT_MS)
-        .emitWithAck("call:join", { audio: true, video: false })
+        .emitWithAck("call:join", { audio: true, video: false, flashMinutes })
       if (generation !== this.generation) return
       if (!ack.ok) return this.reset(ack.error)
 
@@ -485,6 +504,13 @@ export class CallSession {
     }
     this.enforceMicRules()
   }
+
+  /**
+   * L'appel éclair change (entre amis, son minuteur part à la réponse) ou
+   * prend fin. Le minuteur de la scène prévient de la dernière minute ; c'est
+   * le serveur qui met fin à l'appel.
+   */
+  private handleFlash = (flash: CallFlash | null) => this.update({ flash })
 
   /** Notre identifiant d'utilisateur dans le direct (une fois entré). */
   private selfUserId() {

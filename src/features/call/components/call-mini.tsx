@@ -11,6 +11,7 @@ import { getInitials } from "@/features/chat/lib/format"
 import { useElapsed } from "../hooks/use-elapsed"
 import { getLiveSince, isRinging, micRestriction, orderParticipants } from "../lib/participants"
 import { useCall } from "./call-provider"
+import { FlashTimer } from "./flash-timer"
 import { LiveDot } from "./live-dot"
 
 const MAX_ORBS = 3
@@ -54,8 +55,9 @@ export function CallMini() {
 function MiniCard() {
   const { call, session, isDirect, title, setIsExpanded, currentUserId } = useCall()
   const restriction = micRestriction(call, currentUserId)
-  const elapsed = useElapsed(getLiveSince(call.participants, isDirect))
-  const status = isRinging(call.participants, isDirect) ? "Ça sonne…" : elapsed
+  const elapsed = useElapsed(call.flash ? null : getLiveSince(call.participants, isDirect))
+  const isCallRinging = isRinging(call.participants, isDirect)
+  const status = isCallRinging ? "Ça sonne…" : elapsed
   const noun = isDirect ? "l'appel" : "le direct"
   const participants = orderParticipants(call.participants, call.selfId)
   const hiddenCount = participants.length - MAX_ORBS
@@ -90,7 +92,12 @@ function MiniCard() {
           <span className="flex items-center gap-1.5 text-sm font-medium">
             <LiveDot /> <span className="max-w-32 truncate">{isDirect ? title : "Direct"}</span>
           </span>
-          <span className="block text-xs text-muted-foreground tabular-nums">{status}</span>
+          {/* Appel éclair : le temps restant, toujours sous les yeux, même réduit. */}
+          {call.flash && !isCallRinging ? (
+            <FlashTimer flash={call.flash} variant="inline" className="text-xs" />
+          ) : (
+            <span className="block text-xs text-muted-foreground tabular-nums">{status}</span>
+          )}
         </span>
       </button>
 

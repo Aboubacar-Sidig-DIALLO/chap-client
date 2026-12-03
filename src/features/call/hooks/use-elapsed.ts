@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react"
 
 /** « 4:07 », « 1:02:33 ». */
-function formatElapsed(totalSeconds: number) {
+export function formatElapsed(totalSeconds: number) {
   const hours = Math.floor(totalSeconds / 3600)
   const minutes = Math.floor((totalSeconds % 3600) / 60)
   const seconds = String(totalSeconds % 60).padStart(2, "0")

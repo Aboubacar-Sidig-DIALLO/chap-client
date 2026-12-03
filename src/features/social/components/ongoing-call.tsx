@@ -5,6 +5,7 @@ import { HeadsetIcon, UserRemove01Icon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 import { buttonVariants } from "@/components/ui/button"
 import { joinCallHref } from "@/features/auth/lib/routes"
+import { FlashTimer } from "@/features/call/components/flash-timer"
 import { LiveDot } from "@/features/call/components/live-dot"
 import { useElapsed } from "@/features/call/hooks/use-elapsed"
 import { formatNameList } from "@/features/chat/lib/format"
@@ -37,30 +38,35 @@ export function OngoingCallLabel({ call }: { call: OngoingCall }) {
   }
 
   return (
-    <CallStatus>
+    <CallStatus flash={call.flash}>
       En appel · {names}
-      {elapsed && <span className="tabular-nums"> · {elapsed}</span>}
+      {!call.flash && elapsed && <span className="tabular-nums"> · {elapsed}</span>}
     </CallStatus>
   )
 }
 
-/** Ami : « Vous appelle… » tant que ça sonne, puis « En appel · 3:12 » (sans répéter les noms). */
+/**
+ * Ami : « Vous appelle… » tant que ça sonne, puis « En appel · 3:12 » (sans
+ * répéter les noms). Appel éclair : sa durée dès la sonnerie, puis le temps restant.
+ */
 export function FriendCallLabel({ call, isIncoming }: { call: OngoingCall; isIncoming: boolean }) {
-  const elapsed = useElapsed(isIncoming ? null : call.startedAt)
+  const elapsed = useElapsed(isIncoming || call.flash ? null : call.startedAt)
 
   return (
-    <CallStatus>
-      {isIncoming ? "Vous appelle…" : "En appel"}
+    <CallStatus flash={call.flash}>
+      {isIncoming ? (call.flash ? "Appel éclair…" : "Vous appelle…") : "En appel"}
       {elapsed && <span className="tabular-nums"> · {elapsed}</span>}
     </CallStatus>
   )
 }
 
-function CallStatus({ children }: { children: React.ReactNode }) {
+/** « En appel · … », suivi, pour un appel éclair, de son minuteur. */
+function CallStatus({ flash, children }: { flash: OngoingCall["flash"]; children: React.ReactNode }) {
   return (
     <span className="flex min-w-0 items-center gap-1.5 text-voice">
       <LiveDot />
       <span className="truncate">{children}</span>
+      {flash && <FlashTimer flash={flash} variant="inline" className="shrink-0" />}
     </span>
   )
 }

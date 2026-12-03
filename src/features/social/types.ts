@@ -39,6 +39,8 @@ export interface OngoingCall {
    * pouvez pas le rejoindre tant que l'un d'eux ne vous y rajoute pas.
    */
   removedBy: PublicUser | null
+  /** Appel éclair : sa durée et sa fin (`null` tant qu'il sonne) ; `null` pour un appel ordinaire. */
+  flash: { durationMs: number; endsAt: string | null } | null
 }
 
 /** Un ami, avec sa présence. */

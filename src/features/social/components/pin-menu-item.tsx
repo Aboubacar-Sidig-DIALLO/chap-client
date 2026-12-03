@@ -1,8 +1,8 @@
 "use client"
 
+import { MenuItem } from "@/components/ui/menu"
 import { PinIcon, PinOffIcon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
-import { MenuItem } from "@/components/ui/menu"
 import type { PinControl } from "../lib/pins"
 
 /**
@@ -16,7 +16,7 @@ export function PinMenuItem({ pin }: { pin: PinControl }) {
     <MenuItem disabled={isFull} onClick={() => pin.onChange(!pin.isPinned)}>
       <HugeiconsIcon icon={pin.isPinned ? PinOffIcon : PinIcon} strokeWidth={2} />
       <span className="flex flex-col">
-        {pin.isPinned ? "Désépingler" : "Épingler en haut"}
+        {pin.isPinned ? "Désépingler" : "Épingler"}
         {isFull && <span className="text-xs text-muted-foreground">{pin.limitHint}</span>}
       </span>
     </MenuItem>

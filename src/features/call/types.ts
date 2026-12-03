@@ -35,6 +35,13 @@ export interface CallParticipant extends CallMedia {
   joinedAt: string
 }
 
+/** Appel éclair : sa durée, choisie avant de le lancer, et l'heure à laquelle il se terminera tout seul. */
+export interface CallFlash {
+  durationMs: number
+  /** Date ISO 8601 de fin ; `null` tant que l'appel sonne (entre amis, le minuteur part de la réponse). */
+  endsAt: string | null
+}
+
 /** Trace d'un direct terminé, déposée dans la conversation par le serveur. */
 export interface CallSummary {
   /** Dates ISO 8601. */
@@ -48,6 +55,8 @@ export interface CallSummary {
   hadVideo: boolean
   /** Entre amis : l'appel a été refusé par celui qu'on appelait. */
   declined: boolean
+  /** Appel éclair : sa durée prévue, et s'il est allé au bout du minuteur ; `null` sinon. */
+  flash: { durationMs: number; ranOut: boolean } | null
 }
 
 /** Message WebRTC échangé entre deux participants, via le serveur. */

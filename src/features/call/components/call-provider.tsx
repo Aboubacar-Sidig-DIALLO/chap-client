@@ -31,6 +31,8 @@ interface CallContextValue {
   setIsExpanded: (expanded: boolean) => void
   /** Lance l'appel, y répond ou entre dans le direct, et ouvre la scène. */
   join: () => void
+  /** Lance un appel éclair de `minutes` (il se terminera tout seul), et ouvre la scène. */
+  startFlashCall: (minutes: number) => void
   /**
    * Vous êtes un invité, sans compte : l'appel est tout ce que vous voyez
    * (pas de conversation à laquelle revenir).
@@ -80,6 +82,11 @@ export function CallProvider({
     void session.join()
   }
 
+  function startFlashCall(minutes: number) {
+    setIsExpanded(true)
+    void session.join(minutes)
+  }
+
   return (
     <CallContext
       value={{
@@ -92,6 +99,7 @@ export function CallProvider({
         isExpanded,
         setIsExpanded,
         join,
+        startFlashCall,
         isGuest,
         groupControls,
       }}

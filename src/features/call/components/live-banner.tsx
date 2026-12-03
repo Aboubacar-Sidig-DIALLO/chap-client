@@ -23,6 +23,7 @@ import { formatNameList, getInitials } from "@/features/chat/lib/format"
 import type { ChatUser } from "@/features/chat/types"
 import { MUTED_ARRIVAL_FROM } from "../lib/config"
 import { useCall } from "./call-provider"
+import { FlashTimer } from "./flash-timer"
 import { LiveDot } from "./live-dot"
 
 const MAX_ORBS = 3
@@ -90,7 +91,7 @@ export function LiveBanner() {
  * de participants.
  */
 function IncomingCall({ caller }: { caller: ChatUser }) {
-  const { session, join } = useCall()
+  const { call, session, join } = useCall()
 
   return (
     <div className="flex items-center gap-3 bg-voice/8 px-3 py-2 sm:px-4">
@@ -101,7 +102,9 @@ function IncomingCall({ caller }: { caller: ChatUser }) {
       </span>
       <p className="min-w-0 flex-1 text-sm">
         <span className="flex items-center gap-1.5 font-medium text-voice">
-          <LiveDot /> Appel entrant
+          <LiveDot /> {call.flash ? "Appel éclair" : "Appel entrant"}
+          {/* Sa durée, dès la sonnerie : on sait que ce sera bref. */}
+          {call.flash && <FlashTimer flash={call.flash} variant="inline" className="text-xs" />}
         </span>
         <span className="block truncate text-xs text-muted-foreground">{caller.name} vous appelle</span>
       </p>
@@ -184,6 +187,8 @@ function Invite() {
       <p className="min-w-0 flex-1 text-sm">
         <span className="flex items-center gap-1.5 font-medium text-voice">
           <LiveDot /> En direct
+          {/* Direct éclair : combien de temps il reste pour en être. */}
+          {call.flash && <FlashTimer flash={call.flash} variant="inline" className="text-xs" />}
           {/* Direct déjà bien rempli : on sait avant d'entrer qu'on n'interrompra personne. */}
           {arrivesMuted && (
             <span className="flex min-w-0 items-center gap-1 text-xs font-normal text-muted-foreground">
