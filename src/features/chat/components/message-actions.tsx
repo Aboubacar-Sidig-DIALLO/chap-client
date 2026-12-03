@@ -4,7 +4,7 @@ import { createContext, use } from "react"
 import type { ReactionEmoji } from "../lib/config"
 import { isSeenByOthers } from "../lib/receipts"
 import type { ViewOnceOpenAck } from "../lib/socket"
-import type { Attachment, ChatMessage, ReadReceipt } from "../types"
+import type { Attachment, ChatMessage, ReadReceipt, RoundTableReply } from "../types"
 
 /** Chaque action renvoie l'erreur à afficher, ou `null` si elle a réussi. */
 type MessageRequest = Promise<string | null>
@@ -25,6 +25,12 @@ interface MessageActionsValue {
   react: (message: ChatMessage, emoji: ReactionEmoji, atMs?: number) => void
   /** `false` : rien ne passe (amis bloqués), même une réaction. */
   canReact: boolean
+  /** Répond à un tour de table, d'un vocal déjà envoyé ou par écrit. */
+  answerRoundTable: (messageId: string, reply: RoundTableReply) => MessageRequest
+  /** Pourquoi vous ne pouvez pas envoyer de vocal ici ; `null` : vous le pouvez. */
+  voiceRestriction: string | null
+  /** Pourquoi vous ne pouvez pas écrire ici ; `null` : vous le pouvez. */
+  writeRestriction: string | null
 }
 
 const MessageActionsContext = createContext<MessageActionsValue | null>(null)
@@ -49,6 +55,19 @@ export function useOpenViewOnce() {
 export function useReactions() {
   const context = use(MessageActionsContext)
   return context && { currentUserId: context.currentUserId, react: context.react, canReact: context.canReact }
+}
+
+/** De quoi répondre à un tour de table ; `null` hors d'une conversation. */
+export function useRoundTableActions() {
+  const context = use(MessageActionsContext)
+  return (
+    context && {
+      currentUserId: context.currentUserId,
+      answer: context.answerRoundTable,
+      voiceRestriction: context.voiceRestriction,
+      writeRestriction: context.writeRestriction,
+    }
+  )
 }
 
 /**

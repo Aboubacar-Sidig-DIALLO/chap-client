@@ -9,8 +9,11 @@ import type { MessageActions } from "./message-actions"
 
 interface MessageMenuProps {
   actions: MessageActions
-  /** Seul dans le menu (pas de barre de réactions au-dessus, ex. son propre message). */
-  isFirst?: boolean
+  /**
+   * `attachments` : seulement retirer une pièce jointe (à la souris, modifier
+   * et supprimer ont déjà leur bouton à côté de la bulle). Par défaut, tout.
+   */
+  only?: "attachments"
   onEdit: () => void
   /** Demande la suppression (confirmée ensuite). */
   onRemove: () => void
@@ -22,18 +25,32 @@ export function hasMessageActions({ canEdit, removal, removableAttachments }: Me
   return canEdit || removal !== null || removableAttachments.length > 0
 }
 
+/** Supprimer est la seule action permise : un menu serait de trop, la corbeille suffit. */
+export function isOnlyRemoval({ canEdit, removal, removableAttachments }: MessageActions) {
+  return removal !== null && !canEdit && removableAttachments.length === 0
+}
+
+/** « Supprimer », ou « Supprimer pour tous » (modération). */
+export function removalLabel(removal: NonNullable<MessageActions["removal"]>) {
+  return removal === "moderate" ? "Supprimer pour tous" : "Supprimer"
+}
+
 /**
- * Actions sous la barre de réactions : modifier, supprimer, retirer une
- * pièce jointe. Rien ne s'affiche s'il n'y a rien de permis.
+ * Les actions sur un message, dans leur propre carte (jamais mêlées aux
+ * réactions) : modifier, retirer une pièce jointe, supprimer — ou seulement
+ * retirer une pièce jointe (`only`). Rien ne s'affiche s'il n'y a rien de permis.
  */
-export function MessageMenu({ actions, isFirst = false, onEdit, onRemove, onRemoveAttachment }: MessageMenuProps) {
-  const { canEdit, removal, removableAttachments, isChangeable } = actions
-  if (!hasMessageActions(actions)) return null
+export function MessageMenu({ actions, only, onEdit, onRemove, onRemoveAttachment }: MessageMenuProps) {
+  const { removableAttachments, isChangeable } = actions
+  const isAttachmentsOnly = only === "attachments"
+  const canEdit = actions.canEdit && !isAttachmentsOnly
+  const removal = isAttachmentsOnly ? null : actions.removal
+  if (!canEdit && !removal && removableAttachments.length === 0) return null
 
   const images = removableAttachments.filter((item) => isPreviewableImage(item.mimeType))
 
   return (
-    <div className={cn("flex flex-col", !isFirst && "mt-1 border-t pt-1")}>
+    <div className="flex flex-col">
       {canEdit && <MenuAction icon={PencilEdit02Icon} label="Modifier" onClick={onEdit} />}
       {removableAttachments.map((attachment) => (
         <MenuAction
@@ -47,7 +64,7 @@ export function MessageMenu({ actions, isFirst = false, onEdit, onRemove, onRemo
       {removal && (
         <MenuAction
           icon={Delete02Icon}
-          label={removal === "moderate" ? "Supprimer pour tous" : "Supprimer"}
+          label={removalLabel(removal)}
           tone="destructive"
           onClick={onRemove}
         />

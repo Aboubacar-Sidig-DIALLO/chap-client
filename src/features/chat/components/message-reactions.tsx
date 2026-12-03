@@ -1,7 +1,7 @@
 "use client"
 
 import { useRef, useState } from "react"
-import { MoreHorizontalCircle01Icon, SmilePlusIcon } from "@hugeicons/core-free-icons"
+import { MoreHorizontalCircle01Icon, PencilEdit02Icon, SmilePlusIcon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 import { AnimatePresence, motion } from "motion/react"
 import { SlidingNumber } from "@animate-ui/react/primitives/texts/sliding-number"
@@ -12,6 +12,8 @@ import {
   transition,
   useTempoTransition,
 } from "@animate-ui/react/utils/motion"
+import { AnimateIcon } from "@animate-ui/react/icons"
+import { Delete02 } from "@/components/animate-ui/icons/hugeicons/delete-02"
 import { ConfirmDialog } from "@/components/confirm-dialog"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { cn } from "@/lib/utils"
@@ -23,7 +25,7 @@ import { formatMoment } from "../lib/replies"
 import type { ChatMessage } from "../types"
 import { Emoji } from "./emoji"
 import { useReactions, type MessageActions, type MessageRemoval } from "./message-actions"
-import { hasMessageActions, MessageMenu } from "./message-menu"
+import { hasMessageActions, isOnlyRemoval, MessageMenu } from "./message-menu"
 import { ReactionMorePicker } from "./reaction-more-picker"
 
 interface ReactableMessageProps {
@@ -40,30 +42,51 @@ interface ReactableMessageProps {
   children: React.ReactNode
 }
 
-const REMOVAL_CONFIRMATIONS: Record<MessageRemoval, { description: string; confirmLabel: string }> = {
+const REMOVAL_CONFIRMATIONS: Record<
+  MessageRemoval,
+  { description: string; confirmLabel: string; buttonLabel: string }
+> = {
   unsend: {
     description: "Personne ne l'a encore vu : il disparaîtra sans laisser de trace.",
     confirmLabel: "Supprimer",
+    // La corbeille seule ne dit pas tout : jusqu'à quand on peut encore le retirer.
+    buttonLabel: "Supprimer · possible tant que personne ne l'a vu",
   },
   moderate: {
     description: "Il disparaîtra pour tous les membres du groupe ; seule restera la mention « Message supprimé ».",
     confirmLabel: "Supprimer pour tous",
+    buttonLabel: "Supprimer pour tous",
   },
 }
 
-/** Ce que propose le bouton du menu, pour les lecteurs d'écran. */
-function menuLabel(isReactable: boolean, hasActions: boolean) {
-  if (!isReactable) return "Agir sur le message"
-  return hasActions ? "Réagir ou agir sur le message" : "Réagir au message"
+/** Un bouton à côté de la bulle (souris) : discret, il paraît au survol du message. */
+const SIDE_BUTTON_CLASS =
+  "hidden size-8 place-items-center rounded-full text-muted-foreground outline-none pointer-fine:grid opacity-0 transition-opacity group-hover/reactable:opacity-100 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring/50 data-popup-open:opacity-100"
+
+/** Ce qui est ouvert : les réactions, les actions (modifier, supprimer…), ou les deux (appui long). */
+interface OpenPanels {
+  reactions: boolean
+  /**
+   * La carte des actions : toutes (appui long, au doigt), ou seulement retirer
+   * une pièce jointe (« ••• » à la souris, modifier et supprimer ayant leur bouton).
+   */
+  actions: false | "all" | "attachments"
 }
+
+const CLOSED: OpenPanels = { reactions: false, actions: false }
 
 /**
  * Seuls ses destinataires y réagissent : son auteur voit les réactions, sans
- * pouvoir y réagir lui-même (son menu ne garde que ses actions).
+ * pouvoir y réagir lui-même.
  *
- * Rend un message réactif : au survol (souris), un bouton ouvre le menu ; au
- * doigt, un appui long. On y réagit, et selon ses droits on y modifie,
- * supprime ou allège le message. Les réactions s'affichent sous le message.
+ * Rend un message réactif. Réagir et agir sur le message (modifier,
+ * supprimer, retirer une pièce jointe) sont deux choses distinctes, jamais
+ * mêlées. À la souris, chaque geste a son bouton au survol : 😊 pour
+ * réagir, ✏️ pour modifier, 🗑️ pour supprimer (avec confirmation), et
+ * « ••• » seulement pour retirer une pièce jointe parmi d'autres. Au doigt,
+ * l'appui long ouvre deux cartes séparées : les réactions au-dessus du
+ * message, toutes les actions au-dessous.
+ * Les réactions s'affichent sous le message.
  */
 export function ReactableMessage({
   message,
@@ -75,21 +98,46 @@ export function ReactableMessage({
   sideAction,
   children,
 }: ReactableMessageProps) {
-  const [isOpen, setIsOpen] = useState(false)
+  const [open, setOpen] = useState<OpenPanels>(CLOSED)
   const [isConfirmOpen, setIsConfirmOpen] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
   const anchorRef = useRef<HTMLDivElement>(null)
-  const longPress = useLongPress(() => setIsOpen(true))
   // Seuls les destinataires réagissent ; l'auteur n'a, au plus, que ses actions.
   const isReactable = (useReactions()?.canReact ?? true) && canReact(message, currentUserId)
   const hasActions = actions !== null && hasMessageActions(actions)
-  const hasMenu = isReactable || hasActions
+  // Supprimer est la seule action : pas de menu pour un seul choix, la corbeille directement.
+  const isRemovalOnly = actions !== null && isOnlyRemoval(actions)
+  // Au doigt, pas de boutons au survol : l'appui long ouvre tout ce qui est permis.
+  const longPress = useLongPress(() => {
+    if (!isReactable && isRemovalOnly) setIsConfirmOpen(true)
+    else setOpen({ reactions: isReactable, actions: hasActions && "all" })
+  })
   // Celle posée sur tout le message ; celles des moments d'un vocal se gèrent sur son onde.
   const myReaction = findReaction(message.reactions, currentUserId)?.emoji
+  const align = isOwn ? "end" : "start"
+
+  /**
+   * Ouvrir l'un referme l'autre (à la souris, une chose à la fois) ; fermer
+   * l'un ne touche pas à l'autre.
+   */
+  function toggle(panel: keyof OpenPanels, isOpen: boolean) {
+    const opened = panel === "reactions" ? { reactions: true } : { actions: "attachments" as const }
+    setOpen((current) => (isOpen ? { ...CLOSED, ...opened } : { ...current, [panel]: false }))
+  }
+
+  function requestEdit() {
+    setOpen(CLOSED)
+    onEditRequest()
+  }
 
   function react(emoji: ReactionEmoji) {
     onReact(message, emoji)
-    setIsOpen(false)
+    setOpen(CLOSED)
+  }
+
+  function requestRemoval() {
+    setOpen(CLOSED)
+    setIsConfirmOpen(true)
   }
 
   /** Lance l'action ; son échec (ex. message vu entre-temps) s'affiche sous le message. */
@@ -106,64 +154,98 @@ export function ReactableMessage({
           Pas de loupe ni de menu « copier l'image » d'iOS pendant l'appui long. */}
       <div
         ref={anchorRef}
-        {...(hasMenu && longPress)}
+        {...((isReactable || hasActions) && longPress)}
         className="group/reactable relative flex max-w-full flex-col items-start gap-1 [-webkit-touch-callout:none] group-data-[align=end]/message:items-end"
       >
         {children}
-        <Popover open={isOpen} onOpenChange={setIsOpen}>
-          {/* À côté de la bulle (hors d'elle : la carte garde son dessin intact) :
-              l'action propre au message (répondre), toujours là, puis, au survol
-              de la souris, le bouton des réactions. Au doigt, l'appui long ouvre ce menu. */}
-          <div
-            className={cn(
-              "absolute top-1/2 flex -translate-y-1/2 items-center gap-0.5",
-              isOwn ? "right-full mr-1 flex-row-reverse" : "left-full ml-1"
-            )}
-          >
-            {sideAction}
-            {hasMenu && (
+        {/* À côté de la bulle (hors d'elle : la carte garde son dessin intact) : l'action
+            propre au message (répondre), toujours là ; au survol de la souris, réagir,
+            puis, à part, agir sur le message. */}
+        <div
+          className={cn(
+            "absolute top-1/2 flex -translate-y-1/2 items-center gap-0.5",
+            isOwn ? "right-full mr-1 flex-row-reverse" : "left-full ml-1"
+          )}
+        >
+          {sideAction}
+
+          {isReactable && (
+            <Popover open={open.reactions} onOpenChange={(isOpen) => toggle("reactions", isOpen)}>
               <PopoverTrigger
-                aria-label={menuLabel(isReactable, hasActions)}
-                className={cn(
-                  "hidden size-8 place-items-center rounded-full text-muted-foreground outline-none pointer-fine:grid",
-                  "opacity-0 transition-opacity group-hover/reactable:opacity-100 hover:bg-muted hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring/50 data-popup-open:opacity-100"
-                )}
+                aria-label="Réagir au message"
+                title="Réagir"
+                className={cn(SIDE_BUTTON_CLASS, "hover:bg-muted hover:text-foreground")}
               >
-                <HugeiconsIcon
-                  icon={isReactable ? SmilePlusIcon : MoreHorizontalCircle01Icon}
-                  size={18}
-                  strokeWidth={1.8}
-                />
+                <HugeiconsIcon icon={SmilePlusIcon} size={18} strokeWidth={1.8} />
               </PopoverTrigger>
-            )}
-          </div>
-          <PopoverContent
-            anchor={anchorRef}
-            side="top"
-            align={isOwn ? "end" : "start"}
-            className="flex w-auto flex-col rounded-3xl p-1 shadow-lg"
-          >
-            {isReactable && <ReactionBar selected={myReaction} onSelect={react} />}
-            {actions && (
-              <MessageMenu
-                isFirst={!isReactable}
-                actions={actions}
-                onEdit={() => {
-                  setIsOpen(false)
-                  onEditRequest()
-                }}
-                onRemove={() => {
-                  setIsOpen(false)
-                  setIsConfirmOpen(true)
-                }}
-                onRemoveAttachment={(attachment) => {
-                  setIsOpen(false)
-                  perform(() => actions.removeAttachment(attachment))
-                }}
-              />
-            )}
-          </PopoverContent>
-        </Popover>
+              {/* Au-dessus du message : une pastille d'emojis, rien d'autre. */}
+              <PopoverContent anchor={anchorRef} side="top" align={align} className="w-auto rounded-full p-1 shadow-lg">
+                <ReactionBar selected={myReaction} onSelect={react} />
+              </PopoverContent>
+            </Popover>
+          )}
+
+          {/* À la souris, chaque action courante a son bouton : modifier, puis supprimer. */}
+          {actions?.canEdit && (
+            <button
+              type="button"
+              onClick={requestEdit}
+              aria-label="Modifier le message"
+              title="Modifier · possible tant que personne ne l'a vu"
+              className={cn(SIDE_BUTTON_CLASS, "hover:bg-muted hover:text-foreground")}
+            >
+              <HugeiconsIcon icon={PencilEdit02Icon} size={17} strokeWidth={1.8} />
+            </button>
+          )}
+          {actions?.removal && (
+            <AnimateIcon animateOnHover animateOnTap asChild>
+              <button
+                type="button"
+                onClick={requestRemoval}
+                aria-label={REMOVAL_CONFIRMATIONS[actions.removal].buttonLabel}
+                title={REMOVAL_CONFIRMATIONS[actions.removal].buttonLabel}
+                className={cn(SIDE_BUTTON_CLASS, "hover:bg-destructive/10 hover:text-destructive")}
+              >
+                <Delete02 size={17} />
+              </button>
+            </AnimateIcon>
+          )}
+
+          {actions && hasActions && (
+            <Popover open={open.actions !== false} onOpenChange={(isOpen) => toggle("actions", isOpen)}>
+              {/* « ••• » seulement pour retirer une pièce jointe parmi d'autres (une icône
+                  par photo encombrerait) ; sinon, la carte ne s'ouvre qu'à l'appui long. */}
+              {actions.removableAttachments.length > 0 && (
+                <PopoverTrigger
+                  aria-label="Retirer une pièce jointe"
+                  title="Retirer une pièce jointe"
+                  className={cn(SIDE_BUTTON_CLASS, "hover:bg-muted hover:text-foreground")}
+                >
+                  <HugeiconsIcon icon={MoreHorizontalCircle01Icon} size={18} strokeWidth={1.8} />
+                </PopoverTrigger>
+              )}
+              {/* Une carte à part. Ouverte avec les réactions (appui long), elle se place
+                  sous le message : chaque chose à sa place, sans se mêler. */}
+              <PopoverContent
+                anchor={anchorRef}
+                side={open.reactions ? "bottom" : "top"}
+                align={align}
+                className="flex w-auto flex-col rounded-3xl p-1 shadow-lg"
+              >
+                <MessageMenu
+                  actions={actions}
+                  only={open.actions === "attachments" ? "attachments" : undefined}
+                  onEdit={requestEdit}
+                  onRemove={requestRemoval}
+                  onRemoveAttachment={(attachment) => {
+                    setOpen(CLOSED)
+                    perform(() => actions.removeAttachment(attachment))
+                  }}
+                />
+              </PopoverContent>
+            </Popover>
+          )}
+        </div>
       </div>
 
       {actions && confirmation && (

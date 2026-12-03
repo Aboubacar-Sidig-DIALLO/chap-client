@@ -47,6 +47,7 @@ import { ReplyQuote } from "./reply-quote"
 import { UserAvatar } from "./user-avatar"
 import { ViewOnceMessage } from "./view-once-message"
 import { PremiereCard } from "@/features/together/components/premiere-card"
+import { RoundTableCard } from "@/features/round-table/components/round-table-card"
 
 interface ChatMessageGroupProps {
   run: MessageRun
@@ -224,11 +225,17 @@ function MessageItem({
   // Vu entre-temps par un autre : l'édition se referme d'elle-même.
   const showEditor = isEditing && actions?.canEdit === true
 
-  const { viewOnce, premiere, replyTo } = message
+  const { viewOnce, premiere, roundTable, replyTo } = message
   // Une réponse : le message (ou le passage du vocal) cité, au-dessus.
   const quote = replyTo && <ReplyQuote reply={replyTo} isOwn={isOwn} />
   const body = message.deletedBy ? (
     <DeletedMessage deletedBy={message.deletedBy} isOwn={isOwn} currentUserId={currentUserId} />
+  ) : roundTable ? (
+    // Tour de table : la question, et les réponses (scellées tant qu'on n'a pas répondu).
+    <>
+      {quote}
+      <RoundTableCard message={{ ...message, roundTable }} isOwn={isOwn} currentUserId={currentUserId} />
+    </>
   ) : premiere && isSealed(message) ? (
     // À écouter ensemble, pas encore lancé : une carte scellée, jamais le vocal lui-même.
     <>
@@ -320,7 +327,8 @@ function MessageItem({
           onReact={onReact}
           actions={actions}
           onEditRequest={() => setIsEditing(true)}
-          sideAction={<ReplyButton message={message} isOwn={isOwn} />}
+          // Un tour de table ne se cite pas : on y répond seulement par le bouton de sa carte.
+          sideAction={roundTable ? undefined : <ReplyButton message={message} isOwn={isOwn} />}
         >
           {body}
         </ReactableMessage>

@@ -110,10 +110,21 @@ interface ClientToServerEvents extends CallClientEvents, ScheduledClientEvents, 
       important?: boolean
       /** Vocal à écouter ensemble, scellé jusqu'à son lancement (vérifié par le serveur). */
       together?: boolean
+      /** Tour de table, et sa question écrite (vérifié par le serveur : un vocal seul, en groupe). */
+      roundTable?: { question: string | null }
       replyTo?: ReplyRef
       /** Ids des membres mentionnés (vérifiés par le serveur). */
       mentions?: string[]
     },
+    ack: (response: SendMessageAck) => void
+  ) => void
+  /**
+   * Répond à un tour de table (une fois), d'un vocal déjà envoyé ou par
+   * écrit. La réponse renvoie le tour de table tel qu'on le voit désormais :
+   * réponses découvertes.
+   */
+  "round-table:answer": (
+    payload: { messageId: string } & ({ attachmentId: string } | { text: string }),
     ack: (response: SendMessageAck) => void
   ) => void
   /** Ouvre un message à vue unique (une seule fois). */

@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useEffectEvent, useState } from "react"
 import { Cancel01Icon, StopIcon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 import { AnimateIcon } from "@animate-ui/react/icons"
@@ -49,6 +49,8 @@ interface VoiceTakeRecorderProps {
   maxDurationMs?: number
   /** L'invitation à enregistrer (« Enregistrez votre message »). */
   prompt?: string
+  /** Un enregistrement commence ou s'arrête (micro ouvert, avant même d'avoir une prise). */
+  onRecordingChange?: (isRecording: boolean) => void
 }
 
 /**
@@ -64,6 +66,7 @@ export function VoiceTakeRecorder({
   disabled = false,
   maxDurationMs = MAX_VOICE_DURATION_MS,
   prompt = "Enregistrez votre message",
+  onRecordingChange,
 }: VoiceTakeRecorderProps) {
   const [problem, setProblem] = useState<string | null>(null)
   const [isJoining, setIsJoining] = useState(false)
@@ -127,6 +130,10 @@ export function VoiceTakeRecorder({
   }
 
   const isActive = recorder.status !== "idle"
+  const reportRecording = useEffectEvent((isRecording: boolean) => onRecordingChange?.(isRecording))
+  useEffect(() => {
+    reportRecording(isActive)
+  }, [isActive])
   /** La suite d'un vocal repris s'enregistre (ou le rejoint). */
   const isContinuing = take !== null && (isActive || isJoining)
   // Pendant une reprise, l'enregistrement passe devant le vocal, gardé de côté.

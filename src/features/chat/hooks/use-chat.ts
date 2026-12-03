@@ -34,6 +34,7 @@ import type {
   CountdownEvent,
   LiveListener,
   ReadReceipt,
+  RoundTableReply,
   SendOptions,
   SendStatus,
   ServerMessage,
@@ -313,6 +314,7 @@ export function useChat(
           viewOnce: message.viewOnce !== undefined,
           important: message.important,
           together: isSealed(message),
+          ...(message.roundTable && { roundTable: { question: message.roundTable.question } }),
           replyTo: message.replyTo,
           mentions: message.mentions?.map(({ id }) => id),
         },
@@ -449,6 +451,25 @@ export function useChat(
   }
 
   /**
+   * Répond à un tour de table, d'un vocal déjà envoyé ou par écrit. La
+   * réponse du serveur fait foi : le tour de table s'y montre avec les
+   * réponses des autres, désormais découvertes. Renvoie l'erreur, ou `null`.
+   */
+  function answerRoundTable(messageId: string, reply: RoundTableReply): Promise<string | null> {
+    const answer = "text" in reply ? { text: reply.text } : { attachmentId: reply.attachment.id }
+    return new Promise((resolve) =>
+      socket
+        .timeout(ACK_TIMEOUT_MS)
+        .emit("round-table:answer", { messageId, ...answer }, (error, response) => {
+          if (error) return resolve(ACTION_FAILED)
+          if (!response.ok) return resolve(response.error)
+          updateMessage(messageId, toChatMessage(response.message))
+          resolve(null)
+        })
+    )
+  }
+
+  /**
    * Ouvre un message à vue unique reçu : la réponse donne, pour cette fois
    * seulement, de quoi télécharger ses fichiers. Il est aussitôt « ouvert ».
    */
@@ -475,7 +496,15 @@ export function useChat(
   function sendMessage(
     content: string,
     attachments: Attachment[] = [],
-    { id = createId(), viewOnce = false, important = false, together = false, replyTo, mentions = [] }: SendOptions = {}
+    {
+      id = createId(),
+      viewOnce = false,
+      important = false,
+      together = false,
+      roundTable,
+      replyTo,
+      mentions = [],
+    }: SendOptions = {}
   ) {
     const now = Date.now()
     const message: ChatMessage = {
@@ -495,6 +524,8 @@ export function useChat(
       ...(viewOnce && { viewOnce: { items: attachments.map(toViewOnceItem), openedBy: [] } }),
       // À écouter ensemble : scellé d'emblée, même chez soi (le fichier reste ici le temps de l'envoi).
       ...(together && premiereOf(attachments)),
+      // Tour de table : la question part seule, personne n'a encore répondu.
+      ...(roundTable && { roundTable: { question: roundTable.question, answers: [] } }),
       ...(replyTo && { replyTo }),
       ...(important && { important: true as const }),
       // Provisoires, comme le reste : le serveur ne garde que les membres bien mentionnés.
@@ -564,5 +595,6 @@ export function useChat(
     removeAttachment,
     extendVoice,
     openViewOnce,
+    answerRoundTable,
   }
 }

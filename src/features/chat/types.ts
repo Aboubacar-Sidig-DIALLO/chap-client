@@ -104,7 +104,41 @@ export interface ServerMessage {
    * personne ne peut l'écouter, pas même lui (voir `isSealed`).
    */
   premiere?: Premiere
+  /**
+   * Tour de table (groupes) : le vocal est une question posée à tous, et
+   * chacun y répond d'un vocal. On ne découvre les réponses des autres
+   * qu'après avoir répondu soi-même.
+   */
+  roundTable?: RoundTable
 }
+
+/** Le tour de table d'un message : sa question, et les réponses. */
+export interface RoundTable {
+  /** La question écrite (« Ta meilleure nouvelle de la semaine ? ») ; `null` : le vocal suffit. */
+  question: string | null
+  /** Par ordre d'arrivée. */
+  answers: RoundTableAnswer[]
+}
+
+/**
+ * Une réponse, vocale ou écrite : qui, quand, et son genre (pour un vocal,
+ * sa durée et sa forme) — visibles de tous. Son contenu (`voice` ou `text`)
+ * n'arrive qu'une fois qu'on a répondu soi-même.
+ */
+export interface RoundTableAnswer {
+  user: ChatUser
+  /** Date ISO 8601. */
+  answeredAt: string
+  kind: "voice" | "text"
+  /** Vocal : sa durée et sa forme d'onde. */
+  durationMs?: number
+  waveform?: number[]
+  voice?: Attachment
+  text?: string
+}
+
+/** Ce qu'on répond à un tour de table : un vocal déjà envoyé, ou un texte. */
+export type RoundTableReply = { attachment: Attachment } | { text: string }
 
 /** Un vocal à écouter ensemble : ce qu'on en montre avant son lancement. */
 export interface Premiere {
@@ -198,6 +232,8 @@ export interface SendOptions {
   important?: boolean
   /** Vocal à écouter ensemble : scellé jusqu'à ce qu'on le lance pour tous (groupes). */
   together?: boolean
+  /** Tour de table : le vocal est une question posée au groupe ; `question` : sa version écrite. */
+  roundTable?: { question: string | null }
   /** Le message auquel on répond (et, pour un vocal, à quel moment). */
   replyTo?: ReplyRef
   /** Membres mentionnés (« @Nom ») ; le serveur ne garde que ceux encore dans le texte. */

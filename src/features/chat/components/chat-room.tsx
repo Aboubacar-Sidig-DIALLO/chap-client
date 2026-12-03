@@ -13,6 +13,7 @@ import { ScheduledCallBanner } from "@/features/call/components/scheduled-call-b
 import { LiveButton } from "@/features/call/components/live-button"
 import { GroupInfoDialog } from "@/features/social/components/group-info/group-info-dialog"
 import { ScheduleProvider } from "@/features/scheduled/components/schedule-provider"
+import { StartRoundTableButton } from "@/features/round-table/components/start-round-table"
 import { TalkieProvider } from "@/features/talkie/components/talkie-provider"
 import { TogetherProvider } from "@/features/together/components/together-provider"
 import { TogetherStage } from "@/features/together/components/together-stage"
@@ -94,6 +95,7 @@ export function ChatRoom({
     removeAttachment,
     extendVoice,
     openViewOnce,
+    answerRoundTable,
   } = useChat(currentUser, conversation, { onUnauthorized: onSessionExpired })
   const attachments = useAttachmentDrafts()
   const router = useRouter()
@@ -240,6 +242,19 @@ export function ChatRoom({
                     connectionStatus={connectionStatus}
                     actions={
                       <>
+                        {/* En groupe : poser une question vocale à tous (tour de table). */}
+                        {conversation.type === "group" && (
+                          <StartRoundTableButton
+                            voiceRestriction={restrictions.voice}
+                            writeRestriction={restrictions.write}
+                            disabled={connectionStatus !== "connected"}
+                            onStart={(question) =>
+                              "text" in question
+                                ? sendMessage("", [], { roundTable: { question: question.text } })
+                                : sendMessage("", [question.attachment], { roundTable: { question: null } })
+                            }
+                          />
+                        )}
                         <LiveButton
                           disabled={connectionStatus !== "connected"}
                           restriction={restrictionNotice(rights, "call")}
@@ -292,6 +307,9 @@ export function ChatRoom({
                         openViewOnce,
                         react: toggleReaction,
                         canReact: !isCutOff(rights),
+                        answerRoundTable,
+                        voiceRestriction: restrictions.voice,
+                        writeRestriction: restrictions.write,
                       }}
                     >
                       <MessageList
