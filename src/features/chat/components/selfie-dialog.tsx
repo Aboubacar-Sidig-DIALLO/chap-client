@@ -3,9 +3,7 @@
 import { useEffect, useRef, useState } from "react"
 import { Dialog } from "@animate-ui/react/primitives/base-ui/dialog"
 import { AnimateIcon } from "@animate-ui/react/icons"
-import { Camera } from "@/components/animate-ui/icons/hugeicons/camera"
 import { Cancel01 } from "@/components/animate-ui/icons/hugeicons/cancel-01"
-import { buttonVariants } from "@/components/ui/button"
 import { uploadAttachment } from "../lib/attachments"
 import { readImageMetadata } from "../lib/image-metadata"
 import type { FacingMode } from "../lib/camera"
@@ -15,35 +13,21 @@ import { SelfieCapture } from "./selfie-capture"
 import { SelfieReview, type UploadState } from "./selfie-review"
 
 interface SelfieDialogProps {
+  open: boolean
+  onOpenChange: (open: boolean) => void
   onSend: SendHandler
-  disabled?: boolean
-  /** Classes du bouton déclencheur. */
-  className?: string
 }
 
-/** Bouton « selfie » du compositeur et fenêtre de prise de vue associée. */
-export function SelfieDialog({ onSend, disabled, className }: SelfieDialogProps) {
-  const [open, setOpen] = useState(false)
-
+/** Fenêtre de prise de vue d'un selfie, ouverte depuis les outils du compositeur. */
+export function SelfieDialog({ open, onOpenChange, onSend }: SelfieDialogProps) {
   return (
-    <Dialog.Root open={open} onOpenChange={setOpen}>
-      {/* Au survol (ou au toucher), l'appareil photo se déclenche avec un flash. */}
-      <AnimateIcon animateOnHover="flash" animateOnTap="flash" asChild>
-        <Dialog.Trigger
-          disabled={disabled}
-          aria-label="Prendre un selfie"
-          className={buttonVariants({ variant: "ghost", size: "icon", className })}
-        >
-          <Camera size={18} />
-        </Dialog.Trigger>
-      </AnimateIcon>
-
+    <Dialog.Root open={open} onOpenChange={(next) => onOpenChange(next)}>
       <Dialog.Portal>
         <Dialog.Backdrop className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm" />
         {/* Plein écran sur mobile, format portrait centré sur grand écran. */}
         <Dialog.Popup className="fixed inset-0 z-50 overflow-hidden bg-black text-white shadow-2xl outline-none sm:inset-auto sm:top-1/2 sm:left-1/2 sm:aspect-3/4 sm:h-[min(85dvh,760px)] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-3xl">
           {/* Monté uniquement à l'ouverture : la caméra s'éteint et tout est réinitialisé à la fermeture. */}
-          <SelfieSession onSend={onSend} onDone={() => setOpen(false)} />
+          <SelfieSession onSend={onSend} onDone={() => onOpenChange(false)} />
         </Dialog.Popup>
       </Dialog.Portal>
     </Dialog.Root>

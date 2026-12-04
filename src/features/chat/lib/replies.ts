@@ -1,7 +1,7 @@
 import { isSealed, type Attachment, type ChatMessage, type VoiceMetadata } from "../types"
 import { isPreviewableImage } from "./attachments"
 import { formatDuration } from "./format"
-import { summarizeViewOnce } from "./view-once"
+import { describeViewOnce } from "./view-once"
 
 /**
  * Réponses et moments d'un vocal : on répond à un message, ou à un passage
@@ -47,7 +47,7 @@ export function describeQuote(message: ChatMessage | undefined): QuotePreview {
 
   const { content, attachments, viewOnce, premiere } = message
   if (viewOnce) {
-    return { kind: "view-once", text: `${summarizeViewOnce(viewOnce.items).title} · vue unique` }
+    return { kind: "view-once", text: describeViewOnce(viewOnce.items) }
   }
   if (premiere && isSealed(message)) {
     return {

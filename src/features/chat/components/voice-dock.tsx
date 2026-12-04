@@ -114,15 +114,14 @@ interface VoiceDockProps {
   onRecordingChange?: (isRecording: boolean) => void
   /** Passe au clavier (message écrit) ; absent si l'écrit est interdit. */
   onOpenKeyboard?: () => void
-  /** Boutons secondaires à gauche au repos (pièce jointe, selfie). */
-  leading: React.ReactNode
+  /** À gauche de l'orbe au repos : joindre (fichiers, appareil photo). */
+  leading?: React.ReactNode
   /**
-   * Options du prochain vocal, à gauche puis à droite au repos (vue unique ;
-   * écoute ensemble, important, heure d'envoi). Verrouillées tant que
-   * maintenir l'orbe complète le vocal précédent : elles ne s'y appliqueraient pas.
+   * À droite de l'orbe au repos, avant le clavier : les options du prochain
+   * envoi. `areOptionsLocked` : maintenir l'orbe complète le vocal précédent,
+   * les options ne s'y appliqueraient pas.
    */
-  leadingOptions?: React.ReactNode
-  trailingOptions?: React.ReactNode
+  trailing?: (state: { areOptionsLocked: boolean }) => React.ReactNode
   /**
    * Le prochain vocal sera à écoute unique : il ne part pas en direct (on
    * l'entendrait sans l'ouvrir) et l'orbe porte le symbole de la vue unique.
@@ -178,8 +177,7 @@ export function VoiceDock({
   onRecordingChange,
   onOpenKeyboard,
   leading,
-  leadingOptions,
-  trailingOptions,
+  trailing,
   isViewOnce = false,
   isScheduled = false,
   isImportant = false,
@@ -732,10 +730,7 @@ export function VoiceDock({
         <div className="grid grid-cols-[1fr_auto_1fr] items-end gap-2">
           <DockSide side="left" view={view}>
             {view === "idle" && (
-              <div className="flex items-center gap-0.5">
-                {leading}
-                <VoiceOptions isLocked={lastVoice !== null}>{leadingOptions}</VoiceOptions>
-              </div>
+              <div className="flex items-center gap-1">{leading}</div>
             )}
             {/* Mode simplifié : le chronomètre est sur l'orbe. */}
             {view === "hold" && !isSimple && <RecordingTimer elapsedMs={recorder.elapsedMs} isLive={isLive} />}
@@ -822,8 +817,8 @@ export function VoiceDock({
 
           <DockSide side="right" view={view}>
             {view === "idle" && (
-              <div className="flex items-center gap-0.5">
-                <VoiceOptions isLocked={lastVoice !== null}>{trailingOptions}</VoiceOptions>
+              <div className="flex items-center gap-1">
+                {trailing?.({ areOptionsLocked: lastVoice !== null })}
                 {onOpenKeyboard && (
                   <DockAction
                     isSimple={isSimple}
@@ -832,7 +827,8 @@ export function VoiceDock({
                     variant="ghost"
                     disabled={disabled}
                     onClick={onOpenKeyboard}
-                    className="text-muted-foreground"
+                    // Même pastille que les autres boutons du dock.
+                    className={isSimple ? "text-muted-foreground" : "bg-muted text-foreground hover:bg-muted/70"}
                   >
                     <HugeiconsIcon icon={KeyboardIcon} size={18} strokeWidth={2} />
                   </DockAction>
@@ -1244,28 +1240,6 @@ function LockRail({ progress }: { progress: MotionValue<number> }) {
   )
 }
 
-/**
- * Les options du prochain vocal (vue unique, écoute ensemble, important,
- * heure d'envoi). Juste après un envoi, maintenir l'orbe complète ce vocal :
- * aucune option ne s'y appliquerait, elles attendent donc la fin de la
- * fenêtre. Un `fieldset` désactivé les verrouille toutes d'un coup — clic,
- * clavier et lecteur d'écran — sans que chacune ait à le savoir.
- */
-function VoiceOptions({ isLocked, children }: { isLocked: boolean; children: React.ReactNode }) {
-  if (!children) return null
-  return (
-    <fieldset
-      disabled={isLocked}
-      aria-label="Options du prochain vocal"
-      // Survol d'un bouton verrouillé : la raison, en bulle.
-      title={isLocked ? "Disponible dans quelques secondes : l'orbe complète votre vocal" : undefined}
-      className="flex min-w-0 items-center gap-0.5"
-    >
-      {children}
-    </fieldset>
-  )
-}
-
 /** Un côté du dock : son contenu change sur place avec l'état (fondu et léger flou). */
 function DockSide({
   side,
@@ -1316,7 +1290,15 @@ type DockActionProps = React.ComponentProps<typeof Button> & {
 function DockAction({ isSimple, label, text, variant = "default", className, children, ...props }: DockActionProps) {
   if (!isSimple) {
     return (
-      <Button type="button" variant={variant} size="icon" aria-label={label} className={cn("size-10", className)} {...props}>
+      <Button
+        type="button"
+        variant={variant}
+        size="icon"
+        aria-label={label}
+        // Cibles de 44 px au doigt, comme le « + » et l'orbe.
+        className={cn("size-11 sm:size-10", className)}
+        {...props}
+      >
         {children}
       </Button>
     )

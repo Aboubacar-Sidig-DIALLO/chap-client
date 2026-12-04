@@ -22,7 +22,6 @@ import {
   loadViewOnceFiles,
   releaseViewOnceFiles,
   summarizeViewOnce,
-  viewOnceModeLabel,
   type OpenedFile,
 } from "../lib/view-once"
 import type { ChatMessage, ViewOnce, ViewOnceKind } from "../types"
@@ -67,7 +66,7 @@ interface ViewOnceMessageProps {
 export function ViewOnceMessage({ message, isOwn, currentUserId }: ViewOnceMessageProps) {
   const { viewOnce } = message
   const summary = summarizeViewOnce(viewOnce.items)
-  const modeLabel = viewOnceModeLabel(summary.kind)
+  const { modeLabel } = summary
   const openViewOnce = useOpenViewOnce()
   /** Un texte ouvert ici, encore lisible tant qu'on n'a pas quitté la conversation. */
   const revealedText = useRevealedText(message.id)

@@ -57,7 +57,7 @@ export function LiveButton({ disabled, restriction = null }: LiveButtonProps) {
           size="icon"
           disabled
           aria-label={`${label} : ${restriction}`}
-          className="size-10 text-muted-foreground sm:size-9"
+          className="size-11 rounded-full text-muted-foreground sm:size-9"
         >
           <HugeiconsIcon icon={HeadsetIcon} size={20} strokeWidth={1.8} />
         </Button>
@@ -76,7 +76,7 @@ export function LiveButton({ disabled, restriction = null }: LiveButtonProps) {
       className={
         isSimple
           ? "h-11 gap-2 rounded-full border-voice/40 pr-4 pl-3 text-base text-voice hover:text-voice"
-          : "size-10 text-muted-foreground sm:size-9"
+          : "size-11 rounded-full text-muted-foreground sm:size-9"
       }
     >
       <HugeiconsIcon icon={HeadsetIcon} size={20} strokeWidth={1.8} />

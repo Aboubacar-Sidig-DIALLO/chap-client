@@ -1,10 +1,9 @@
 "use client"
 
 import { useEffect, useEffectEvent, useRef, useState } from "react"
-import { LockIcon } from "@hugeicons/core-free-icons"
+import { AlertCircleIcon, LockIcon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 import { AnimatePresence, LayoutGroup, motion } from "motion/react"
-import { AnimateIcon } from "@animate-ui/react/icons"
 import { ScrollFade } from "@animate-ui/react/primitives/effects/scroll-fade"
 import {
   blur,
@@ -14,20 +13,20 @@ import {
   transition,
   useTempoTransition,
 } from "@animate-ui/react/utils/motion"
+import { AnimateIcon } from "@animate-ui/react/icons"
 import { ArrowUp02 } from "@/components/animate-ui/icons/hugeicons/arrow-up-02"
 import { Attachment01 } from "@/components/animate-ui/icons/hugeicons/attachment-01"
+import { Camera } from "@/components/animate-ui/icons/hugeicons/camera"
 import { Clock01 } from "@/components/animate-ui/icons/hugeicons/clock-01"
 import { Mic } from "@/components/animate-ui/icons/hugeicons/mic"
 import { Button } from "@/components/ui/button"
 import { Spinner } from "@/components/ui/spinner"
 import { Textarea } from "@/components/ui/textarea"
-import { ScheduleButton } from "@/features/scheduled/components/schedule-button"
 import { useReviewBeforeSend } from "@/features/profile/hooks/use-review-before-send"
 import { useSchedule } from "@/features/scheduled/components/schedule-provider"
 import { ScheduleStack } from "@/features/scheduled/components/schedule-stack"
 import { useSimpleMode } from "@/features/simple-mode/hooks/use-simple-mode"
 import { TogetherIcon } from "@/features/together/components/together-icon"
-import { TogetherToggle } from "@/features/together/components/together-toggle"
 import { useTogether } from "@/features/together/components/together-provider"
 import { cn } from "@/lib/utils"
 import type { AttachmentDrafts } from "../hooks/use-attachment-drafts"
@@ -37,19 +36,31 @@ import { useMentionAutocomplete, useMentionMembers } from "../hooks/use-mention-
 import { COMPOSER_LAYOUT_IDS } from "../lib/composer-layout"
 import { mentionedMembers } from "../lib/mentions"
 import { insertAtCursor } from "../lib/text-insert"
+import { VIEW_ONCE_MODES, viewOnceKindOfFile, viewOnceModeOf, type ViewOnceMode } from "../lib/view-once"
 import type { Attachment, SendOptions } from "../types"
 import { AttachmentDraftList } from "./attachment-draft-list"
+import { ComposerOptions } from "./composer-options"
 import { EmojiPickerButton } from "./emoji-picker-button"
 import { useReply } from "./reply-provider"
 import { ReplyDraftBar } from "./reply-quote"
+import { ArmedSendOptions, type SendOption } from "./send-options"
 import { SelfieDialog } from "./selfie-dialog"
-import { ImportantToggle } from "./important-flag"
 import { MentionSuggestions } from "./mention-suggestions"
-import { ViewOnceIcon, ViewOnceToggle } from "./view-once-icon"
+import { ViewOnceIcon } from "./view-once-icon"
 import { VoiceDock } from "./voice-dock"
 
 /** Cibles tactiles de 40 px sur mobile, plus compactes à la souris. */
 const ICON_BUTTON_CLASS = "size-10 sm:size-9"
+
+/**
+ * Boutons secondaires : à côté de l'orbe, des pastilles de 44 px (comme le
+ * clavier) ; dans le champ de saisie, discrets.
+ */
+function buttonClass(from: ComposerView) {
+  return from === "voice"
+    ? "size-11 rounded-full bg-muted text-foreground hover:bg-muted/70 sm:size-10"
+    : cn(ICON_BUTTON_CLASS, "rounded-full text-muted-foreground hover:bg-muted hover:text-foreground")
+}
 
 /** Le mode affiché : l'orbe vocal ou la saisie au clavier. */
 type ComposerView = "voice" | "text"
@@ -117,8 +128,9 @@ export function ChatComposer({
   const [sentCount, setSentCount] = useState(0)
   const [isKeyboardOpen, setIsKeyboardOpen] = useState(false)
   const [isEmojiPickerOpen, setIsEmojiPickerOpen] = useState(false)
-  /** Panneau d'heure d'envoi ouvert, et depuis quel mode (saisie ou orbe) : on y revient à la fermeture. */
-  const [schedulePickerFrom, setSchedulePickerFrom] = useState<ComposerView | null>(null)
+  /** Options d'envoi ouvertes, et depuis quel mode (saisie ou orbe) : on y revient à la fermeture. */
+  const [optionsOpenFrom, setOptionsOpenFrom] = useState<ComposerView | null>(null)
+  const [isSelfieOpen, setIsSelfieOpen] = useState(false)
   /** Vue unique armée : le prochain vocal, photo, vidéo ou fichier ne s'ouvrira qu'une fois. */
   const [isViewOnce, setIsViewOnce] = useState(false)
   /** Le prochain vocal est marqué important (désarmé une fois parti). */
@@ -172,13 +184,16 @@ export function ChatComposer({
     !schedule.isScheduling
   const hasBanner =
     replyDraft !== null ||
+    isViewOnce ||
+    isImportant ||
+    isTogether ||
     schedule.armedAt !== null ||
     schedule.messages.length > 0 ||
     schedule.failure !== null
   const canWrite = restrictions.write === null
   const canSendVoice = restrictions.voice === null
   // Le texte prend la place de la voix tant qu'il y a quelque chose en cours d'écriture
-  // (les panneaux d'emojis et d'heure d'envoi prennent le focus hors du champ : ouverts depuis la saisie,
+  // (le panneau d'emojis et les options prennent le focus hors du champ : ouverts depuis la saisie,
   // ils gardent le mode texte). Une seule des deux permise : elle seule s'affiche.
   const view: ComposerView = !canSendVoice
     ? "text"
@@ -186,7 +201,7 @@ export function ChatComposer({
       ? "voice"
       : isKeyboardOpen ||
           isEmojiPickerOpen ||
-          schedulePickerFrom === "text" ||
+          optionsOpenFrom === "text" ||
           value.length > 0 ||
           attachments.drafts.length > 0
         ? "text"
@@ -209,10 +224,78 @@ export function ChatComposer({
     if (!open) setIsKeyboardOpen(true)
   }
 
-  function handleSchedulePickerOpenChange(from: ComposerView, open: boolean) {
-    setSchedulePickerFrom(open ? from : null)
+  function handleOptionsOpenChange(from: ComposerView, open: boolean) {
+    setOptionsOpenFrom(open ? from : null)
     if (!open && from === "text") setIsKeyboardOpen(true)
   }
+
+  /**
+   * La vue unique porte le nom de ce qu'elle limiterait au prochain envoi :
+   * l'orbe enverra un vocal (écoute) ; au clavier, les fichiers joints
+   * (vue, ouverture), sinon le texte (lecture). Le nom suit en direct.
+   */
+  const viewOnceMode: ViewOnceMode =
+    view === "voice"
+      ? "listen"
+      : attachments.drafts.length > 0
+        ? viewOnceModeOf(attachments.drafts.map((draft) => viewOnceKindOfFile(draft.file)))
+        : "read"
+  const viewOnceCopy = VIEW_ONCE_MODES[viewOnceMode]
+
+  /**
+   * Les options du prochain envoi, présentées par le bouton d'options et, une
+   * fois armées, en pastilles au-dessus de la saisie. Vue unique et
+   * « important » s'excluent, comme vue unique et « écouter ensemble » ; un
+   * vocal à écouter ensemble ne part pas programmé.
+   */
+  const sendOptions: SendOption[] = isSimple
+    ? []
+    : [
+        {
+          id: "view-once",
+          label: viewOnceCopy.label,
+          description: viewOnceCopy.hint,
+          icon: <ViewOnceIcon size={18} />,
+          tone: "read",
+          pressed: isViewOnce,
+          onPressedChange: (pressed) => {
+            setIsViewOnce(pressed)
+            if (!pressed) return
+            setIsImportant(false)
+            setIsTogether(false)
+          },
+        },
+        {
+          id: "important",
+          label: "Important",
+          description: "Mis en avant pour tous",
+          icon: <HugeiconsIcon icon={AlertCircleIcon} size={18} strokeWidth={2} />,
+          tone: "priority",
+          pressed: isImportant,
+          onPressedChange: (pressed) => {
+            setIsImportant(pressed)
+            if (pressed) setIsViewOnce(false)
+          },
+        },
+        ...(canChooseTogether
+          ? [
+              {
+                id: "together",
+                label: "Écouter ensemble",
+                description: "Votre vocal attendra que vous le lanciez pour tous",
+                icon: <TogetherIcon size={18} />,
+                tone: "voice",
+                pressed: isTogether,
+                onPressedChange: (pressed: boolean) => {
+                  setIsTogether(pressed)
+                  if (!pressed) return
+                  setIsViewOnce(false)
+                  if (schedule.armedAt) schedule.disarm()
+                },
+              } satisfies SendOption,
+            ]
+          : []),
+      ]
 
   // Nouvelle réponse préparée : à la souris et au clavier, on l'écrit aussitôt.
   // Au doigt, la voix reste au premier plan : on maintient l'orbe pour répondre.
@@ -334,87 +417,67 @@ export function ChatComposer({
   // Ni écrit ni vocal : à la place de la saisie, la raison.
   if (!canWrite && !canSendVoice) return <RestrictedComposer notice={restrictions.write} action={restrictedAction} />
 
-  // Fichiers et selfie comptent comme de l'écrit. Présents dans les deux modes,
-  // ils glissent d'une place à l'autre (même `layoutId`).
-  const attachButtons = canWrite && !isSimple && (
-    <motion.div layoutId={COMPOSER_LAYOUT_IDS.attachments} transition={morph} className="flex items-center gap-0.5 sm:gap-1">
-      <AnimateIcon animateOnHover animateOnTap asChild>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          disabled={disabled || !attachments.canAddMore}
-          aria-label="Joindre des fichiers"
-          onClick={() => fileInputRef.current?.click()}
-          className={cn(ICON_BUTTON_CLASS, "text-muted-foreground")}
-        >
-          <Attachment01 size={18} />
-        </Button>
-      </AnimateIcon>
-      <SelfieDialog
-        onSend={send}
-        disabled={disabled}
-        className={cn(ICON_BUTTON_CLASS, "text-muted-foreground")}
-      />
-    </motion.div>
-  )
+  /**
+   * Joindre un fichier ou prendre une photo : toujours en vue, d'un seul geste.
+   * Présents dans les deux modes, ils glissent d'une place à l'autre (même
+   * `layoutId`). Ils comptent comme de l'écrit ; absents du mode simplifié.
+   */
+  function attachButtons(from: ComposerView) {
+    if (!canWrite || isSimple) return null
+    const className = buttonClass(from)
+    return (
+      <motion.div layoutId={COMPOSER_LAYOUT_IDS.attachments} transition={morph} className="flex shrink-0 items-center gap-1">
+        <AnimateIcon animateOnHover animateOnTap asChild>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            disabled={disabled || !attachments.canAddMore}
+            aria-label="Joindre des fichiers"
+            title="Joindre des fichiers"
+            onClick={() => fileInputRef.current?.click()}
+            className={className}
+          >
+            <Attachment01 size={18} />
+          </Button>
+        </AnimateIcon>
+        {/* Au survol (ou au toucher), l'appareil photo se déclenche avec un flash. */}
+        <AnimateIcon animateOnHover="flash" animateOnTap="flash" asChild>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            disabled={disabled}
+            aria-label="Prendre une photo"
+            title="Prendre une photo"
+            onClick={() => setIsSelfieOpen(true)}
+            className={className}
+          >
+            <Camera size={18} />
+          </Button>
+        </AnimateIcon>
+      </motion.div>
+    )
+  }
 
-  // Vaut pour un texte, un vocal comme pour des fichiers : toujours là, dans les deux modes.
-  // Vue unique et « important » s'excluent : armer l'un désarme l'autre.
-  const viewOnceToggle = !isSimple && (
-    <ViewOnceToggle
-      pressed={isViewOnce}
-      onPressedChange={(pressed) => {
-        setIsViewOnce(pressed)
-        if (pressed) {
-          setIsImportant(false)
-          setIsTogether(false)
-        }
-      }}
-      disabled={disabled}
-      className={ICON_BUTTON_CLASS}
-    />
-  )
-
-  // Un texte ou un vocal : présent dans les deux modes, toujours au même endroit (avant l'horloge).
-  const importantToggle = !isSimple && (
-    <ImportantToggle
-      pressed={isImportant}
-      onPressedChange={(pressed) => {
-        setIsImportant(pressed)
-        if (pressed) setIsViewOnce(false)
-      }}
-      disabled={disabled}
-      className={ICON_BUTTON_CLASS}
-    />
-  )
-
-  // Le prochain vocal attendra votre signal pour être écouté par tous à la fois (ni vue unique, ni programmé).
-  const togetherToggle = canChooseTogether && (
-    <TogetherToggle
-      pressed={isTogether}
-      onPressedChange={(pressed) => {
-        setIsTogether(pressed)
-        if (!pressed) return
-        setIsViewOnce(false)
-        if (schedule.armedAt) schedule.disarm()
-      }}
-      disabled={disabled}
-      className={ICON_BUTTON_CLASS}
-    />
-  )
-
-  /** L'heure d'envoi, ouverte depuis l'orbe ou depuis la saisie (on y revient à la fermeture). */
-  function scheduleButton(from: ComposerView) {
+  /**
+   * Les options du prochain envoi, ouvertes depuis l'orbe ou depuis la saisie :
+   * on y revient à la fermeture. Absentes du mode simplifié.
+   */
+  function optionsButton(from: ComposerView, areOptionsLocked = false) {
     if (isSimple) return null
     return (
-      <ScheduleButton
-        open={schedulePickerFrom === from}
-        onOpenChange={(open) => handleSchedulePickerOpenChange(from, open)}
-        finalFocus={from === "text" ? textareaRef : undefined}
-        disabled={disabled}
-        className={ICON_BUTTON_CLASS}
-      />
+      <motion.div layoutId={COMPOSER_LAYOUT_IDS.options} transition={morph} className="shrink-0 rounded-full">
+        <ComposerOptions
+          open={optionsOpenFrom === from}
+          onOpenChange={(open) => handleOptionsOpenChange(from, open)}
+          finalFocus={from === "text" ? textareaRef : undefined}
+          options={sendOptions}
+          areOptionsLocked={areOptionsLocked}
+          disabled={disabled}
+          className={buttonClass(from)}
+        />
+      </motion.div>
     )
   }
 
@@ -443,6 +506,7 @@ export function ChatComposer({
           event.target.value = ""
         }}
       />
+      {canWrite && !isSimple && <SelfieDialog open={isSelfieOpen} onOpenChange={setIsSelfieOpen} onSend={send} />}
 
       <ReducedMotionConfig>
         {/* En mode texte, la barre devient pleine et bordée : en fondu, sans saut. */}
@@ -459,6 +523,8 @@ export function ChatComposer({
           <div ref={contentRef} className="relative">
             {/* Envoi programmé : messages en attente, et heure choisie pour le prochain envoi. */}
             <ScheduleStack />
+            {/* Options armées (vue unique, important, ensemble) : visibles, et retirées d'un geste. */}
+            <ArmedSendOptions options={sendOptions} />
             {/* La réponse en préparation, au-dessus de la saisie comme de l'orbe :
                 on y répond en écrivant ou en parlant. La hauteur suit (ci-dessus). */}
             <AnimatePresence initial={false}>
@@ -496,15 +562,8 @@ export function ChatComposer({
                       onRecordingChange={onRecordingChange}
                       onOpenKeyboard={canWrite ? () => setIsKeyboardOpen(true) : undefined}
                       isSimple={isSimple}
-                      leading={attachButtons}
-                      leadingOptions={viewOnceToggle}
-                      trailingOptions={
-                        <>
-                          {togetherToggle}
-                          {importantToggle}
-                          {scheduleButton("voice")}
-                        </>
-                      }
+                      leading={attachButtons("voice")}
+                      trailing={({ areOptionsLocked }) => optionsButton("voice", areOptionsLocked)}
                       isViewOnce={isViewOnce}
                       isImportant={isImportant}
                       isTogether={isTogether}
@@ -535,17 +594,9 @@ export function ChatComposer({
                       onRetry={attachments.retryDraft}
                     />
 
+                    {/* Joindre et photo à gauche, le champ, puis options (emoji) et envoi à droite. */}
                     <div className="flex items-end gap-0.5 p-1 sm:gap-1 sm:p-1.5">
-                      {attachButtons}
-                      {viewOnceToggle}
-                      <EmojiPickerButton
-                        open={isEmojiPickerOpen}
-                        onOpenChange={handleEmojiPickerOpenChange}
-                        onSelect={insertEmoji}
-                        finalFocus={textareaRef}
-                        disabled={disabled}
-                        className={ICON_BUTTON_CLASS}
-                      />
+                      {attachButtons("text")}
 
                       {/* Long message : les bords du champ s'estompent au lieu d'une barre de défilement. */}
                       <ScrollFade asChild size={16} shrink={0} blur={0}>
@@ -562,7 +613,7 @@ export function ChatComposer({
                               : isImportant
                                 ? "Message important"
                                 : isViewOnce
-                                  ? "Message à vue unique"
+                                  ? "Message à lecture unique"
                                   : "Message"
                           }
                           enterKeyHint={isTouchDevice ? "enter" : "send"}
@@ -587,8 +638,18 @@ export function ChatComposer({
                         />
                       </ScrollFade>
 
-                      {importantToggle}
-                      {scheduleButton("text")}
+                      {optionsButton("text")}
+                      {/* Au doigt, le clavier du téléphone a déjà ses emojis : place au champ. */}
+                      {!isTouchDevice && (
+                        <EmojiPickerButton
+                          open={isEmojiPickerOpen}
+                          onOpenChange={handleEmojiPickerOpenChange}
+                          onSelect={insertEmoji}
+                          finalFocus={textareaRef}
+                          disabled={disabled}
+                          className={ICON_BUTTON_CLASS}
+                        />
+                      )}
                       <SendButton
                         hasContent={hasContent}
                         canSend={canSend}
@@ -612,8 +673,6 @@ export function ChatComposer({
         view={view}
         showShortcuts={!isSimple}
         canMention={mentionMembers.length > 0}
-        isViewOnce={isViewOnce}
-        isTogether={isTogether && view === "voice"}
         hasFailures={attachments.hasFailures}
         notice={restrictions.write ?? restrictions.voice}
       />
@@ -710,8 +769,6 @@ function ComposerHint({
   view,
   showShortcuts,
   canMention,
-  isViewOnce,
-  isTogether,
   hasFailures,
   notice,
 }: {
@@ -720,10 +777,6 @@ function ComposerHint({
   showShortcuts: boolean
   /** En groupe : on rappelle qu'« @ » mentionne un membre. */
   canMention: boolean
-  /** Vue unique armée : on rappelle ce qu'elle fera. */
-  isViewOnce: boolean
-  /** Écoute ensemble armée : on rappelle que le vocal attendra votre signal. */
-  isTogether: boolean
   hasFailures: boolean
   /** Ce que vous ne pouvez pas envoyer ici, et pourquoi. */
   notice: string | null
@@ -731,7 +784,8 @@ function ComposerHint({
   const swap = useTempoTransition(transition.swap)
   const kbd = "font-sans font-medium"
 
-  // Une seule consigne à la fois, choisie par ordre d'importance.
+  // Une seule consigne à la fois, choisie par ordre d'importance. Les options armées
+  // (vue unique, écouter ensemble…) ont leurs pastilles au-dessus de la saisie.
   const hint = hasFailures
     ? {
         key: "failures",
@@ -739,31 +793,7 @@ function ComposerHint({
         className: "text-xs text-destructive sm:text-[11px]",
         content: "Réessayez ou retirez les fichiers en échec pour envoyer le message.",
       }
-    : isViewOnce
-      ? {
-          key: "view-once",
-          role: "status",
-          className: "flex items-center justify-center gap-1.5 text-xs text-read sm:text-[11px]",
-          content: (
-            <>
-              <ViewOnceIcon size={12} />
-              Vue unique · votre prochain envoi ne pourra être ouvert qu&apos;une fois
-            </>
-          ),
-        }
-      : isTogether
-        ? {
-            key: "together",
-            role: "status",
-            className: "flex items-center justify-center gap-1.5 text-xs text-voice sm:text-[11px]",
-            content: (
-              <>
-                <TogetherIcon size={12} className="shrink-0" />
-                Écoute ensemble · votre vocal attendra que vous le lanciez pour tous
-              </>
-            ),
-          }
-      : notice
+    : notice
       ? {
           key: "notice",
           role: "status",

@@ -2,7 +2,6 @@
 
 import { Calendar03Icon, Clock01Icon, Moon02Icon, SunriseIcon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react"
-import { PopoverTitle } from "@/components/ui/popover"
 import { useNow } from "@/features/social/hooks/use-now"
 import { cn } from "@/lib/utils"
 import { formatScheduledAt, scheduleSuggestions, type SuggestionId } from "../lib/schedule-time"
@@ -17,7 +16,7 @@ export const SUGGESTION_ICONS: Record<SuggestionId, IconSvgElement> = {
 }
 
 const ROW_CLASS =
-  "press flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-sm outline-none transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:ring-2 focus-visible:ring-ring/50"
+  "press flex min-h-11 w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-sm outline-none transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:ring-2 focus-visible:ring-ring/50"
 
 interface SchedulePickerProps {
   armedAt: Date | null
@@ -28,7 +27,8 @@ interface SchedulePickerProps {
 /**
  * Composant: SchedulePicker
  * Rôle: le contenu du choix de l'heure d'envoi — des créneaux en un geste,
- * une date précise, et de quoi revenir à l'envoi immédiat.
+ * une date précise, et de quoi revenir à l'envoi immédiat. Le titre et
+ * l'explication sont ceux de la feuille qui l'accueille.
  */
 export function SchedulePicker({ armedAt, onPick, onDisarm }: SchedulePickerProps) {
   const now = useNow()
@@ -36,12 +36,6 @@ export function SchedulePicker({ armedAt, onPick, onDisarm }: SchedulePickerProp
 
   return (
     <div className="flex flex-col">
-      <header className="flex flex-col gap-1 px-3 pt-3 pb-2">
-        <PopoverTitle className="text-sm font-semibold text-foreground">Programmer l&apos;envoi</PopoverTitle>
-        <p className="text-xs text-pretty text-muted-foreground">
-          Le prochain message partira tout seul à l&apos;heure choisie, même si vous n&apos;êtes plus là.
-        </p>
-      </header>
 
       <ul className="flex flex-col px-1.5 pb-1">
         {suggestions.map((suggestion) => (

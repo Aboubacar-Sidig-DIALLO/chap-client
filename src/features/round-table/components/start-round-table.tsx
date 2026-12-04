@@ -1,6 +1,5 @@
 "use client"
 
-import { useState } from "react"
 import { HugeiconsIcon } from "@hugeicons/react"
 import { HorizontalScroll } from "@/components/horizontal-scroll"
 import { AutoHeight } from "@/components/motion/auto-height"
@@ -10,7 +9,6 @@ import { Spinner } from "@/components/ui/spinner"
 import { EmojiTextField } from "@/features/chat/components/emoji-text-field"
 import { VoiceTakeRecorder } from "@/features/chat/components/voice-take-recorder"
 import type { Attachment } from "@/features/chat/types"
-import { useSimpleMode } from "@/features/simple-mode/hooks/use-simple-mode"
 import { cn } from "@/lib/utils"
 import { useVoiceOrText } from "../hooks/use-voice-or-text"
 import { QUESTION_MAX_LENGTH, ROUND_TABLE_ICON, SUGGESTED_QUESTIONS, VOICE_MAX_MS } from "../lib/round-table"
@@ -21,62 +19,51 @@ import { SubmitError } from "./voice-or-text"
 /** La question à poser : dite (un vocal déjà envoyé) ou écrite — l'une ou l'autre. */
 export type StartRoundTable = (question: { attachment: Attachment } | { text: string }) => void
 
-interface StartRoundTableProps {
-  onStart: StartRoundTable
+interface Restrictions {
   /** Pourquoi vous ne pouvez pas envoyer de vocal ici ; la question ne se pose alors que par écrit. */
   voiceRestriction: string | null
   /** Pourquoi vous ne pouvez pas écrire ici ; la question ne se pose alors qu'à voix haute. */
   writeRestriction: string | null
-  disabled?: boolean
+}
+
+/** Ni parler ni écrire : impossible de poser une question (ni d'y répondre). La raison, sinon `null`. */
+export function roundTableRestriction({ voiceRestriction, writeRestriction }: Restrictions) {
+  return voiceRestriction !== null && writeRestriction !== null ? voiceRestriction : null
+}
+
+interface StartRoundTableSheetProps extends Restrictions {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  onStart: StartRoundTable
 }
 
 /**
- * Dans l'en-tête d'un groupe : lancer un tour de table. Masqué en mode
- * simplifié (on y répond, on ne le lance pas : une option de moins).
+ * Lancer un tour de table dans un groupe (depuis le menu de la conversation).
+ * Le menu ne le propose pas en mode simplifié : on y répond, on ne le lance pas.
  */
-export function StartRoundTableButton({
+export function StartRoundTableSheet({
+  open,
+  onOpenChange,
   onStart,
   voiceRestriction,
   writeRestriction,
-  disabled = false,
-}: StartRoundTableProps) {
-  const [open, setOpen] = useState(false)
-  const isSimple = useSimpleMode()
-  if (isSimple) return null
-
-  // Ni parler ni écrire : impossible de poser une question, ni d'y répondre.
-  const restriction = voiceRestriction !== null && writeRestriction !== null ? voiceRestriction : null
-  const label = restriction ? `Tour de table : ${restriction}` : "Lancer un tour de table"
+}: StartRoundTableSheetProps) {
   return (
-    <>
-      <span title={restriction ?? "Poser une question au groupe"} className="inline-flex">
-        <Button
-          variant="ghost"
-          size="icon"
-          aria-label={label}
-          disabled={disabled || restriction !== null}
-          onClick={() => setOpen(true)}
-          className="size-10 text-muted-foreground hover:text-voice sm:size-9"
-        >
-          <HugeiconsIcon icon={ROUND_TABLE_ICON} size={20} strokeWidth={2} />
-        </Button>
-      </span>
-      <RoundTableSheet
-        open={open}
-        onOpenChange={setOpen}
-        title="Tour de table"
-        description="Posez une question au groupe. Chacun y répond, et ne découvre les réponses des autres qu'après avoir répondu. Tout disparaît une heure après avoir été vu."
-      >
-        <StartRoundTableForm
-          canWrite={writeRestriction === null}
-          canSpeak={voiceRestriction === null}
-          onStart={(question) => {
-            onStart(question)
-            setOpen(false)
-          }}
-        />
-      </RoundTableSheet>
-    </>
+    <RoundTableSheet
+      open={open}
+      onOpenChange={onOpenChange}
+      title="Tour de table"
+      description="Posez une question au groupe. Chacun y répond, et ne découvre les réponses des autres qu'après avoir répondu. Tout disparaît une heure après avoir été vu."
+    >
+      <StartRoundTableForm
+        canWrite={writeRestriction === null}
+        canSpeak={voiceRestriction === null}
+        onStart={(question) => {
+          onStart(question)
+          onOpenChange(false)
+        }}
+      />
+    </RoundTableSheet>
   )
 }
 

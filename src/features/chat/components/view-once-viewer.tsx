@@ -60,7 +60,7 @@ interface ViewOnceViewerProps {
   /** Nombre de pièces annoncées : les segments sont là dès l'ouverture. */
   total: number
   author: ChatUser
-  /** « Écoute unique » ou « Vue unique ». */
+  /** « Lecture unique », « Écoute unique », « Vue unique » ou « Ouverture unique ». */
   modeLabel: string
   /** `false` : la visionneuse se ferme (et son contenu s'évapore). */
   open: boolean

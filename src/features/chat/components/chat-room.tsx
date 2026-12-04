@@ -10,11 +10,8 @@ import { CallStage } from "@/features/call/components/call-stage"
 import { GuestInviteDialog } from "@/features/call-guests/components/guest-invite-dialog"
 import { LiveBanner } from "@/features/call/components/live-banner"
 import { ScheduledCallBanner } from "@/features/call/components/scheduled-call-banner"
-import { FlashCallButton } from "@/features/call/components/flash-call-button"
-import { LiveButton } from "@/features/call/components/live-button"
 import { GroupInfoDialog } from "@/features/social/components/group-info/group-info-dialog"
 import { ScheduleProvider } from "@/features/scheduled/components/schedule-provider"
-import { StartRoundTableButton } from "@/features/round-table/components/start-round-table"
 import { TalkieProvider } from "@/features/talkie/components/talkie-provider"
 import { TogetherProvider } from "@/features/together/components/together-provider"
 import { TogetherStage } from "@/features/together/components/together-stage"
@@ -22,7 +19,6 @@ import { clearNotifications } from "@/features/push/lib/push-store"
 import { conversationKey } from "@/features/social/types"
 import { isCutOff, restrictionNotice } from "@/features/social/lib/group-rights"
 import { socialApi } from "@/features/social/lib/api"
-import { BlockPersonButton } from "@/features/social/components/block-person-button"
 import { getErrorMessage } from "@/lib/api"
 import { useAttachmentDrafts } from "../hooks/use-attachment-drafts"
 import { useChat } from "../hooks/use-chat"
@@ -34,13 +30,13 @@ import type { ChatUser, ConversationRef } from "../types"
 import { ChatComposer } from "./chat-composer"
 import { ChatHeader } from "./chat-header"
 import { ConnectionBanner } from "./connection-banner"
+import { ConversationActions } from "./conversation-actions"
 import { ConversationUnavailable } from "./conversation-unavailable"
 import { FileDropZone } from "./file-drop-zone"
 import { FloatingPlayer } from "./floating-player"
 import { ImmersivePlayerProvider } from "./immersive-player"
 import { MessageActionsProvider } from "./message-actions"
 import { MessageList } from "./message-list"
-import { PodcastButton } from "./podcast-button"
 import { PodcastStartBanner } from "./podcast-start-choice"
 import { ReplyProvider } from "./reply-provider"
 import { VoicePlaybackProvider } from "./voice-playback"
@@ -249,40 +245,23 @@ export function ChatRoom({
                     title={title}
                     connectionStatus={connectionStatus}
                     actions={
-                      <>
-                        {/* En groupe : toute la conversation d'une traite, chaque voix annoncée. */}
-                        <PodcastButton />
-                        {/* En groupe : poser une question vocale à tous (tour de table). */}
-                        {conversation.type === "group" && (
-                          <StartRoundTableButton
-                            voiceRestriction={restrictions.voice}
-                            writeRestriction={restrictions.write}
-                            disabled={connectionStatus !== "connected"}
-                            onStart={(question) =>
-                              "text" in question
-                                ? sendMessage("", [], { roundTable: { question: question.text } })
-                                : sendMessage("", [question.attachment], { roundTable: { question: null } })
-                            }
-                          />
-                        )}
-                        {/* Un point rapide : l'appel se termine tout seul à l'heure choisie. */}
-                        <FlashCallButton
-                          disabled={connectionStatus !== "connected"}
-                          restriction={restrictionNotice(rights, "call")}
-                        />
-                        <LiveButton
-                          disabled={connectionStatus !== "connected"}
-                          restriction={restrictionNotice(rights, "call")}
-                        />
-                        {/* Entre amis : bloquer ou débloquer d'un geste, sans quitter la conversation. */}
-                        {conversation.type === "direct" && (
-                          <BlockPersonButton
-                            name={title}
-                            isBlocked={isBlockedByMe}
-                            onSetBlocked={(blocked) => void setBlocked(conversation.userId, blocked)}
-                          />
-                        )}
-                      </>
+                      // L'appel en vue ; appel éclair, podcast, tour de table et blocage dans « ⋯ ».
+                      <ConversationActions
+                        isDirect={isDirect}
+                        title={title}
+                        isConnected={connectionStatus === "connected"}
+                        callRestriction={restrictionNotice(rights, "call")}
+                        restrictions={restrictions}
+                        isBlockedByMe={isBlockedByMe}
+                        onSetBlocked={(blocked) => {
+                          if (conversation.type === "direct") void setBlocked(conversation.userId, blocked)
+                        }}
+                        onStartRoundTable={(question) =>
+                          "text" in question
+                            ? sendMessage("", [], { roundTable: { question: question.text } })
+                            : sendMessage("", [question.attachment], { roundTable: { question: null } })
+                        }
+                      />
                     }
                   />
                   {/* Mode podcast : on choisit dans la conversation le vocal par lequel commencer. */}
