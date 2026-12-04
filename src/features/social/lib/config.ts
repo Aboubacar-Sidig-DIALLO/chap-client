@@ -20,3 +20,5 @@ export const SEARCH_DEBOUNCE_MS = 300
 /** Le sujet d'un appel prévu, et ses détails — à garder synchronisés avec le serveur. */
 export const CALL_TITLE_MAX_LENGTH = 60
 export const CALL_DESCRIPTION_MAX_LENGTH = 280
+/** Ses détails de vive voix : une minute au plus, comme une présentation de groupe (même règle au serveur). */
+export const CALL_VOICE_MAX_MS = GROUP_VOICE_DESCRIPTION_MAX_MS

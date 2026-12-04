@@ -155,13 +155,22 @@ export interface ScheduledGroupCall {
   title: string | null
   /** Ses détails, en quelques lignes ; `null` s'il n'en a pas. */
   description: string | null
+  /** Ses détails de vive voix, à la place de l'écrit ; `null` s'il n'en a pas. */
+  voice: GroupVoiceDescription | null
 }
 
-/** Un appel à prévoir : son heure (ISO 8601), et de quoi lui donner du contexte. */
+/**
+ * Un appel à prévoir : son heure (ISO 8601), et de quoi lui donner du
+ * contexte — des détails écrits, ou de vive voix (un vocal déjà envoyé,
+ * `uploadAttachment`), l'un ou l'autre. `keepVoice` : en le modifiant,
+ * garder ses détails vocaux actuels.
+ */
 export interface ScheduleCallInput {
   at: string
   title: string | null
   description: string | null
+  voiceAttachmentId: string | null
+  keepVoice: boolean
 }
 
 /** Un groupe à créer : son nom, les amis invités, et sa date de fin s'il est éphémère. */

@@ -1,5 +1,5 @@
 import type { CallSummary } from "@/features/call/types"
-import type { ConversationRights, GroupRole, PublicUser } from "@/features/social/types"
+import type { ConversationRights, GroupRole, GroupVoiceDescription, PublicUser } from "@/features/social/types"
 import type { ReactionEmoji } from "./lib/config"
 
 /** État d'envoi local d'un message (côté expéditeur). */
@@ -319,6 +319,8 @@ export interface ConversationScheduledCall {
   by: { id: string; name: string } | null
   title: string | null
   description: string | null
+  /** Ses détails de vive voix, à la place de l'écrit. */
+  voice: GroupVoiceDescription | null
 }
 
 /** Pourquoi la conversation n'est pas (ou plus) accessible. */

@@ -78,6 +78,7 @@ function ScheduledCallReminder({
                 by={call.by}
                 title={call.title}
                 description={call.description}
+                voice={call.voice}
                 onCancel={canCancel ? () => socialApi.cancelScheduledGroupCall(groupId) : undefined}
                 onJoin={join}
                 onCollapse={phase === "later" ? () => setIsCollapsed(true) : undefined}

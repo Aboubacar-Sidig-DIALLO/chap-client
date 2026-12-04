@@ -7,12 +7,13 @@ import { HugeiconsIcon } from "@hugeicons/react"
 import { ReducedMotionConfig, transition, useTempoTransition } from "@animate-ui/react/utils/motion"
 import { ConfirmDialog } from "@/components/confirm-dialog"
 import { Button } from "@/components/ui/button"
+import { VoiceNotePlayer } from "@/features/chat/components/voice-note-player"
 import { getErrorMessage } from "@/lib/api"
 import { cn } from "@/lib/utils"
 import { useCallCountdown } from "../hooks/use-call-countdown"
 import type { CountdownPart } from "../lib/countdown"
 import type { CallPhase } from "../lib/scheduled-call"
-import type { PublicUser } from "../types"
+import type { GroupVoiceDescription, PublicUser } from "../types"
 
 /** Le nom de chaque case, en toutes lettres sous le chiffre. */
 const UNIT_LABELS: Record<CountdownPart["unit"], string> = { j: "jours", h: "heures", min: "minutes", s: "secondes" }
@@ -26,6 +27,8 @@ interface ScheduledCallTicketProps {
   title?: string | null
   /** Ses détails, en quelques lignes. */
   description?: string | null
+  /** Ses détails de vive voix, à la place de l'écrit. */
+  voice?: GroupVoiceDescription | null
   /** Annule l'appel (après confirmation) ; absent si l'on n'en a pas le droit. */
   onCancel?: () => Promise<unknown>
   /** Le modifie (sujet, détails, heure) ; absent si l'on ne peut pas lancer d'appel. */
@@ -48,6 +51,7 @@ export function ScheduledCallTicket({
   by,
   title,
   description,
+  voice,
   onCancel,
   onEdit,
   onJoin,
@@ -112,7 +116,16 @@ export function ScheduledCallTicket({
           )}
         </div>
 
-        {description && <CallDescription text={description} />}
+        {/* Les détails : écrits, ou à écouter avant l'appel. */}
+        {voice ? (
+          <div className="px-3.5 pb-3.5">
+            <div className="rounded-xl bg-muted/50 p-2.5">
+              <VoiceNotePlayer note={voice} label={title ? `Détails vocaux de « ${title} »` : "Détails vocaux de l'appel"} />
+            </div>
+          </div>
+        ) : (
+          description && <CallDescription text={description} />
+        )}
 
         {/* La perforation du billet : un pointillé, et une encoche de chaque côté. */}
         <div aria-hidden className="relative mx-3.5 border-t border-dashed">
