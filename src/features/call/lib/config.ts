@@ -43,7 +43,7 @@ export const RING_AGAIN_AFTER_MS = 30_000
  * entre micro coupé, pour ne pas ajouter au brouhaha. C'est le serveur qui
  * l'applique (`sse/src/call/call.service.ts`) ; ici, on l'annonce avant d'entrer.
  */
-export const MUTED_ARRIVAL_FROM = 4
+export const MUTED_ARRIVAL_FROM = 3
 
 /** Durée d'une réaction qui s'envole. */
 export const REACTION_LIFETIME_MS = 2600
