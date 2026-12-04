@@ -28,6 +28,7 @@ import { ImportantBadge } from "./important-flag"
 import { getListenState, LISTEN_TONE, ListenStatus } from "./listen-status"
 import { useReactions } from "./message-actions"
 import { PlaybackRateButton } from "./playback-rate-button"
+import { PodcastStartTarget } from "./podcast-start-choice"
 import {
   type MomentMarker,
   MomentMarkers,
@@ -259,6 +260,8 @@ export function VoiceMessage({ attachment, message, isOwn }: VoiceMessageProps) 
         />
       )}
       <audio src={getAttachmentUrl(attachment)} {...audioProps} />
+      {/* Mode podcast : pendant le choix du vocal de départ, toute la bulle devient « Commencer ici ». */}
+      <PodcastStartTarget attachmentId={attachment.id} />
 
       <PlayButton
         isPlaying={isPlaying}

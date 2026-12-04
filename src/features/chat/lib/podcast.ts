@@ -12,6 +12,13 @@ import type { ChatMessage } from "../types"
  * une pause.
  */
 
+/** Un épisode, tel qu'affiché (court, pour tenir sur une ligne) : « 12 vocaux · 4 min », « 2 vocaux · 45 s ». */
+export function formatPodcastPlan({ count, listenMs }: { count: number; listenMs: number }) {
+  const seconds = Math.round(listenMs / 1000)
+  const length = seconds < 60 ? `${Math.max(seconds, 1)} s` : `${Math.round(seconds / 60)} min`
+  return `${count === 1 ? "1 vocal" : `${count} vocaux`} · ${length}`
+}
+
 /** Au-delà de cet écart entre deux vocaux, l'annonce dit le temps passé. */
 const PAUSE_WORTH_SAYING_MS = 10 * 60_000
 
@@ -47,6 +54,8 @@ interface IntroContext {
   listenMs: number
   /** On rattrape les vocaux pas encore écoutés, plutôt que tout depuis le début. */
   isCatchUp: boolean
+  /** L'épisode commence à un vocal choisi, pas au premier de la conversation. */
+  isFromChosenVoice?: boolean
   currentUserId: string
   now?: Date
 }
@@ -62,6 +71,7 @@ export function podcastIntro({
   total,
   listenMs,
   isCatchUp,
+  isFromChosenVoice = false,
   currentUserId,
   now = new Date(),
 }: IntroContext) {
@@ -79,7 +89,15 @@ export function podcastIntro({
     return `${hello} Dans ${group}, ${waiting}, ${length}. ${opener}`
   }
   const count = total === 1 ? "Un seul vocal" : `${total} vocaux`
-  return `${hello} Voici ${group}, en podcast. ${count}, ${length}. ${opener}`
+  const since = isFromChosenVoice ? `, à partir de ${spokenTime(first.createdAt)}` : ""
+  return `${hello} Voici ${group}, en podcast${since}. ${count}, ${length}. ${opener}`
+}
+
+/** « 14 h 05 », « 9 h » : l'heure telle qu'on la dit. */
+function spokenTime(isoDate: string) {
+  const date = new Date(isoDate)
+  const minutes = date.getMinutes()
+  return `${date.getHours()} h${minutes > 0 ? ` ${String(minutes).padStart(2, "0")}` : ""}`
 }
 
 interface StepContext {

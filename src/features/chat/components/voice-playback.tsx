@@ -69,6 +69,8 @@ type Sequence =
   | { mode: "podcast"; from: PodcastStart; done: number }
 
 interface VoicePlaybackContextValue {
+  /** L'utilisateur connecté (« Vous » dans les listes de vocaux). */
+  currentUserId: string
   /** Les vocaux de la conversation, dans l'ordre d'affichage (vue unique exceptée). */
   voices: VoiceItem[]
   /** Le lecteur d'un vocal, s'il est à l'écran (écoute en plein écran). */
@@ -96,8 +98,20 @@ interface VoicePlaybackContextValue {
   podcast: { beginning: PodcastPlan; unheard: PodcastPlan | null } | null
   /** Le mode podcast est en cours. */
   isPodcast: boolean
-  /** Lance l'épisode, dans le geste de l'utilisateur (le carillon et la voix y sont autorisés). */
-  startPodcast: (from: PodcastStart) => void
+  /**
+   * Lance l'épisode, dans le geste de l'utilisateur (le carillon et la voix y
+   * sont autorisés). `atAttachmentId` : le vocal choisi pour commencer.
+   */
+  startPodcast: (from: PodcastStart, atAttachmentId?: string) => void
+  /** Ce qu'il reste à écouter si l'épisode (complet) commence à ce vocal. */
+  podcastPlanFrom: (attachmentId: string) => PodcastPlan
+  /**
+   * On choisit, dans la conversation, le vocal par lequel commencer l'épisode :
+   * chaque vocal propose « Commencer ici » (voir `PodcastStartTarget`).
+   */
+  isChoosingPodcastStart: boolean
+  choosePodcastStart: () => void
+  cancelChoosingPodcastStart: () => void
   /** Passe au vocal suivant (celui en cours reste « non écouté »). */
   skipToNext: () => void
   /** Un vocal suit celui en cours (dans sa suite, ou dans la lecture enchaînée). */
@@ -204,6 +218,8 @@ export function VoicePlaybackProvider({
   const isSimple = useSimpleMode()
   const rate: PlaybackRate = isSimple ? 1 : storedRate
   const [nowPlaying, setNowPlaying] = useState<NowPlaying | null>(null)
+  /** On choisit dans la conversation le vocal par lequel commencer l'épisode. */
+  const [isChoosingPodcastStart, setIsChoosingPodcastStart] = useState(false)
   /** Lecture enchaînée en cours (« Écouter les vocaux », mode podcast) ; `null` sinon. */
   const [sequence, setSequence] = useState<Sequence | null>(null)
   /**
@@ -522,11 +538,25 @@ export function VoicePlaybackProvider({
     if (isPodcastAvailable) prepareVoice()
   }, [isPodcastAvailable])
 
-  function startPodcast(from: PodcastStart) {
+  /** Les vocaux de l'épisode, à partir de `atAttachmentId` s'il est donné (et en fait partie). */
+  function episodeItems(from: PodcastStart, atAttachmentId?: string) {
     const items = podcastFrom[from]
+    if (!atAttachmentId) return items
+    const index = items.findIndex((item) => item.attachmentId === atAttachmentId)
+    return index === -1 ? [] : items.slice(index)
+  }
+
+  function podcastPlanFrom(attachmentId: string): PodcastPlan {
+    const items = episodeItems("beginning", attachmentId)
+    return { count: items.length, listenMs: listenMsOf(items) }
+  }
+
+  function startPodcast(from: PodcastStart, atAttachmentId?: string) {
+    const items = episodeItems(from, atAttachmentId)
     const first = items[0]
     if (!isPodcastAvailable || !groupName || !first) return
 
+    setIsChoosingPodcastStart(false)
     // Dans le geste : la synthèse vocale est débloquée pour tout l'épisode.
     primeSpeech()
     if (nowPlaying) playersRef.current.get(nowPlaying.attachmentId)?.pause()
@@ -540,6 +570,7 @@ export function VoicePlaybackProvider({
             total: items.length,
             listenMs: listenMsOf(items),
             isCatchUp: from === "unheard",
+            isFromChosenVoice: first !== podcastFrom[from][0],
             currentUserId,
           })
         : null,
@@ -672,6 +703,7 @@ export function VoicePlaybackProvider({
   return (
     <VoicePlaybackContext
       value={{
+        currentUserId,
         voices: queue,
         getPlayer: (attachmentId) => playersRef.current.get(attachmentId),
         rate,
@@ -691,6 +723,10 @@ export function VoicePlaybackProvider({
           : null,
         isPodcast: sequence?.mode === "podcast",
         startPodcast,
+        podcastPlanFrom,
+        isChoosingPodcastStart: isChoosingPodcastStart && isPodcastAvailable,
+        choosePodcastStart: () => setIsChoosingPodcastStart(true),
+        cancelChoosingPodcastStart: () => setIsChoosingPodcastStart(false),
         skipToNext,
         hasNext: upcoming.length > 0,
         unheardImportantCount: unheardItems.filter((item) => item.message.important).length,

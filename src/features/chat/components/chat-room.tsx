@@ -41,6 +41,7 @@ import { ImmersivePlayerProvider } from "./immersive-player"
 import { MessageActionsProvider } from "./message-actions"
 import { MessageList } from "./message-list"
 import { PodcastButton } from "./podcast-button"
+import { PodcastStartBanner } from "./podcast-start-choice"
 import { ReplyProvider } from "./reply-provider"
 import { VoicePlaybackProvider } from "./voice-playback"
 
@@ -283,6 +284,8 @@ export function ChatRoom({
                       </>
                     }
                   />
+                  {/* Mode podcast : on choisit dans la conversation le vocal par lequel commencer. */}
+                  <PodcastStartBanner />
                   <ConnectionBanner status={connectionStatus} />
                   {blockError && (
                     <div
