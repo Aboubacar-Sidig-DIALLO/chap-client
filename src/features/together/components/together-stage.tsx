@@ -12,7 +12,6 @@ import { Spinner } from "@/components/ui/spinner"
 import { LiveDot } from "@/features/call/components/live-dot"
 import { UserAvatar } from "@/features/chat/components/user-avatar"
 import { VoiceHalo } from "@/features/chat/components/voice-halo"
-import { Waveform } from "@/features/chat/components/waveform"
 import { ReactionMorePicker } from "@/features/chat/components/reaction-more-picker"
 import { getAttachmentUrl } from "@/features/chat/lib/attachments"
 import { REACTION_EMOJIS, type ReactionEmoji } from "@/features/chat/lib/config"
@@ -24,6 +23,7 @@ import { HEARD_RATIO } from "../lib/config"
 import type { TogetherListening } from "../types"
 import { FlyingReactions } from "./flying-reactions"
 import { TogetherIcon } from "./together-icon"
+import { TogetherScrubber } from "./together-scrubber"
 import { useTogether } from "./together-provider"
 
 /** Avatars affichés de ceux qui écoutent ; au-delà, « +3 ». */
@@ -109,7 +109,7 @@ interface ListeningSceneProps {
  */
 function ListeningScene({ listening, message, url }: ListeningSceneProps) {
   const together = useTogether()!
-  const { session, offsetMs, reactions, audience, currentUserId } = together
+  const { session, offsetMs, reactions, audience, currentUserId, canControl } = together
   const isSimple = useSimpleMode()
   const fade = useTempoTransition(transition.fade)
   const { status, countdown, positionMs, progressRef, getLevel, getHeardMs, unlock, audioProps } = useSyncedAudio({
@@ -122,7 +122,8 @@ function ListeningScene({ listening, message, url }: ListeningSceneProps) {
   })
   const levels = message.attachments.find((attachment) => attachment.voice)?.voice?.waveform ?? []
   const isMine = listening.by.id === currentUserId
-  const canTogglePause = status === "playing" || status === "paused" || status === "countdown"
+  // Seul celui qui pilote l'écoute la met en pause ; les autres suivent.
+  const canTogglePause = canControl && (status === "playing" || status === "paused" || status === "countdown")
 
   // Arrivé au bout : entendu ensemble presque en entier, le vocal compte comme écouté.
   const acknowledgedRef = useRef(false)
@@ -183,7 +184,7 @@ function ListeningScene({ listening, message, url }: ListeningSceneProps) {
         <Listeners users={audience} />
         {/* Contrôles de session en haut : hors de l'orbe du compositeur, toujours accessibles. */}
         <div className="ml-auto flex shrink-0 items-center gap-1">
-          {together.canStop && <StopForAllButton onStop={session.stop} />}
+          {canControl && <StopForAllButton onStop={session.stop} />}
           <Button
             variant="ghost"
             onClick={session.leave}
@@ -215,25 +216,19 @@ function ListeningScene({ listening, message, url }: ListeningSceneProps) {
             {message.author.id === currentUserId ? "Votre vocal" : `Le vocal de ${message.author.name}`}
           </h2>
           <p role="status" className="text-sm text-pretty text-muted-foreground simple:text-base">
-            {caption(status, listening.by, isMine, audience)}
+            {caption({ status, by: listening.by, isMine, canControl, audience })}
           </p>
         </div>
 
-        {/* L'onde du vocal : la partie vive avance au même rythme chez tous. */}
-        <div className="w-full max-w-sm">
-          <div ref={progressRef} className="relative text-voice [--progress:0]">
-            <Waveform levels={levels} className="h-10 opacity-25" />
-            <Waveform
-              levels={levels}
-              className="absolute inset-0 h-10"
-              style={{ clipPath: "inset(0 calc((1 - var(--progress)) * 100%) 0 0)" }}
-            />
-          </div>
-          <div className="mt-1.5 flex justify-between text-xs font-medium text-muted-foreground tabular-nums simple:text-sm">
-            <span>{formatDuration(positionMs)}</span>
-            <span>{formatDuration(listening.durationMs)}</span>
-          </div>
-        </div>
+        {/* L'onde du vocal : la partie vive avance au même rythme chez tous ; qui pilote peut la parcourir. */}
+        <TogetherScrubber
+          levels={levels}
+          progressRef={progressRef}
+          positionMs={positionMs}
+          durationMs={listening.durationMs}
+          clockKey={`${listening.startsAt}:${listening.pausedElapsedMs}`}
+          onSeek={canControl && status !== "finished" ? session.seek : undefined}
+        />
       </div>
 
       <FlyingReactions reactions={reactions} />
@@ -246,8 +241,18 @@ function ListeningScene({ listening, message, url }: ListeningSceneProps) {
   )
 }
 
+interface CaptionInput {
+  status: SyncedStatus
+  /** Qui a lancé l'écoute. */
+  by: ChatUser
+  isMine: boolean
+  /** On peut mettre en pause / reprendre : l'invitation à toucher l'orbe n'est que pour soi. */
+  canControl: boolean
+  audience: ChatUser[]
+}
+
 /** Ce qui se passe, en une phrase. */
-function caption(status: SyncedStatus, by: ChatUser, isMine: boolean, audience: ChatUser[]) {
+function caption({ status, by, isMine, canControl, audience }: CaptionInput) {
   switch (status) {
     case "countdown":
       return isMine ? "Vous lancez l'écoute… prêts ?" : `${by.name} lance l'écoute… prêts ?`
@@ -256,7 +261,8 @@ function caption(status: SyncedStatus, by: ChatUser, isMine: boolean, audience: 
     case "blocked":
       return "Touchez l'orbe pour écouter avec eux"
     case "paused":
-      return "En pause · touchez l'orbe pour reprendre"
+      if (canControl) return "En pause · touchez l'orbe pour reprendre"
+      return `En pause · ${by.name.split(" ")[0]} reprendra pour tous`
     case "finished":
       return "Écoute terminée"
     case "playing":
@@ -286,6 +292,8 @@ interface SceneOrbProps {
 function SceneOrb({ status, countdown, positionMs, getLevel, onUnlock, onTogglePause, size }: SceneOrbProps) {
   const swap = useTempoTransition(transition.swap)
   const isBlocked = status === "blocked"
+  // Les glyphes « lecture / pause » ne s'affichent qu'à qui peut toucher l'orbe.
+  const isControllable = onTogglePause !== undefined
   const contentKey =
     status === "countdown" ? `count:${countdown}` : status === "paused" ? `paused:${positionMs}` : status
 
@@ -313,12 +321,16 @@ function SceneOrb({ status, countdown, positionMs, getLevel, onUnlock, onToggleP
             {status === "playing" && (
               <span className="flex flex-col items-center gap-1">
                 <span className="text-2xl font-semibold tabular-nums simple:text-3xl">{formatDuration(positionMs)}</span>
-                <Pause size={Math.round(size / 7)} className="opacity-70" />
+                {isControllable && <Pause size={Math.round(size / 7)} className="opacity-70" />}
               </span>
             )}
             {status === "paused" && (
               <span className="flex flex-col items-center gap-1">
-                <Play size={Math.round(size / 3.4)} fill="currentColor" className="translate-x-1" />
+                {isControllable ? (
+                  <Play size={Math.round(size / 3.4)} fill="currentColor" className="translate-x-1" />
+                ) : (
+                  <Pause size={Math.round(size / 3.4)} className="opacity-80" />
+                )}
                 <span className="text-sm font-semibold tabular-nums opacity-80">{formatDuration(positionMs)}</span>
               </span>
             )}

@@ -20,8 +20,11 @@ interface TogetherContextValue extends TogetherSnapshot {
    * aucune écoute n'est en cours, pas d'appel.
    */
   isAvailable: boolean
-  /** On peut arrêter l'écoute en cours pour tous : on l'a lancée, ou on modère le groupe. */
-  canStop: boolean
+  /**
+   * On pilote l'écoute en cours pour tous (pause, reprise, arrêt) : on l'a
+   * lancée, ou on modère le groupe. Le serveur revérifie.
+   */
+  canControl: boolean
   /** Le vocal a été entendu ensemble presque en entier : il compte comme écouté. */
   acknowledgeHeard: (message: ChatMessage) => void
 }
@@ -119,7 +122,7 @@ function ActiveTogetherProvider({
         audience,
         message,
         isAvailable,
-        canStop: snapshot.listening !== null && (snapshot.listening.by.id === currentUser.id || canModerate),
+        canControl: snapshot.listening !== null && (snapshot.listening.by.id === currentUser.id || canModerate),
         acknowledgeHeard: (heard) => {
           if (heard.author.id === currentUser.id) return
           onListenProgress(heard.id, 100)

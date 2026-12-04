@@ -132,6 +132,9 @@ export class TogetherSession {
   /** Met en pause ou reprend pour tous (horloge partagée). */
   togglePause = () => this.socket.emit("together:toggle-pause")
 
+  /** Place le vocal à `atMs` pour tous (le serveur borne et vérifie les droits). */
+  seek = (atMs: number) => this.socket.emit("together:seek", { atMs: Math.round(atMs) })
+
   /** Quitte l'écoute chez soi seulement ; elle continue pour les autres. */
   leave = () => this.update({ isJoined: false })
 

@@ -17,6 +17,13 @@ export const DRIFT_RATE_NUDGE = 0.05
 /** Fréquence des vérifications de l'écart. */
 export const DRIFT_CHECK_MS = 1000
 
+/** Pas des flèches du clavier sur l'onde (revenir en arrière, avancer). */
+export const SCRUB_KEY_STEP_MS = 5000
+/** Flèches au clavier : le déplacement part une fois les appuis finis (un seul saut pour tous). */
+export const SCRUB_COMMIT_DELAY_MS = 350
+/** Déplacement envoyé mais pas encore confirmé : au-delà, on revient à la vraie position. */
+export const SCRUB_PENDING_MS = 1500
+
 /** Part du vocal à avoir entendue ensemble pour qu'il compte comme « écouté ». */
 export const HEARD_RATIO = 0.8
 

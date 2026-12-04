@@ -161,9 +161,10 @@ export function useSyncedAudio({
     }
 
     if (isPaused) {
-      audio.pause()
+      // Arrêté une fois au point figé par le serveur (pas un saut à chaque image).
+      if (!audio.paused) audio.pause()
       audio.playbackRate = 1
-      audio.currentTime = elapsedMs / 1000
+      if (Math.abs(audio.currentTime * 1000 - elapsedMs) > DRIFT_TOLERANCE_MS) audio.currentTime = elapsedMs / 1000
       lastTimeRef.current = null
       setStatus("paused")
       progressRef.current?.style.setProperty("--progress", String(Math.min(elapsedMs / durationMs, 1)))
@@ -185,10 +186,12 @@ export function useSyncedAudio({
   })
 
   // La boucle ne tourne que pendant qu'on écoute ; quitter met en silence.
-  // `startsAt` / `pausedElapsedMs` : l'horloge partagée a changé (pause, reprise).
+  // `startsAt` / `pausedElapsedMs` : l'horloge partagée a changé (pause, reprise, déplacement).
   useEffect(() => {
     if (!isActive) return
     const audio = audioRef.current
+    // Nouvelle horloge (reprise, déplacement) : on s'y cale dès la première image.
+    lastDriftCheckRef.current = 0
     let frame = requestAnimationFrame(function loop() {
       if (tick()) frame = requestAnimationFrame(loop)
     })
