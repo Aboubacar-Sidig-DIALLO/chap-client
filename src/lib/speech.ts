@@ -1,7 +1,8 @@
 /**
- * Les annonces parlées de la file d'écoute (« Tom, toujours dans le groupe Rando »),
- * avec la synthèse vocale du navigateur. Sans synthèse vocale, ou si elle se
- * tait, la file continue simplement sans annonce.
+ * Les annonces parlées avant les vocaux (« Tom, toujours dans le groupe Rando »),
+ * dans la file d'écoute de l'accueil et le mode podcast, avec la synthèse
+ * vocale du navigateur. Sans synthèse vocale, ou si elle se tait, l'écoute
+ * continue simplement sans annonce.
  *
  * La voix la plus naturelle de l'appareil est choisie (voir `rankVoice`). Les
  * plus réalistes de certains navigateurs (« Natural » de Microsoft Edge,
@@ -17,6 +18,11 @@ const TIMEOUT_MS_PER_CHAR = 130
 const VOICES_TIMEOUT_MS = 1500
 /** Un débit posé, celui de quelqu'un qui présente : plus rapide, la voix paraît pressée et mécanique. */
 const SPEECH_RATE = 0.98
+/**
+ * Une respiration entre deux phrases, comme quelqu'un qui parle : sans elle,
+ * la synthèse enchaîne tout d'un trait, et c'est ce qui sonne le plus « robot ».
+ */
+const SENTENCE_BREATH_MS = 180
 
 export function canSpeak() {
   return typeof window !== "undefined" && "speechSynthesis" in window
@@ -28,8 +34,10 @@ const QUALITY_MARKERS: [RegExp, number][] = [
   [/natural|neural/i, 7],
   [/enhanced|amélioré/i, 5],
   [/google/i, 4],
-  [/online/i, 2],
+  [/online|network|réseau/i, 2],
   [/compact/i, -3],
+  // Les anciennes voix de Windows (« Microsoft Hortense Desktop ») : très mécaniques.
+  [/desktop/i, -3],
   [/espeak|e-speak/i, -6],
 ]
 
@@ -100,14 +108,33 @@ export function prepareVoice() {
   void bestFrenchVoice()
 }
 
+/** « Bonjour ! Dans le groupe Rando… » → « Bonjour ! », « Dans le groupe Rando… ». */
+export function splitSentences(text: string) {
+  return text
+    .split(/(?<=[.!?…])\s+/)
+    .map((sentence) => sentence.trim())
+    .filter(Boolean)
+}
+
 /**
- * Prononce `text` ; se résout quand la phrase est dite, interrompue
- * (`signal`), ou au plus tard après un délai de garde. Ne rejette jamais.
+ * Prononce `text`, phrase par phrase avec une respiration entre elles ; se
+ * résout quand tout est dit, interrompu (`signal`), ou au plus tard après un
+ * délai de garde par phrase. Ne rejette jamais.
  */
 export async function speak(text: string, signal: AbortSignal): Promise<void> {
   if (!canSpeak() || signal.aborted) return
   const voice = await bestFrenchVoice()
-  if (signal.aborted) return
+
+  for (const [index, sentence] of splitSentences(text).entries()) {
+    if (signal.aborted) return
+    if (index > 0) await wait(SENTENCE_BREATH_MS, signal)
+    await sayOnce(sentence, voice, signal)
+  }
+}
+
+/** Prononce une phrase ; se résout quand elle est dite, interrompue, ou après le délai de garde. */
+function sayOnce(text: string, voice: SpeechSynthesisVoice | null, signal: AbortSignal): Promise<void> {
+  if (signal.aborted) return Promise.resolve()
   const synthesis = window.speechSynthesis
 
   return new Promise((resolve) => {

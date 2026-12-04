@@ -1,14 +1,16 @@
 "use client"
 
 import { createContext, use, useEffect, useEffectEvent, useRef, useState } from "react"
-import { HANDOFF_DURATION_MS, playSound } from "@/components/ui-sounds"
+import { CHIME_DURATION_MS, HANDOFF_DURATION_MS, playSound } from "@/components/ui-sounds"
 import { createAudioMeter, elementSource, type AudioMeter } from "@/components/voice-audio"
 import { useSimpleMode } from "@/features/simple-mode/hooks/use-simple-mode"
 import { profilePhotoSrc } from "@/lib/api"
 import { closeAudioContext } from "@/lib/audio-context"
 import { useMediaSession, voiceTrackTitle } from "@/lib/media-session"
+import { canSpeak, prepareVoice, primeSpeech, readAnnouncePreference, speak, wait } from "@/lib/speech"
 import { isPlayableAudio } from "../lib/attachments"
 import { getResumePositionMs } from "../lib/listen-resume"
+import { podcastAnnouncement, podcastIntro, podcastOutro } from "../lib/podcast"
 import {
   nextPlaybackRate,
   readPlaybackRate,
@@ -47,6 +49,25 @@ export interface SequenceProgress {
   total: number
 }
 
+/** D'où part l'épisode : tout depuis le début, ou les vocaux pas encore écoutés. */
+export type PodcastStart = "beginning" | "unheard"
+
+/** Ce que durera un épisode : son nombre de vocaux et son temps d'écoute (à la vitesse choisie). */
+export interface PodcastPlan {
+  count: number
+  listenMs: number
+}
+
+/**
+ * Lecture enchaînée : les vocaux non écoutés (importants d'abord), ou le mode
+ * podcast (la conversation dans l'ordre, chaque voix annoncée) — tout depuis
+ * le début, ou seulement ce qui n'a pas encore été écouté (`from: "unheard"`).
+ * `done` : nombre de vocaux déjà passés.
+ */
+type Sequence =
+  | { mode: "unheard"; done: number }
+  | { mode: "podcast"; from: PodcastStart; done: number }
+
 interface VoicePlaybackContextValue {
   /** Les vocaux de la conversation, dans l'ordre d'affichage (vue unique exceptée). */
   voices: VoiceItem[]
@@ -67,6 +88,16 @@ interface VoicePlaybackContextValue {
   playUnheard: () => void
   /** Place du vocal en cours dans la lecture enchaînée ou dans sa suite de vocaux ; `null` s'il est seul. */
   sequence: SequenceProgress | null
+  /**
+   * Mode podcast (groupes) : ce que durerait l'épisode selon son départ —
+   * `unheard` est `null` s'il n'y a rien à rattraper, ou si c'est tout l'épisode.
+   * `null` : pas d'épisode possible (entre amis, ou moins de deux vocaux).
+   */
+  podcast: { beginning: PodcastPlan; unheard: PodcastPlan | null } | null
+  /** Le mode podcast est en cours. */
+  isPodcast: boolean
+  /** Lance l'épisode, dans le geste de l'utilisateur (le carillon et la voix y sont autorisés). */
+  startPodcast: (from: PodcastStart) => void
   /** Passe au vocal suivant (celui en cours reste « non écouté »). */
   skipToNext: () => void
   /** Un vocal suit celui en cours (dans sa suite, ou dans la lecture enchaînée). */
@@ -111,8 +142,12 @@ const SILENCE = new Float32Array(8)
 
 /** La tonalité entre deux vocaux : bien audible, sans couvrir la voix qui suit. */
 const HANDOFF_VOLUME = 0.7
-/** Un souffle après la tonalité, avant la voix suivante. */
+/** Un souffle après la tonalité (et l'annonce), avant la voix suivante. */
 const HANDOFF_BREATH_MS = 250
+/** Le son de fin, avant le mot de fin de l'épisode. */
+const DONE_DURATION_MS = 800
+/** Il faut au moins deux vocaux pour en faire un épisode. */
+const PODCAST_MIN_VOICES = 2
 
 const VoicePlaybackContext = createContext<VoicePlaybackContextValue | null>(null)
 
@@ -146,7 +181,10 @@ interface VoicePlaybackProviderProps {
  *   (une suite de vocaux, sans autre message entre eux), écoutés ou non ;
  * - « Écouter les vocaux » (`playUnheard`) joue tous les non écoutés à la
  *   suite, même séparés par d'autres messages, avec sa progression (`sequence`) :
- *   les vocaux marqués importants d'abord, puis les autres.
+ *   les vocaux marqués importants d'abord, puis les autres ;
+ * - le mode podcast (`startPodcast`, en groupe) joue toute la conversation
+ *   d'une traite, ses vocaux et ceux des autres, dans l'ordre : un carillon
+ *   ouvre l'épisode, chaque changement de voix est annoncé (`lib/podcast`).
  */
 export function VoicePlaybackProvider({
   messages,
@@ -166,10 +204,13 @@ export function VoicePlaybackProvider({
   const isSimple = useSimpleMode()
   const rate: PlaybackRate = isSimple ? 1 : storedRate
   const [nowPlaying, setNowPlaying] = useState<NowPlaying | null>(null)
-  /** Lecture enchaînée (« Écouter les vocaux ») : nombre de vocaux déjà passés. */
-  const [sequence, setSequence] = useState<{ done: number } | null>(null)
-  /** Le passage au vocal suivant, le temps de la tonalité ; annulé par tout autre geste. */
-  const handoffRef = useRef<ReturnType<typeof setTimeout>>(undefined)
+  /** Lecture enchaînée en cours (« Écouter les vocaux », mode podcast) ; `null` sinon. */
+  const [sequence, setSequence] = useState<Sequence | null>(null)
+  /**
+   * Le passage au vocal suivant (tonalité, annonce, souffle), ou le mot de fin
+   * de l'épisode : interrompu par tout autre geste.
+   */
+  const handoffRef = useRef<AbortController | null>(null)
   /** Le vocal atteint par enchaînement : à sa fin, s'il n'y a plus de suite, le son de fin. */
   const chainedIdRef = useRef<string | null>(null)
   // Fonctions stables : lues à chaque image, elles ne relancent aucune boucle d'animation.
@@ -189,7 +230,7 @@ export function VoicePlaybackProvider({
     window.addEventListener("pointerdown", wake, true)
     window.addEventListener("keydown", wake, true)
     return () => {
-      clearTimeout(handoffRef.current)
+      handoffRef.current?.abort()
       window.removeEventListener("pointerdown", wake, true)
       window.removeEventListener("keydown", wake, true)
       meterRef.current?.disconnect()
@@ -265,28 +306,48 @@ export function VoicePlaybackProvider({
     }
   }
 
-  /** Annule le passage au vocal suivant s'il est en cours ; `true` s'il l'était. */
+  /** Interrompt le passage au vocal suivant (ou le mot de fin) ; `true` s'il était en cours. */
   function cancelHandoff() {
-    if (handoffRef.current === undefined) return false
-    clearTimeout(handoffRef.current)
-    handoffRef.current = undefined
+    const handoff = handoffRef.current
+    if (!handoff) return false
+    handoff.abort()
+    handoffRef.current = null
     return true
   }
 
-  /**
-   * Passe au vocal suivant après une petite tonalité : on entend qu'un autre
-   * vocal commence. Il s'affiche (mini-lecteur, écran verrouillé) dès la tonalité.
-   */
-  function handOffTo(next: VoiceItem) {
+  /** Commence une étape annulable (passage, mot de fin) ; l'éventuelle précédente s'arrête. */
+  function beginHandoff() {
     cancelHandoff()
+    const controller = new AbortController()
+    handoffRef.current = controller
+    return controller.signal
+  }
+
+  /**
+   * Passe au vocal `next` : un son (la tonalité de passage, ou le carillon qui
+   * ouvre un épisode), l'annonce éventuelle (« Tom, 20 minutes plus tard »),
+   * un souffle, puis la voix. Il s'affiche (mini-lecteur, écran verrouillé)
+   * dès le son ; une pause, un arrêt ou un autre vocal lancé interrompent tout.
+   */
+  async function handOffTo(next: VoiceItem, { opening = false, announcement = null as string | null } = {}) {
+    const signal = beginHandoff()
     chainedIdRef.current = next.attachmentId
     setNowPlaying({ attachmentId: next.attachmentId, author: next.message.author, isPlaying: true })
     playersRef.current.get(next.attachmentId)?.reveal()
-    playSound("handoff", HANDOFF_VOLUME)
-    handoffRef.current = setTimeout(() => {
-      handoffRef.current = undefined
-      playItem(next.attachmentId)
-    }, HANDOFF_DURATION_MS + HANDOFF_BREATH_MS)
+
+    playSound(opening ? "chime" : "handoff", HANDOFF_VOLUME)
+    await wait(opening ? CHIME_DURATION_MS : HANDOFF_DURATION_MS, signal)
+    if (announcement) await speak(announcement, signal)
+    await wait(HANDOFF_BREATH_MS, signal)
+    if (signal.aborted) return
+
+    handoffRef.current = null
+    playItem(next.attachmentId)
+  }
+
+  /** Les noms sont annoncés à voix haute (réglage de l'appareil, partagé avec la file de l'accueil). */
+  function shouldAnnounce() {
+    return canSpeak() && readAnnouncePreference()
   }
 
   function handlePlay(attachmentId: string, element: HTMLAudioElement) {
@@ -344,11 +405,27 @@ export function VoicePlaybackProvider({
   }
 
   /**
-   * Ce qui suit le vocal en cours : en lecture enchaînée, les non écoutés où
-   * qu'ils soient (importants d'abord) ; sinon, le reste de sa suite.
+   * Les vocaux de l'épisode qui suivent celui-ci, dans l'ordre de la
+   * conversation : tous, ou, quand on rattrape, ceux pas encore écoutés — lu
+   * à chaque passage, un vocal écouté ailleurs entre-temps (file de l'accueil,
+   * autre écran) n'est donc jamais rejoué.
+   */
+  function episodeAfter(attachmentId: string, from: PodcastStart) {
+    const index = queue.findIndex((item) => item.attachmentId === attachmentId)
+    if (index === -1) return []
+    const rest = queue.slice(index + 1)
+    return from === "unheard" ? rest.filter((item) => isUnheard(item.message)) : rest
+  }
+
+  /**
+   * Ce qui suit le vocal en cours : en mode podcast, la suite de l'épisode ;
+   * en écoute des non écoutés, ceux-ci où qu'ils soient (importants d'abord) ;
+   * sinon, le reste de sa suite.
    */
   function upcomingAfter(attachmentId: string) {
-    return sequence ? unheardAfter(attachmentId) : restOfRun(attachmentId)
+    if (sequence?.mode === "podcast") return episodeAfter(attachmentId, sequence.from)
+    if (sequence?.mode === "unheard") return unheardAfter(attachmentId)
+    return restOfRun(attachmentId)
   }
 
   const upcoming = nowPlaying ? upcomingAfter(nowPlaying.attachmentId) : []
@@ -374,32 +451,107 @@ export function VoicePlaybackProvider({
 
     const next = nextAfter(attachmentId)
     if (next) {
-      setSequence((current) => current && { done: current.done + 1 })
-      handOffTo(next)
+      setSequence((current) => current && { ...current, done: current.done + 1 })
+      void handOffTo(next, { announcement: current ? podcastStep(current, next) : null })
       return
     }
     // Fin d'une série de vocaux enchaînés (pas d'un vocal écouté seul) : on l'entend.
     if (chainedIdRef.current === attachmentId) playSound("done", HANDOFF_VOLUME)
+    // Fin de l'épisode : le mot de fin, après le son.
+    if (sequence?.mode === "podcast" && groupName && shouldAnnounce()) void sayAfterDone(podcastOutro(groupName))
     chainedIdRef.current = null
     setSequence(null)
     setNowPlaying(null)
   }
 
+  /** Dit `text` une fois le son de fin passé ; un vocal lancé entre-temps le fait taire. */
+  async function sayAfterDone(text: string) {
+    const signal = beginHandoff()
+    await wait(DONE_DURATION_MS, signal)
+    await speak(text, signal)
+    if (handoffRef.current?.signal === signal) handoffRef.current = null
+  }
+
+  /** En mode podcast, ce qui se dit avant `next` (qui suit `previous`) ; `null` sinon. */
+  function podcastStep(previous: VoiceItem, next: VoiceItem) {
+    if (sequence?.mode !== "podcast" || !shouldAnnounce()) return null
+    // Sa place : ceux déjà passés, celui qui finit, puis lui.
+    const position = sequence.done + 2
+    return podcastAnnouncement({
+      message: next.message,
+      previous: previous.message,
+      position,
+      total: position + episodeAfter(next.attachmentId, sequence.from).length,
+      currentUserId,
+    })
+  }
+
   function playUnheard() {
     const first = unheardItems[0]
     if (!first) return
+    cancelHandoff()
     if (nowPlaying && nowPlaying.attachmentId !== first.attachmentId) {
       playersRef.current.get(nowPlaying.attachmentId)?.pause()
     }
-    setSequence({ done: 0 })
+    setSequence({ mode: "unheard", done: 0 })
     playItem(first.attachmentId)
+  }
+
+  // Le mode podcast : en groupe, dès deux vocaux. L'épisode reprend tout depuis
+  // le début, ou rattrape la discussion : seulement les vocaux pas encore
+  // écoutés, où qu'on les ait écoutés (ici, depuis la file de l'accueil…),
+  // dans l'ordre. Rattraper n'est proposé que s'il diffère de tout l'épisode.
+  const unheardInOrder = queue.filter((item) => isUnheard(item.message))
+  const podcastFrom = {
+    beginning: queue,
+    unheard: unheardInOrder.length < queue.length ? unheardInOrder : [],
+  } satisfies Record<PodcastStart, VoiceItem[]>
+  const isPodcastAvailable = groupName !== null && queue.length >= PODCAST_MIN_VOICES
+
+  /** La durée d'écoute de ces vocaux, à la vitesse choisie. */
+  function listenMsOf(items: VoiceItem[]) {
+    const totalMs = items.reduce((sum, item) => {
+      const attachment = item.message.attachments.find((entry) => entry.id === item.attachmentId)
+      return sum + (attachment?.voice?.durationMs ?? 0)
+    }, 0)
+    return totalMs / rate
+  }
+
+  // La voix la plus naturelle se choisit d'avance : l'ouverture de l'épisode n'attend pas.
+  useEffect(() => {
+    if (isPodcastAvailable) prepareVoice()
+  }, [isPodcastAvailable])
+
+  function startPodcast(from: PodcastStart) {
+    const items = podcastFrom[from]
+    const first = items[0]
+    if (!isPodcastAvailable || !groupName || !first) return
+
+    // Dans le geste : la synthèse vocale est débloquée pour tout l'épisode.
+    primeSpeech()
+    if (nowPlaying) playersRef.current.get(nowPlaying.attachmentId)?.pause()
+    setSequence({ mode: "podcast", from, done: 0 })
+    void handOffTo(first, {
+      opening: true,
+      announcement: shouldAnnounce()
+        ? podcastIntro({
+            groupName,
+            first: first.message,
+            total: items.length,
+            listenMs: listenMsOf(items),
+            isCatchUp: from === "unheard",
+            currentUserId,
+          })
+        : null,
+    })
   }
 
   function skipToNext() {
     const next = upcoming[0]
     if (!nowPlaying || !next) return
+    cancelHandoff()
     playersRef.current.get(nowPlaying.attachmentId)?.pause()
-    setSequence((current) => current && { done: current.done + 1 })
+    setSequence((current) => current && { ...current, done: current.done + 1 })
     playItem(next.attachmentId)
   }
 
@@ -488,7 +640,7 @@ export function VoicePlaybackProvider({
             : playingAttachment.name,
           artist:
             sequenceProgress && sequenceProgress.total > 1
-              ? `Vocal ${sequenceProgress.position} sur ${sequenceProgress.total}`
+              ? `${sequence?.mode === "podcast" ? "Podcast · " : ""}Vocal ${sequenceProgress.position} sur ${sequenceProgress.total}`
               : playingAttachment.voice
                 ? undefined
                 : playingItem.message.author.name,
@@ -528,6 +680,17 @@ export function VoicePlaybackProvider({
         unheardCount: unheardItems.length,
         playUnheard,
         sequence: sequenceProgress,
+        podcast: isPodcastAvailable
+          ? {
+              beginning: { count: podcastFrom.beginning.length, listenMs: listenMsOf(podcastFrom.beginning) },
+              unheard:
+                podcastFrom.unheard.length > 0
+                  ? { count: podcastFrom.unheard.length, listenMs: listenMsOf(podcastFrom.unheard) }
+                  : null,
+            }
+          : null,
+        isPodcast: sequence?.mode === "podcast",
+        startPodcast,
         skipToNext,
         hasNext: upcoming.length > 0,
         unheardImportantCount: unheardItems.filter((item) => item.message.important).length,

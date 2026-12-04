@@ -12,7 +12,7 @@ import {
 import { Cancel01 } from "@/components/animate-ui/icons/hugeicons/cancel-01"
 import { Pause } from "@/components/animate-ui/icons/hugeicons/pause"
 import { Play } from "@/components/animate-ui/icons/hugeicons/play"
-import { HeadphonesIcon, NextIcon } from "@hugeicons/core-free-icons"
+import { HeadphonesIcon, NextIcon, PodcastIcon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 import { Float } from "@/components/float"
 import { Button } from "@/components/ui/button"
@@ -69,6 +69,7 @@ function PlayerCard() {
     stop,
     getLevel,
     sequence,
+    isPodcast,
     skipToNext,
     hasNext,
   } = useVoicePlayback()
@@ -76,8 +77,13 @@ function PlayerCard() {
   if (!nowPlaying) return null
 
   const state = nowPlaying.isPlaying ? "En écoute" : "En pause"
-  // Lecture enchaînée : où l'on en est, plutôt que l'état seul.
-  const status = sequence && sequence.total > 1 ? `Vocal ${sequence.position} sur ${sequence.total}` : state
+  // Lecture enchaînée : où l'on en est, plutôt que l'état seul (« Podcast · 3 sur 12 » en épisode).
+  const status =
+    sequence && sequence.total > 1
+      ? isPodcast
+        ? `Podcast · ${sequence.position} sur ${sequence.total}`
+        : `Vocal ${sequence.position} sur ${sequence.total}`
+      : state
 
   return (
     <div className="flex w-72 max-w-[calc(100vw-3rem)] items-center gap-2 rounded-2xl border bg-card/95 p-1.5 pr-2 shadow-xl backdrop-blur-lg">
@@ -88,7 +94,7 @@ function PlayerCard() {
         getLevel={nowPlaying.isPlaying ? getLevel : undefined}
         className="m-1"
       >
-        <HugeiconsIcon icon={HeadphonesIcon} size={18} strokeWidth={2} aria-hidden />
+        <HugeiconsIcon icon={isPodcast ? PodcastIcon : HeadphonesIcon} size={18} strokeWidth={2} aria-hidden />
       </VoiceHalo>
 
       <div className="min-w-0 flex-1">

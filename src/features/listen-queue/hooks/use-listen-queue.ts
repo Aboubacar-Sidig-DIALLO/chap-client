@@ -10,7 +10,7 @@ import { useSocialEvents } from "@/features/social/hooks/use-social-events"
 import { apiUrl, profilePhotoSrc } from "@/lib/api"
 import { useMediaSession, voiceTrackTitle } from "@/lib/media-session"
 import { listenQueueApi } from "../lib/api"
-import { SPOKEN_END, spokenAnnouncement } from "../lib/labels"
+import { spokenAnnouncement, spokenEnd } from "../lib/labels"
 import {
   canSpeak,
   prepareVoice,
@@ -19,7 +19,7 @@ import {
   speak,
   storeAnnouncePreference,
   wait,
-} from "../lib/speech"
+} from "@/lib/speech"
 import type { UnheardVoice } from "../types"
 
 /** Une rafale de messages ne recharge la file qu'une fois. */
@@ -117,6 +117,11 @@ export function useListenQueue(activeKey: string | null) {
     onChange: scheduleRefresh,
     onMessage: scheduleRefresh,
     onMessageRemoved: scheduleRefresh,
+    // Écouté ailleurs (dans sa conversation, en podcast, sur un autre écran) : il n'est plus
+    // en attente, la file l'oublie aussitôt — on ne l'entend jamais deux fois.
+    onVoiceListened: ({ messageId }) => {
+      setVoices((list) => list.filter((voice) => voice.messageId !== messageId))
+    },
   })
 
   /** Dit au serveur où en est l'écoute (sans bloquer, sans erreur affichée). */
@@ -204,7 +209,7 @@ export function useListenQueue(activeKey: string | null) {
     // Tout est écouté : un dernier signal, pour le savoir sans regarder.
     setSession(null)
     playSound("done", CHIME_VOLUME)
-    if (announceNames) void speak(SPOKEN_END, new AbortController().signal)
+    if (announceNames) void speak(spokenEnd(), new AbortController().signal)
   }
 
   /** Lance la file — dans le geste de l'utilisateur : le carillon et la voix y sont autorisés. */

@@ -9,6 +9,7 @@ import type {
   MessageRemovedNotice,
   PresenceChange,
   SocialNotice,
+  VoiceListenedNotice,
 } from "../types"
 
 interface SocialEventHandlers {
@@ -23,6 +24,8 @@ interface SocialEventHandlers {
   onMessage?: (notice: MessageNotice) => void
   /** Un message annoncé a été retiré ou supprimé : il n'est plus à lire. */
   onMessageRemoved?: (notice: MessageRemovedNotice) => void
+  /** Vous avez écouté un vocal jusqu'au bout, ici ou sur un autre écran : il n'est plus en attente. */
+  onVoiceListened?: (notice: VoiceListenedNotice) => void
   /** Un ami arrive ou quitte l'application. */
   onPresence?: (change: PresenceChange) => void
   /** Un appel commence dans une de vos conversations : il sonne. */
@@ -46,6 +49,9 @@ export function useSocialEvents(handlers: SocialEventHandlers) {
   const handleMessageRemoved = useEffectEvent((notice: MessageRemovedNotice) =>
     handlers.onMessageRemoved?.(notice)
   )
+  const handleVoiceListened = useEffectEvent((notice: VoiceListenedNotice) =>
+    handlers.onVoiceListened?.(notice)
+  )
   const handlePresence = useEffectEvent((change: PresenceChange) => handlers.onPresence?.(change))
   const handleCallStarted = useEffectEvent((invite: CallInvite) => handlers.onCallStarted?.(invite))
   const handleCallChanged = useEffectEvent((change: CallChange) => handlers.onCallChanged?.(change))
@@ -59,6 +65,7 @@ export function useSocialEvents(handlers: SocialEventHandlers) {
     const onChange = ({ notice }: { notice: SocialNotice | null }) => handleChange(notice)
     const onMessage = (notice: MessageNotice) => handleMessage(notice)
     const onMessageRemoved = (notice: MessageRemovedNotice) => handleMessageRemoved(notice)
+    const onVoiceListened = (notice: VoiceListenedNotice) => handleVoiceListened(notice)
     const onPresence = (change: PresenceChange) => handlePresence(change)
     const onCallStarted = (invite: CallInvite) => handleCallStarted(invite)
     const onCallChanged = (change: CallChange) => handleCallChanged(change)
@@ -69,6 +76,7 @@ export function useSocialEvents(handlers: SocialEventHandlers) {
     socket.on("social:changed", onChange)
     socket.on("social:message", onMessage)
     socket.on("social:message-removed", onMessageRemoved)
+    socket.on("social:voice-listened", onVoiceListened)
     socket.on("presence:changed", onPresence)
     socket.on("call:started", onCallStarted)
     socket.on("call:changed", onCallChanged)
@@ -82,6 +90,7 @@ export function useSocialEvents(handlers: SocialEventHandlers) {
       socket.off("social:changed", onChange)
       socket.off("social:message", onMessage)
       socket.off("social:message-removed", onMessageRemoved)
+      socket.off("social:voice-listened", onVoiceListened)
       socket.off("presence:changed", onPresence)
       socket.off("call:started", onCallStarted)
       socket.off("call:changed", onCallChanged)

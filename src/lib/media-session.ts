@@ -2,6 +2,7 @@
 
 import { useEffect, useEffectEvent, useState } from "react"
 import { APP_NAME } from "./config"
+import { ofName } from "./spoken"
 
 /** Pas d'un « reculer / avancer » sans précision du système (bouton ±10 s). */
 const DEFAULT_SEEK_OFFSET_S = 10
@@ -208,6 +209,6 @@ export function useMediaSession({ track, isPlaying, controls }: UseMediaSessionO
  */
 export function voiceTrackTitle(authorName: string, groupName?: string | null) {
   const name = authorName.trim()
-  const from = /^[aeiouyàâäéèêëîïôöûüù]/i.test(name) ? `Vocal d'${name}` : `Vocal de ${name}`
+  const from = `Vocal ${ofName(name)}`
   return groupName ? `${from} · ${groupName}` : from
 }

@@ -40,6 +40,7 @@ import { FloatingPlayer } from "./floating-player"
 import { ImmersivePlayerProvider } from "./immersive-player"
 import { MessageActionsProvider } from "./message-actions"
 import { MessageList } from "./message-list"
+import { PodcastButton } from "./podcast-button"
 import { ReplyProvider } from "./reply-provider"
 import { VoicePlaybackProvider } from "./voice-playback"
 
@@ -247,6 +248,8 @@ export function ChatRoom({
                     connectionStatus={connectionStatus}
                     actions={
                       <>
+                        {/* En groupe : toute la conversation d'une traite, chaque voix annoncée. */}
+                        <PodcastButton />
                         {/* En groupe : poser une question vocale à tous (tour de table). */}
                         {conversation.type === "group" && (
                           <StartRoundTableButton
