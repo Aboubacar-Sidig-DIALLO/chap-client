@@ -44,6 +44,8 @@ type ConfirmDialogProps = ConfirmDialogOpening & {
   title: string
   description: React.ReactNode
   confirmLabel: string
+  /** Libellé du renoncement (« Annuler » par défaut), quand l'action elle-même s'appelle déjà ainsi. */
+  cancelLabel?: string
   /** `destructive` (par défaut) pour ce qui supprime ou retire. */
   tone?: "destructive" | "default"
   /** Réglage lié à l'action (ex. une option), entre l'explication et les boutons. */
@@ -63,6 +65,7 @@ export function ConfirmDialog({
   title,
   description,
   confirmLabel,
+  cancelLabel = "Annuler",
   tone = "destructive",
   children,
   isConfirmDisabled = false,
@@ -102,7 +105,7 @@ export function ConfirmDialog({
             <AlertDialog.Close
               className={buttonVariants({ variant: "outline", size: "lg", className: "h-11 sm:h-9" })}
             >
-              Annuler
+              {cancelLabel}
             </AlertDialog.Close>
             <AlertDialog.Close
               onClick={onConfirm}

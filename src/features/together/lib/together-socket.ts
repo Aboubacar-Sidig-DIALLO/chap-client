@@ -16,8 +16,8 @@ export interface TogetherServerEvents {
   "together:updated": (event: TogetherListening) => void
   /** Une réaction en direct d'un autre participant ; `atMs` : où en était le vocal. */
   "together:reaction": (event: { id: string; user: ChatUser; emoji: ReactionEmoji; atMs: number }) => void
-  /** Écoute finie (`finished`) ou arrêtée pour tous (`stopped`). */
-  "together:ended": (event: { id: string; reason: "finished" | "stopped" }) => void
+  /** Écoute finie (`finished`), ou annulée par son émetteur, vocal retiré (`cancelled`). */
+  "together:ended": (event: { id: string; reason: "finished" | "cancelled" }) => void
 }
 
 export interface TogetherClientEvents {
@@ -31,8 +31,8 @@ export interface TogetherClientEvents {
     ack: (response: { ok: true } | { ok: false; error: string }) => void
   ) => void
   "together:react": (payload: { emoji: ReactionEmoji }) => void
-  /** Arrête pour tous (celui qui l'a lancée, ou un modérateur ; le serveur vérifie). */
-  "together:stop": () => void
+  /** Annule l'écoute pour tous et retire le vocal (son émetteur seul ; le serveur vérifie). */
+  "together:cancel": (ack: (response: { ok: true } | { ok: false; error: string }) => void) => void
   /** Met en pause ou reprend pour tous. */
   "together:toggle-pause": () => void
   /** Place le vocal à `atMs` pour tous (revenir en arrière, sauter) ; la pause est conservée. */

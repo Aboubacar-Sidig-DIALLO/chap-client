@@ -18,7 +18,7 @@ const NO_ANSWER = "La connexion a échoué. Réessayez."
 
 /**
  * L'écoute ensemble d'une conversation, indépendante de React : le protocole
- * (lancer, rejoindre, réagir, arrêter), l'écart d'horloge avec le serveur et
+ * (lancer, rejoindre, réagir, piloter, annuler), l'écart d'horloge avec le serveur et
  * les réactions qui s'envolent. La lecture synchronisée du vocal, elle, se
  * fait dans la scène (`useSyncedAudio`).
  */
@@ -79,8 +79,8 @@ export class TogetherSession {
         const { listening } = this.snapshot
         if (listening?.id !== id) return
         this.update({ listening: null, isJoined: false })
-        if (reason === "stopped" && listening.by.id !== this.currentUser.id) {
-          this.notify(`${listening.by.name} a arrêté l'écoute`)
+        if (reason === "cancelled" && listening.by.id !== this.currentUser.id) {
+          this.notify(`${listening.by.name} a annulé l'écoute`)
         }
       },
     })
@@ -126,8 +126,17 @@ export class TogetherSession {
     this.socket.emit("together:react", { emoji })
   }
 
-  /** Arrête pour tous (le serveur vérifie qu'on en a le droit). */
-  stop = () => this.socket.emit("together:stop")
+  /**
+   * Annule l'écoute pour tous et retire son vocal de la conversation (le
+   * serveur vérifie qu'on en est l'émetteur). La fin arrive à tous par
+   * `together:ended`, le retrait par `message:unsent`.
+   */
+  cancel = () => {
+    this.socket.timeout(SERVER_TIMEOUT_MS).emit("together:cancel", (error, response) => {
+      if (error) this.notify(NO_ANSWER)
+      else if (!response.ok) this.notify(response.error)
+    })
+  }
 
   /** Met en pause ou reprend pour tous (horloge partagée). */
   togglePause = () => this.socket.emit("together:toggle-pause")

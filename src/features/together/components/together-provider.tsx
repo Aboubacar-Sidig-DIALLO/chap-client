@@ -21,8 +21,8 @@ interface TogetherContextValue extends TogetherSnapshot {
    */
   isAvailable: boolean
   /**
-   * On pilote l'écoute en cours pour tous (pause, reprise, arrêt) : on l'a
-   * lancée, ou on modère le groupe. Le serveur revérifie.
+   * On pilote l'écoute pour tous (pause, reprise, revenir en arrière,
+   * annuler) : seul l'émetteur du vocal, qui l'a lancé. Le serveur revérifie.
    */
   canControl: boolean
   /** Le vocal a été entendu ensemble presque en entier : il compte comme écouté. */
@@ -58,8 +58,6 @@ interface ActiveTogetherProps {
   messages: ChatMessage[]
   /** Qui a la conversation ouverte (vous compris). */
   onlineUsers: ChatUser[]
-  /** Propriétaire ou administrateur du groupe : il peut arrêter n'importe quelle écoute. */
-  canModerate: boolean
   onListenProgress: (messageId: string, percent: number) => void
   onListened: (message: ChatMessage) => void
   children: React.ReactNode
@@ -70,7 +68,6 @@ function ActiveTogetherProvider({
   currentUser,
   messages,
   onlineUsers,
-  canModerate,
   onListenProgress,
   onListened,
   children,
@@ -122,7 +119,7 @@ function ActiveTogetherProvider({
         audience,
         message,
         isAvailable,
-        canControl: snapshot.listening !== null && (snapshot.listening.by.id === currentUser.id || canModerate),
+        canControl: snapshot.listening?.by.id === currentUser.id,
         acknowledgeHeard: (heard) => {
           if (heard.author.id === currentUser.id) return
           onListenProgress(heard.id, 100)

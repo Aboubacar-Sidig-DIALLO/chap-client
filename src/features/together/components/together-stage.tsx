@@ -1,12 +1,13 @@
 "use client"
 
-import { useEffect, useEffectEvent, useRef } from "react"
-import { Cancel01Icon, StopCircleIcon, Tick02Icon } from "@hugeicons/core-free-icons"
+import { useEffect, useEffectEvent, useRef, useState } from "react"
+import { Cancel01Icon, Tick02Icon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 import { AnimatePresence, motion } from "motion/react"
 import { blur, ReducedMotionConfig, scale, spring, transition, useTempoTransition } from "@animate-ui/react/utils/motion"
 import { Pause } from "@/components/animate-ui/icons/hugeicons/pause"
 import { Play } from "@/components/animate-ui/icons/hugeicons/play"
+import { ConfirmDialog } from "@/components/confirm-dialog"
 import { Button } from "@/components/ui/button"
 import { Spinner } from "@/components/ui/spinner"
 import { LiveDot } from "@/features/call/components/live-dot"
@@ -28,6 +29,10 @@ import { useTogether } from "./together-provider"
 
 /** Avatars affichés de ceux qui écoutent ; au-delà, « +3 ». */
 const MAX_AVATARS = 4
+
+/** Éléments qui ont déjà leur usage d'Espace (bouton, réaction, feuille de confirmation…). */
+const OWNS_SPACE_SELECTOR =
+  'button, a, input, textarea, select, [contenteditable="true"], [role="dialog"], [role="alertdialog"]'
 
 /**
  * L'écoute ensemble dans la conversation : la scène quand on l'écoute, une
@@ -122,7 +127,7 @@ function ListeningScene({ listening, message, url }: ListeningSceneProps) {
   })
   const levels = message.attachments.find((attachment) => attachment.voice)?.voice?.waveform ?? []
   const isMine = listening.by.id === currentUserId
-  // Seul celui qui pilote l'écoute la met en pause ; les autres suivent.
+  // Seul l'émetteur du vocal pilote la lecture (pause, reprise, retour) ; les autres suivent.
   const canTogglePause = canControl && (status === "playing" || status === "paused" || status === "countdown")
 
   // Arrivé au bout : entendu ensemble presque en entier, le vocal compte comme écouté.
@@ -136,20 +141,11 @@ function ListeningScene({ listening, message, url }: ListeningSceneProps) {
     if (status === "finished") acknowledge()
   }, [status])
 
-  // Échap quitte (chez soi) ; Espace met en pause / reprend pour tous.
+  // Espace met en pause / reprend pour tous — sauf sur un élément qui a déjà son usage de la touche.
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") {
-        session.leave()
-        return
-      }
-      if (event.code !== "Space" || event.repeat) return
-      const target = event.target
-      if (target instanceof HTMLElement) {
-        const tag = target.tagName
-        if (tag === "INPUT" || tag === "TEXTAREA" || target.isContentEditable) return
-      }
-      if (!canTogglePause) return
+      if (event.code !== "Space" || event.repeat || !canTogglePause) return
+      if (event.target instanceof HTMLElement && event.target.closest(OWNS_SPACE_SELECTOR)) return
       event.preventDefault()
       session.togglePause()
     }
@@ -182,22 +178,12 @@ function ListeningScene({ listening, message, url }: ListeningSceneProps) {
           <span className="truncate">Écoute ensemble</span>
         </span>
         <Listeners users={audience} />
-        {/* Contrôles de session en haut : hors de l'orbe du compositeur, toujours accessibles. */}
-        <div className="ml-auto flex shrink-0 items-center gap-1">
-          {canControl && <StopForAllButton onStop={session.stop} />}
-          <Button
-            variant="ghost"
-            onClick={session.leave}
-            aria-label="Quitter l'écoute (elle continue pour les autres)"
-            title="Quitter l'écoute (elle continue pour les autres)"
-            className="h-10 gap-1.5 rounded-full px-3 text-muted-foreground simple:h-12 simple:text-base"
-          >
-            <HugeiconsIcon icon={Cancel01Icon} size={18} strokeWidth={2} aria-hidden />
-            <span aria-hidden className="max-sm:hidden simple:inline">
-              Quitter
-            </span>
-          </Button>
-        </div>
+        {/* L'émetteur seul peut annuler : en haut, hors de l'orbe du compositeur. */}
+        {canControl && (
+          <div className="ml-auto shrink-0">
+            <CancelListeningButton onConfirm={session.cancel} />
+          </div>
+        )}
       </header>
 
       <div className="relative flex min-h-0 flex-1 flex-col items-center justify-center gap-6 px-6 text-center">
@@ -216,7 +202,7 @@ function ListeningScene({ listening, message, url }: ListeningSceneProps) {
             {message.author.id === currentUserId ? "Votre vocal" : `Le vocal de ${message.author.name}`}
           </h2>
           <p role="status" className="text-sm text-pretty text-muted-foreground simple:text-base">
-            {caption({ status, by: listening.by, isMine, canControl, audience })}
+            {caption({ status, by: listening.by, isMine, audience })}
           </p>
         </div>
 
@@ -245,14 +231,13 @@ interface CaptionInput {
   status: SyncedStatus
   /** Qui a lancé l'écoute. */
   by: ChatUser
+  /** C'est son vocal : on pilote la lecture, l'invitation à toucher l'orbe est pour soi. */
   isMine: boolean
-  /** On peut mettre en pause / reprendre : l'invitation à toucher l'orbe n'est que pour soi. */
-  canControl: boolean
   audience: ChatUser[]
 }
 
 /** Ce qui se passe, en une phrase. */
-function caption({ status, by, isMine, canControl, audience }: CaptionInput) {
+function caption({ status, by, isMine, audience }: CaptionInput) {
   switch (status) {
     case "countdown":
       return isMine ? "Vous lancez l'écoute… prêts ?" : `${by.name} lance l'écoute… prêts ?`
@@ -261,7 +246,7 @@ function caption({ status, by, isMine, canControl, audience }: CaptionInput) {
     case "blocked":
       return "Touchez l'orbe pour écouter avec eux"
     case "paused":
-      if (canControl) return "En pause · touchez l'orbe pour reprendre"
+      if (isMine) return "En pause · touchez l'orbe pour reprendre"
       return `En pause · ${by.name.split(" ")[0]} reprendra pour tous`
     case "finished":
       return "Écoute terminée"
@@ -404,24 +389,34 @@ function Listeners({ users }: { users: ChatUser[] }) {
 }
 
 /**
- * Arrête l'écoute pour tout le monde (auteur ou modérateur ; le serveur revérifie).
- * En-tête : hors de l'orbe, à côté de « Quitter ». Mobile : libellé court.
+ * Annule l'écoute pour tous et supprime le vocal (émetteur seul ; le serveur
+ * revérifie). Définitif : on confirme d'abord, sans qu'« Annuler » ne
+ * réponde à « Annuler » dans la feuille.
  */
-function StopForAllButton({ onStop }: { onStop: () => void }) {
+function CancelListeningButton({ onConfirm }: { onConfirm: () => void }) {
+  const [isConfirming, setIsConfirming] = useState(false)
+
   return (
-    <Button
-      variant="ghost"
-      onClick={onStop}
-      aria-label="Arrêter l'écoute pour tous"
-      title="Arrêter l'écoute pour tous"
-      className="h-10 gap-1.5 rounded-full px-3 text-destructive hover:bg-destructive/10 hover:text-destructive simple:h-12 simple:text-base"
-    >
-      <HugeiconsIcon icon={StopCircleIcon} size={18} strokeWidth={2} aria-hidden />
-      <span aria-hidden>
-        <span className="sm:hidden">Arrêter</span>
-        <span className="hidden sm:inline">Arrêter pour tous</span>
-      </span>
-    </Button>
+    <>
+      <Button
+        variant="ghost"
+        onClick={() => setIsConfirming(true)}
+        aria-haspopup="dialog"
+        className="h-10 gap-1.5 rounded-full px-3 text-destructive hover:bg-destructive/10 hover:text-destructive simple:h-12 simple:text-base"
+      >
+        <HugeiconsIcon icon={Cancel01Icon} size={18} strokeWidth={2} aria-hidden />
+        Annuler
+      </Button>
+      <ConfirmDialog
+        open={isConfirming}
+        onOpenChange={setIsConfirming}
+        title="Annuler l'écoute ?"
+        description="L'écoute s'arrête pour tout le monde et votre vocal est supprimé de la conversation. C'est définitif."
+        confirmLabel="Annuler et supprimer"
+        cancelLabel="Continuer l'écoute"
+        onConfirm={onConfirm}
+      />
+    </>
   )
 }
 

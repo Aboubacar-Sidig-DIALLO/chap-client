@@ -227,7 +227,6 @@ export function ChatRoom({
                 currentUser={currentUser}
                 messages={messages}
                 onlineUsers={onlineUsers}
-                canModerate={rights.moderate}
                 onListenProgress={reportListenProgress}
                 onListened={markListened}
               >
