@@ -1,4 +1,6 @@
+import { Suspense } from "react"
 import type { Metadata } from "next"
+import { PageLoading } from "@/components/page-loading"
 import { DeviceLoginPage } from "@/features/auth/components/device-login-page"
 
 export const metadata: Metadata = {
@@ -11,5 +13,10 @@ export const metadata: Metadata = {
 
 /** Ouvert en scannant le QR code d'un ordinateur : confirmer sa connexion depuis le téléphone. */
 export default function ConnectDevicePage() {
-  return <DeviceLoginPage />
+  // Le code (`useParams`) n'est connu qu'à la requête : le reste de la page est prérendu.
+  return (
+    <Suspense fallback={<PageLoading />}>
+      <DeviceLoginPage />
+    </Suspense>
+  )
 }

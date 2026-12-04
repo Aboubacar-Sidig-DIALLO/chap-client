@@ -1,4 +1,6 @@
+import { Suspense } from "react"
 import type { Metadata } from "next"
+import { PageLoading } from "@/components/page-loading"
 import { GuestCallPage } from "@/features/call-guests/components/guest-call-page"
 
 export const metadata: Metadata = {
@@ -11,5 +13,10 @@ export const metadata: Metadata = {
 
 /** Invité d'un appel de groupe, sans compte : l'appel, et rien d'autre, le temps qu'il dure. */
 export default function GuestCallRoute() {
-  return <GuestCallPage />
+  // Le lien (`useParams`) n'est connu qu'à la requête : le reste de la page est prérendu.
+  return (
+    <Suspense fallback={<PageLoading />}>
+      <GuestCallPage />
+    </Suspense>
+  )
 }

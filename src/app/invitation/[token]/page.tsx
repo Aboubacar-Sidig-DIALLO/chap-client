@@ -1,4 +1,6 @@
+import { Suspense } from "react"
 import type { Metadata } from "next"
+import { PageLoading } from "@/components/page-loading"
 import { InvitePage } from "@/features/invites/components/invite-page"
 
 export const metadata: Metadata = {
@@ -11,5 +13,10 @@ export const metadata: Metadata = {
 
 /** Invitation éphémère ouverte par un lien ou un QR code : devenir ami, ou rejoindre un groupe. */
 export default function InvitationPage() {
-  return <InvitePage />
+  // Le lien (`useParams`) n'est connu qu'à la requête : le reste de la page est prérendu.
+  return (
+    <Suspense fallback={<PageLoading />}>
+      <InvitePage />
+    </Suspense>
+  )
 }
