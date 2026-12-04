@@ -55,7 +55,8 @@ interface ViewOnceMessageProps {
  * Un message à vue unique dans la conversation. Son contenu n'y est jamais :
  * - reçu, une carte invite à l'ouvrir ; on ne l'ouvre qu'une fois, puis il
  *   ne reste que sa trace (« Photo vue ») ;
- * - envoyé, la carte dit qui l'a déjà ouvert.
+ * - envoyé, la carte dit qui l'a déjà ouvert, et son auteur le rouvre à
+ *   volonté : la restriction ne vaut que pour ses destinataires.
  *
  * Un texte se dévoile sur place, dans sa bulle, et s'y lit tant qu'on reste
  * dans la conversation : la quitter l'efface (il ne vivait qu'en mémoire).
@@ -85,7 +86,10 @@ export function ViewOnceMessage({ message, isOwn, currentUserId }: ViewOnceMessa
   const loadingRef = useRef<AbortController | null>(null)
 
   const hasOpened = viewOnce.openedBy.some((user) => user.id === currentUserId)
-  const canOpen = !isOwn && !hasOpened && message.status === "sent" && openViewOnce !== null
+  // La restriction ne vaut que pour les destinataires : son auteur le rouvre à volonté.
+  const canOpen = (isOwn || !hasOpened) && message.status === "sent" && openViewOnce !== null
+  /** Auteur : son texte, ouvert, se replie d'un geste et se rouvre sans repasser par le serveur. */
+  const [isOwnTextHidden, setIsOwnTextHidden] = useState(false)
 
   // Contenu remplacé, visionneuse fermée ou message disparu : il quitte la mémoire.
   useEffect(() => (files ? () => releaseViewOnceFiles(files) : undefined), [files])
@@ -107,6 +111,11 @@ export function ViewOnceMessage({ message, isOwn, currentUserId }: ViewOnceMessa
 
   async function open() {
     if (!canOpen || isConfirming) return
+    // Son propre texte, déjà là : il se redéplie, simplement.
+    if (isOwn && revealedText !== null) {
+      setIsOwnTextHidden(false)
+      return
+    }
     setIsConfirming(true)
     setError(null)
     // Un seul son à la fois : le vocal en cours de lecture se met en pause.
@@ -119,7 +128,10 @@ export function ViewOnceMessage({ message, isOwn, currentUserId }: ViewOnceMessa
       return
     }
     // Un texte n'a pas de visionneuse : il se dévoile dans sa bulle (`revealedText`).
-    if (summary.kind === "text") return
+    if (summary.kind === "text") {
+      setIsOwnTextHidden(false)
+      return
+    }
 
     const controller = new AbortController()
     loadingRef.current = controller
@@ -143,7 +155,13 @@ export function ViewOnceMessage({ message, isOwn, currentUserId }: ViewOnceMessa
   }
 
   const icon = summary.kind ? KIND_ICONS[summary.kind] : Attachment01Icon
-  const state = isOwn ? "own" : revealedText !== null ? "revealed" : hasOpened ? "opened" : "closed"
+  const isTextShown = revealedText !== null && !(isOwn && isOwnTextHidden)
+  const state = isTextShown ? "revealed" : isOwn ? "own" : hasOpened ? "opened" : "closed"
+  /** Côté auteur : qui l'a déjà ouvert (« Lu par Léa »), ou « Pas encore lu ». */
+  const receipt =
+    viewOnce.openedBy.length > 0
+      ? `${summary.copy.doneBy} ${formatNameList(viewOnce.openedBy.map((user) => user.name))}`
+      : summary.copy.pending
 
   return (
     <div
@@ -151,23 +169,36 @@ export function ViewOnceMessage({ message, isOwn, currentUserId }: ViewOnceMessa
       className="flex max-w-[85cqw] flex-col items-start gap-1 transition-opacity data-[status=sending]:opacity-60 group-data-[align=end]/message:items-end sm:max-w-[75cqw]"
     >
       <Swap swapKey={state} className="max-w-full">
+        {/* Son propre message : la restriction n'est que pour les autres, il se rouvre à volonté. */}
         {state === "own" && (
-          <div className={cn(CARD_CLASS, "rounded-br-md bg-primary text-primary-foreground")}>
-            <KindDisc icon={icon} className="bg-primary-foreground/15" />
-            <CardText
-              title={summary.title}
-              detail={
-                viewOnce.openedBy.length > 0
-                  ? `${summary.copy.doneBy} ${formatNameList(viewOnce.openedBy.map((user) => user.name))}`
-                  : summary.copy.pending
-              }
-              modeLabel={modeLabel}
-            />
-          </div>
+          <AnimateIcon animateOnHover animateOnTap asChild>
+            <button
+              type="button"
+              onClick={() => void open()}
+              disabled={!canOpen || isConfirming}
+              aria-busy={isConfirming}
+              aria-label={`${summary.copy.open} votre message : ${summary.title}, ${modeLabel.toLowerCase()} pour ses destinataires. ${receipt}.`}
+              className={cn(
+                CARD_CLASS,
+                "press w-72 rounded-br-md bg-primary text-primary-foreground outline-none [--press-scale:0.985] hover:bg-primary/90 focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-default"
+              )}
+            >
+              <KindDisc icon={icon} isBusy={isConfirming} className="bg-primary-foreground/15" />
+              <CardText title={summary.title} detail={receipt} modeLabel={modeLabel} />
+              <span aria-hidden className="shrink-0 rounded-full bg-primary-foreground/15 px-2.5 py-1 text-xs font-medium">
+                {summary.copy.open}
+              </span>
+            </button>
+          </AnimateIcon>
         )}
 
         {state === "revealed" && revealedText !== null && (
-          <RevealedText text={revealedText} message={message} currentUserId={currentUserId} />
+          <RevealedText
+            text={revealedText}
+            message={message}
+            currentUserId={currentUserId}
+            own={isOwn ? { modeLabel, receipt, onHide: () => setIsOwnTextHidden(true) } : null}
+          />
         )}
 
         {state === "opened" && (
@@ -230,6 +261,7 @@ export function ViewOnceMessage({ message, isOwn, currentUserId }: ViewOnceMessa
           total={viewOnce.items.length}
           author={message.author}
           modeLabel={modeLabel}
+          isAuthor={isOwn}
           open={isViewerOpen}
           onClose={closeViewer}
           // Évaporé à l'écran : il quitte aussi la mémoire.
@@ -245,42 +277,74 @@ function preventCopy(event: React.ClipboardEvent) {
   event.preventDefault()
 }
 
+/** Son propre texte à lecture unique, ouvert : ce que l'auteur en voit en plus. */
+interface OwnTextInfo {
+  modeLabel: string
+  /** « Lu par Léa », « Pas encore lu ». */
+  receipt: string
+  /** Le replier (il se rouvre d'un geste). */
+  onHide: () => void
+}
+
 /**
- * Le texte, ouvert : il sort du flou dans une bulle au liseré de la vue
- * unique, qui rappelle qu'il s'effacera dès qu'on quittera la conversation.
- * Ni sélection ni copie.
+ * Le texte, ouvert : il sort du flou dans sa bulle.
+ * - Reçu : liseré de la vue unique, rappel qu'il s'effacera dès qu'on
+ *   quittera la conversation ; ni sélection ni copie.
+ * - Envoyé (`own`) : c'est le vôtre, aucune restriction ; la bulle dit qui
+ *   l'a lu et se replie d'un geste.
  */
 function RevealedText({
   text,
   message,
   currentUserId,
+  own,
 }: {
   text: string
   message: ChatMessage
   currentUserId: string
+  own: OwnTextInfo | null
 }) {
   const reveal = useTempoTransition(transition.disclosure)
+  const isOwn = own !== null
 
   return (
     <MessageBubble
-      isOwn={false}
+      isOwn={isOwn}
       status="sent"
-      isMentioningYou={message.mentions?.some((user) => user.id === currentUserId)}
-      onCopy={preventCopy}
-      onCut={preventCopy}
-      className="flex flex-col gap-1.5 ring-1 ring-read/30 ring-inset select-none"
+      isMentioningYou={!isOwn && message.mentions?.some((user) => user.id === currentUserId)}
+      onCopy={isOwn ? undefined : preventCopy}
+      onCut={isOwn ? undefined : preventCopy}
+      className={cn("flex flex-col gap-1.5", !isOwn && "ring-1 ring-read/30 ring-inset select-none")}
     >
       <motion.span
         initial={{ opacity: 0, filter: "blur(10px)" }}
         animate={{ opacity: 1, filter: "blur(0px)", transitionEnd: { filter: "none" } }}
         transition={{ ...reveal, duration: 0.6 }}
       >
-        <MessageText content={text} mentions={message.mentions} currentUserId={currentUserId} isOwn={false} />
+        <MessageText content={text} mentions={message.mentions} currentUserId={currentUserId} isOwn={isOwn} />
       </motion.span>
-      <span className="flex items-center gap-1 text-[11px] leading-tight text-read">
-        <ViewOnceIcon size={12} />
-        S&apos;effacera quand vous quitterez la conversation
-      </span>
+      {own ? (
+        <span className="flex items-center gap-2 text-[11px] leading-tight text-primary-foreground/80">
+          <span className="flex min-w-0 flex-1 items-center gap-1">
+            <ViewOnceIcon size={12} />
+            <span className="truncate">
+              {own.modeLabel} · {own.receipt}
+            </span>
+          </span>
+          <button
+            type="button"
+            onClick={own.onHide}
+            className="press -my-1 shrink-0 rounded-full px-2 py-1 font-medium text-primary-foreground outline-none hover:bg-primary-foreground/15 focus-visible:ring-2 focus-visible:ring-primary-foreground/50"
+          >
+            Masquer
+          </button>
+        </span>
+      ) : (
+        <span className="flex items-center gap-1 text-[11px] leading-tight text-read">
+          <ViewOnceIcon size={12} />
+          S&apos;effacera quand vous quitterez la conversation
+        </span>
+      )}
     </MessageBubble>
   )
 }

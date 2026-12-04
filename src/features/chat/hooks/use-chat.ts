@@ -477,18 +477,20 @@ export function useChat(
   }
 
   /**
-   * Ouvre un message à vue unique reçu : la réponse donne, pour cette fois
-   * seulement, son texte (gardé jusqu'à ce qu'on quitte la conversation) ou
-   * de quoi télécharger ses fichiers. Il est aussitôt « ouvert ».
+   * Ouvre un message à vue unique : la réponse donne son texte (gardé jusqu'à
+   * ce qu'on quitte la conversation) ou de quoi télécharger ses fichiers.
+   * Reçu, c'est la seule fois, et il est aussitôt « ouvert » ; envoyé, son
+   * auteur le rouvre à volonté, sans compter parmi ceux qui l'ont ouvert.
    */
   function openViewOnce(messageId: string): Promise<ViewOnceOpenAck> {
+    const isOwn = messages.some((message) => message.id === messageId && message.author.id === currentUser.id)
     return new Promise((resolve) =>
       socket.timeout(ACK_TIMEOUT_MS).emit("view-once:open", messageId, (error, response) => {
         if (error) return resolve({ ok: false, error: ACTION_FAILED })
         if (response.ok) {
           const { text } = response
           if (text) setRevealedTexts((previous) => new Map(previous).set(messageId, text))
-          addOpener(messageId, currentUser)
+          if (!isOwn) addOpener(messageId, currentUser)
         }
         resolve(response)
       })

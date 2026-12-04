@@ -62,6 +62,11 @@ interface ViewOnceViewerProps {
   author: ChatUser
   /** « Lecture unique », « Écoute unique », « Vue unique » ou « Ouverture unique ». */
   modeLabel: string
+  /**
+   * Son auteur le regarde : la restriction ne vaut que pour ses destinataires.
+   * Il le rouvre à volonté, rien ne lui est retiré à la fermeture.
+   */
+  isAuthor?: boolean
   /** `false` : la visionneuse se ferme (et son contenu s'évapore). */
   open: boolean
   /** Demande de fermeture : bouton, Échap, glissement, fin du dernier vocal. */
@@ -83,6 +88,7 @@ export function ViewOnceViewer({
   total,
   author,
   modeLabel,
+  isAuthor = false,
   open,
   onClose,
   onExited,
@@ -136,7 +142,7 @@ export function ViewOnceViewer({
         <Dialog.Backdrop className="fixed inset-0 z-50 bg-background" />
         <Dialog.Popup
           onKeyDown={handleKeyDown}
-          onContextMenu={preventSaving}
+          onContextMenu={isAuthor ? undefined : preventSaving}
           className="fixed inset-0 z-50 overflow-hidden bg-background text-foreground outline-none select-none"
         >
           <ReducedMotionConfig>
@@ -179,7 +185,7 @@ export function ViewOnceViewer({
                         variant="ghost"
                         size="icon"
                         onClick={onClose}
-                        aria-label="Fermer et effacer"
+                        aria-label={isAuthor ? "Fermer" : "Fermer et effacer"}
                         className={ROUND_BUTTON_CLASS}
                       >
                         <Cancel01 size={20} />
@@ -222,11 +228,17 @@ export function ViewOnceViewer({
                 </main>
 
                 <footer className="flex items-center justify-center gap-1.5 px-6 pb-[max(1rem,env(safe-area-inset-bottom))] text-center text-xs text-muted-foreground">
-                  <HugeiconsIcon icon={ViewOffSlashIcon} size={14} strokeWidth={2} aria-hidden />
+                  {isAuthor ? (
+                    <ViewOnceIcon size={14} />
+                  ) : (
+                    <HugeiconsIcon icon={ViewOffSlashIcon} size={14} strokeWidth={2} aria-hidden />
+                  )}
                   <span>
-                    {file?.kind === "voice"
-                      ? "Se referme à la fin · ne pourra pas être réécouté"
-                      : "Fermez pour l'effacer définitivement"}
+                    {isAuthor
+                      ? "Vous le rouvrez à volonté · ses destinataires, une seule fois"
+                      : file?.kind === "voice"
+                        ? "Se referme à la fin · ne pourra pas être réécouté"
+                        : "Fermez pour l'effacer définitivement"}
                     <span className="hidden pointer-coarse:inline"> · ou glissez vers le bas</span>
                   </span>
                 </footer>
