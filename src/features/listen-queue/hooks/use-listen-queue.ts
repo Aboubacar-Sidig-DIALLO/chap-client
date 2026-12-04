@@ -203,7 +203,7 @@ export function useListenQueue(activeKey: string | null) {
     }
     // Tout est écouté : un dernier signal, pour le savoir sans regarder.
     setSession(null)
-    playSound("success", CHIME_VOLUME)
+    playSound("done", CHIME_VOLUME)
     if (announceNames) void speak(SPOKEN_END, new AbortController().signal)
   }
 

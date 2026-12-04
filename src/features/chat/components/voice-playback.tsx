@@ -1,6 +1,7 @@
 "use client"
 
 import { createContext, use, useEffect, useEffectEvent, useRef, useState } from "react"
+import { HANDOFF_DURATION_MS, playSound } from "@/components/ui-sounds"
 import { createAudioMeter, elementSource, type AudioMeter } from "@/components/voice-audio"
 import { useSimpleMode } from "@/features/simple-mode/hooks/use-simple-mode"
 import { profilePhotoSrc } from "@/lib/api"
@@ -64,11 +65,11 @@ interface VoicePlaybackContextValue {
    * puis les autres, du plus ancien au plus récent.
    */
   playUnheard: () => void
-  /** Lecture enchaînée en cours ; `null` sinon. */
+  /** Place du vocal en cours dans la lecture enchaînée ou dans sa suite de vocaux ; `null` s'il est seul. */
   sequence: SequenceProgress | null
-  /** Passe au vocal non écouté suivant (celui en cours reste « non écouté »). */
+  /** Passe au vocal suivant (celui en cours reste « non écouté »). */
   skipToNext: () => void
-  /** Il reste un vocal non écouté après celui en cours. */
+  /** Un vocal suit celui en cours (dans sa suite, ou dans la lecture enchaînée). */
   hasNext: boolean
   /** Vocal reçu que l'utilisateur n'a pas encore écouté. */
   isUnheard: (message: ChatMessage) => boolean
@@ -108,6 +109,11 @@ interface VoicePlaybackContextValue {
 
 const SILENCE = new Float32Array(8)
 
+/** La tonalité entre deux vocaux : bien audible, sans couvrir la voix qui suit. */
+const HANDOFF_VOLUME = 0.7
+/** Un souffle après la tonalité, avant la voix suivante. */
+const HANDOFF_BREATH_MS = 250
+
 const VoicePlaybackContext = createContext<VoicePlaybackContextValue | null>(null)
 
 export function useVoicePlayback() {
@@ -136,7 +142,8 @@ interface VoicePlaybackProviderProps {
  * Coordonne l'écoute dans la conversation : un seul vocal à la fois, une
  * vitesse commune (retenue par l'appareil), les accusés « en écoute » puis
  * « écouté », et l'enchaînement :
- * - un vocal fini passe au suivant s'il n'a pas été écouté (une suite de vocaux) ;
+ * - un vocal fini passe au suivant tant qu'ils se suivent dans la conversation
+ *   (une suite de vocaux, sans autre message entre eux), écoutés ou non ;
  * - « Écouter les vocaux » (`playUnheard`) joue tous les non écoutés à la
  *   suite, même séparés par d'autres messages, avec sa progression (`sequence`) :
  *   les vocaux marqués importants d'abord, puis les autres.
@@ -161,6 +168,10 @@ export function VoicePlaybackProvider({
   const [nowPlaying, setNowPlaying] = useState<NowPlaying | null>(null)
   /** Lecture enchaînée (« Écouter les vocaux ») : nombre de vocaux déjà passés. */
   const [sequence, setSequence] = useState<{ done: number } | null>(null)
+  /** Le passage au vocal suivant, le temps de la tonalité ; annulé par tout autre geste. */
+  const handoffRef = useRef<ReturnType<typeof setTimeout>>(undefined)
+  /** Le vocal atteint par enchaînement : à sa fin, s'il n'y a plus de suite, le son de fin. */
+  const chainedIdRef = useRef<string | null>(null)
   // Fonctions stables : lues à chaque image, elles ne relancent aucune boucle d'animation.
   const [readers] = useState(() => ({
     getLevel: () => meterRef.current?.getLevel() ?? 0,
@@ -178,6 +189,7 @@ export function VoicePlaybackProvider({
     window.addEventListener("pointerdown", wake, true)
     window.addEventListener("keydown", wake, true)
     return () => {
+      clearTimeout(handoffRef.current)
       window.removeEventListener("pointerdown", wake, true)
       window.removeEventListener("keydown", wake, true)
       meterRef.current?.disconnect()
@@ -253,7 +265,33 @@ export function VoicePlaybackProvider({
     }
   }
 
+  /** Annule le passage au vocal suivant s'il est en cours ; `true` s'il l'était. */
+  function cancelHandoff() {
+    if (handoffRef.current === undefined) return false
+    clearTimeout(handoffRef.current)
+    handoffRef.current = undefined
+    return true
+  }
+
+  /**
+   * Passe au vocal suivant après une petite tonalité : on entend qu'un autre
+   * vocal commence. Il s'affiche (mini-lecteur, écran verrouillé) dès la tonalité.
+   */
+  function handOffTo(next: VoiceItem) {
+    cancelHandoff()
+    chainedIdRef.current = next.attachmentId
+    setNowPlaying({ attachmentId: next.attachmentId, author: next.message.author, isPlaying: true })
+    playersRef.current.get(next.attachmentId)?.reveal()
+    playSound("handoff", HANDOFF_VOLUME)
+    handoffRef.current = setTimeout(() => {
+      handoffRef.current = undefined
+      playItem(next.attachmentId)
+    }, HANDOFF_DURATION_MS + HANDOFF_BREATH_MS)
+  }
+
   function handlePlay(attachmentId: string, element: HTMLAudioElement) {
+    // Un vocal lancé pendant la tonalité la remplace.
+    cancelHandoff()
     // Un seul vocal à la fois.
     if (nowPlaying && nowPlaying.attachmentId !== attachmentId) {
       playersRef.current.get(nowPlaying.attachmentId)?.pause()
@@ -272,26 +310,51 @@ export function VoicePlaybackProvider({
   }
 
   const unheardItems = sequenceQueue.filter((item) => isUnheard(item.message))
-  // En lecture enchaînée, on suit son ordre (importants en tête) ; sinon, l'affichage.
-  const order = sequence ? sequenceQueue : queue
-  const orderIndex = nowPlaying
-    ? order.findIndex((item) => item.attachmentId === nowPlaying.attachmentId)
-    : -1
-  /** Les non écoutés qui suivent celui en cours, dans l'ordre d'écoute. */
-  const upcoming =
-    orderIndex === -1 ? [] : order.slice(orderIndex + 1).filter((item) => isUnheard(item.message))
+
+  // Les suites de vocaux : des vocaux côte à côte dans la conversation, sans
+  // rien entre eux (ni texte, ni trace d'appel), tous reçus ou tous envoyés.
+  // Lancer l'un d'eux enchaîne les suivants, déjà écoutés ou non.
+  const messageIndex = new Map(messages.map((message, index) => [message.id, index]))
+  const isOwn = (item: VoiceItem) => item.message.author.id === currentUserId
+  function follows(previous: VoiceItem, item: VoiceItem) {
+    if (previous.message === item.message) return true
+    return (
+      messageIndex.get(item.message.id) === (messageIndex.get(previous.message.id) ?? -2) + 1 &&
+      isOwn(previous) === isOwn(item)
+    )
+  }
+  const runOf = new Map<string, VoiceItem[]>()
+  let run: VoiceItem[] = []
+  queue.forEach((item, index) => {
+    if (index === 0 || !follows(queue[index - 1], item)) run = []
+    run.push(item)
+    runOf.set(item.attachmentId, run)
+  })
+
+  /** Les vocaux qui suivent celui-ci dans sa suite. */
+  function restOfRun(attachmentId: string) {
+    const items = runOf.get(attachmentId) ?? []
+    return items.slice(items.findIndex((item) => item.attachmentId === attachmentId) + 1)
+  }
+
+  /** Les non écoutés qui suivent celui en cours, dans l'ordre de la lecture enchaînée. */
+  function unheardAfter(attachmentId: string) {
+    const index = sequenceQueue.findIndex((item) => item.attachmentId === attachmentId)
+    return index === -1 ? [] : sequenceQueue.slice(index + 1).filter((item) => isUnheard(item.message))
+  }
 
   /**
-   * Le vocal qui suit celui-ci : en lecture enchaînée, le prochain non écouté
-   * où qu'il soit (importants d'abord) ; sinon, seulement le suivant immédiat
-   * s'il n'a pas été écouté (une suite de vocaux).
+   * Ce qui suit le vocal en cours : en lecture enchaînée, les non écoutés où
+   * qu'ils soient (importants d'abord) ; sinon, le reste de sa suite.
    */
-  function nextAfter(attachmentId: string) {
-    const index = order.findIndex((item) => item.attachmentId === attachmentId)
-    if (index === -1) return undefined
-    if (sequence) return order.slice(index + 1).find((item) => isUnheard(item.message))
-    const next = order[index + 1]
-    return next && isUnheard(next.message) ? next : undefined
+  function upcomingAfter(attachmentId: string) {
+    return sequence ? unheardAfter(attachmentId) : restOfRun(attachmentId)
+  }
+
+  const upcoming = nowPlaying ? upcomingAfter(nowPlaying.attachmentId) : []
+
+  function nextAfter(attachmentId: string): VoiceItem | undefined {
+    return upcomingAfter(attachmentId)[0]
   }
 
   function playItem(attachmentId: string) {
@@ -312,9 +375,12 @@ export function VoicePlaybackProvider({
     const next = nextAfter(attachmentId)
     if (next) {
       setSequence((current) => current && { done: current.done + 1 })
-      playItem(next.attachmentId)
+      handOffTo(next)
       return
     }
+    // Fin d'une série de vocaux enchaînés (pas d'un vocal écouté seul) : on l'entend.
+    if (chainedIdRef.current === attachmentId) playSound("done", HANDOFF_VOLUME)
+    chainedIdRef.current = null
     setSequence(null)
     setNowPlaying(null)
   }
@@ -333,15 +399,19 @@ export function VoicePlaybackProvider({
     const next = upcoming[0]
     if (!nowPlaying || !next) return
     playersRef.current.get(nowPlaying.attachmentId)?.pause()
-    setSequence((current) => ({ done: (current?.done ?? 0) + 1 }))
+    setSequence((current) => current && { done: current.done + 1 })
     playItem(next.attachmentId)
   }
 
-  // « Vocal 2 sur 5 » : ceux déjà passés, celui en cours, et les non écoutés qui suivent.
-  const sequenceProgress =
+  // « Vocal 2 sur 5 » : en lecture enchaînée, ceux déjà passés, celui en cours et
+  // les non écoutés qui suivent ; sinon, sa place dans sa suite de vocaux.
+  const currentRun = nowPlaying ? (runOf.get(nowPlaying.attachmentId) ?? []) : []
+  const sequenceProgress: SequenceProgress | null =
     sequence && nowPlaying
       ? { position: sequence.done + 1, total: sequence.done + 1 + upcoming.length }
-      : null
+      : currentRun.length > 1
+        ? { position: currentRun.length - upcoming.length, total: currentRun.length }
+        : null
 
   function handleProgress(attachmentId: string, ratio: number) {
     const item = findItem(attachmentId)
@@ -372,14 +442,24 @@ export function VoicePlaybackProvider({
     return ms > 0 ? Math.round(ms) : null
   }
 
+  /** Pause ; pendant la tonalité, le vocal suivant attend, prêt, qu'on le relance. */
+  function pauseNowPlaying() {
+    if (cancelHandoff()) {
+      setNowPlaying((current) => current && { ...current, isPlaying: false })
+      return
+    }
+    if (nowPlaying) playersRef.current.get(nowPlaying.attachmentId)?.pause()
+  }
+
   function toggleNowPlaying() {
     if (!nowPlaying) return
-    const player = playersRef.current.get(nowPlaying.attachmentId)
-    if (nowPlaying.isPlaying) player?.pause()
-    else player?.play()
+    if (nowPlaying.isPlaying) pauseNowPlaying()
+    else playersRef.current.get(nowPlaying.attachmentId)?.play()
   }
 
   function stop() {
+    cancelHandoff()
+    chainedIdRef.current = null
     if (nowPlaying) playersRef.current.get(nowPlaying.attachmentId)?.pause()
     setSequence(null)
     setNowPlaying(null)
@@ -423,7 +503,7 @@ export function VoicePlaybackProvider({
         if (audioContextRef.current?.state === "suspended") void audioContextRef.current.resume()
         playingPlayer()?.play()
       },
-      pause: () => playingPlayer()?.pause(),
+      pause: pauseNowPlaying,
       seekTo: (ms) => playingPlayer()?.seekTo(ms),
       next: upcoming.length > 0 ? skipToNext : undefined,
       stop,

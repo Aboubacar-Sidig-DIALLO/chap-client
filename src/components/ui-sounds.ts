@@ -1,7 +1,10 @@
-export type UiSound = "fold" | "unfold" | "drop" | "tick" | "pop" | "success" | "error" | "ring" | "chime" | "ending" | "pip";
+export type UiSound = "fold" | "unfold" | "drop" | "tick" | "pop" | "success" | "error" | "ring" | "chime" | "ending" | "pip" | "handoff" | "done";
 
 /** Durée du carillon (`chime`), pour enchaîner après lui sans le couvrir. */
 export const CHIME_DURATION_MS = 620;
+
+/** Durée de la tonalité de passage d'un vocal au suivant (`handoff`). */
+export const HANDOFF_DURATION_MS = 380;
 
 let context: AudioContext | null = null;
 let noise: AudioBuffer | null = null;
@@ -112,6 +115,21 @@ export function playSound(name: UiSound, volume = 0.5) {
         tone(ctx, out, at, 0.42, { from: pitch, level: 0.36 });
         tone(ctx, out, at, 0.22, { from: pitch * 2, level: 0.07 });
       });
+      break;
+    case "handoff":
+      // « Et ensuite… » : deux notes rondes qui montent (mi, la), plus légères que le
+      // carillon — on reste dans la même conversation, la voix suivante arrive.
+      tone(ctx, out, t, 0.16, { from: 659, level: 0.3 });
+      tone(ctx, out, t + 0.11, 0.26, { from: 880, level: 0.3 });
+      tone(ctx, out, t + 0.11, 0.18, { from: 1760, level: 0.05 });
+      break;
+    case "done":
+      // « C'est tout » : la réponse à `handoff`. Trois notes qui redescendent et se
+      // posent (la, mi, la grave), la dernière plus longue — l'écoute est finie.
+      tone(ctx, out, t, 0.18, { from: 880, level: 0.26 });
+      tone(ctx, out, t + 0.13, 0.2, { from: 659, level: 0.26 });
+      tone(ctx, out, t + 0.26, 0.5, { from: 440, level: 0.3 });
+      tone(ctx, out, t + 0.26, 0.3, { from: 880, level: 0.05 });
       break;
     case "pip":
       // Top bref, façon signal horaire : le compte à rebours des dernières secondes.
