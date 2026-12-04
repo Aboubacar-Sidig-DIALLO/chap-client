@@ -493,13 +493,9 @@ export function ChatComposer({
                       onRecordingChange={onRecordingChange}
                       onOpenKeyboard={canWrite ? () => setIsKeyboardOpen(true) : undefined}
                       isSimple={isSimple}
-                      leading={
-                        <>
-                          {attachButtons}
-                          {viewOnceToggle}
-                        </>
-                      }
-                      trailing={
+                      leading={attachButtons}
+                      leadingOptions={viewOnceToggle}
+                      trailingOptions={
                         <>
                           {togetherToggle}
                           {importantToggle}

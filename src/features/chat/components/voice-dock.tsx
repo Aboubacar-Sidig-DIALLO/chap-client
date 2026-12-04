@@ -114,10 +114,15 @@ interface VoiceDockProps {
   onRecordingChange?: (isRecording: boolean) => void
   /** Passe au clavier (message écrit) ; absent si l'écrit est interdit. */
   onOpenKeyboard?: () => void
-  /** Boutons secondaires à gauche au repos (pièce jointe, selfie, vue unique). */
+  /** Boutons secondaires à gauche au repos (pièce jointe, selfie). */
   leading: React.ReactNode
-  /** Boutons secondaires à droite au repos, avant le clavier (heure d'envoi). */
-  trailing?: React.ReactNode
+  /**
+   * Options du prochain vocal, à gauche puis à droite au repos (vue unique ;
+   * écoute ensemble, important, heure d'envoi). Verrouillées tant que
+   * maintenir l'orbe complète le vocal précédent : elles ne s'y appliqueraient pas.
+   */
+  leadingOptions?: React.ReactNode
+  trailingOptions?: React.ReactNode
   /**
    * Le prochain vocal sera à écoute unique : il ne part pas en direct (on
    * l'entendrait sans l'ouvrir) et l'orbe porte le symbole de la vue unique.
@@ -173,7 +178,8 @@ export function VoiceDock({
   onRecordingChange,
   onOpenKeyboard,
   leading,
-  trailing,
+  leadingOptions,
+  trailingOptions,
   isViewOnce = false,
   isScheduled = false,
   isImportant = false,
@@ -725,7 +731,12 @@ export function VoiceDock({
 
         <div className="grid grid-cols-[1fr_auto_1fr] items-end gap-2">
           <DockSide side="left" view={view}>
-            {view === "idle" && <div className="flex items-center gap-0.5">{leading}</div>}
+            {view === "idle" && (
+              <div className="flex items-center gap-0.5">
+                {leading}
+                <VoiceOptions isLocked={lastVoice !== null}>{leadingOptions}</VoiceOptions>
+              </div>
+            )}
             {/* Mode simplifié : le chronomètre est sur l'orbe. */}
             {view === "hold" && !isSimple && <RecordingTimer elapsedMs={recorder.elapsedMs} isLive={isLive} />}
             {(view === "locked" || view === "sending" || view === "review") && (
@@ -812,7 +823,7 @@ export function VoiceDock({
           <DockSide side="right" view={view}>
             {view === "idle" && (
               <div className="flex items-center gap-0.5">
-                {trailing}
+                <VoiceOptions isLocked={lastVoice !== null}>{trailingOptions}</VoiceOptions>
                 {onOpenKeyboard && (
                   <DockAction
                     isSimple={isSimple}
@@ -1230,6 +1241,28 @@ function LockRail({ progress }: { progress: MotionValue<number> }) {
         />
       </div>
     </motion.div>
+  )
+}
+
+/**
+ * Les options du prochain vocal (vue unique, écoute ensemble, important,
+ * heure d'envoi). Juste après un envoi, maintenir l'orbe complète ce vocal :
+ * aucune option ne s'y appliquerait, elles attendent donc la fin de la
+ * fenêtre. Un `fieldset` désactivé les verrouille toutes d'un coup — clic,
+ * clavier et lecteur d'écran — sans que chacune ait à le savoir.
+ */
+function VoiceOptions({ isLocked, children }: { isLocked: boolean; children: React.ReactNode }) {
+  if (!children) return null
+  return (
+    <fieldset
+      disabled={isLocked}
+      aria-label="Options du prochain vocal"
+      // Survol d'un bouton verrouillé : la raison, en bulle.
+      title={isLocked ? "Disponible dans quelques secondes : l'orbe complète votre vocal" : undefined}
+      className="flex min-w-0 items-center gap-0.5"
+    >
+      {children}
+    </fieldset>
   )
 }
 
