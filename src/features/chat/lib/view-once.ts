@@ -1,4 +1,4 @@
-import type { Attachment, ViewOnceFile, ViewOnceItem, ViewOnceKind } from "../types"
+import type { Attachment, ViewOnceFile, ViewOnceFileKind, ViewOnceItem, ViewOnceKind } from "../types"
 import {
   API_URL,
   PLAYABLE_AUDIO_TYPES,
@@ -8,13 +8,13 @@ import {
 import { formatDuration } from "./format"
 
 /**
- * Vue unique : un vocal, une photo, une vidéo ou un fichier que chaque
- * destinataire n'ouvre qu'une fois. Ici, ce qu'on en dit (libellés) et la
- * façon de l'ouvrir sans le laisser traîner (mémoire seulement).
+ * Vue unique : un texte, un vocal, une photo, une vidéo ou un fichier que
+ * chaque destinataire n'ouvre qu'une fois. Ici, ce qu'on en dit (libellés)
+ * et la façon de l'ouvrir sans le laisser traîner (mémoire seulement).
  */
 
 /** Genre d'une pièce jointe (même règle que le serveur, `sse/src/chat/view-once.ts`). */
-function kindOf(attachment: Attachment): ViewOnceKind {
+function kindOf(attachment: Attachment): ViewOnceFileKind {
   if (attachment.voice || attachment.mimeType.startsWith("audio/")) return "voice"
   if (attachment.image) return "image"
   if (PLAYABLE_VIDEO_TYPES.has(attachment.mimeType)) return "video"
@@ -25,6 +25,11 @@ function kindOf(attachment: Attachment): ViewOnceKind {
 export function toViewOnceItem(attachment: Attachment): ViewOnceItem {
   const kind = kindOf(attachment)
   return attachment.voice ? { kind, durationMs: attachment.voice.durationMs } : { kind }
+}
+
+/** L'annonce d'un message à vue unique : « un texte » (jamais sa longueur), ou ses pièces jointes. */
+export function viewOnceItems(content: string, attachments: Attachment[]): ViewOnceItem[] {
+  return content ? [{ kind: "text" }] : attachments.map(toViewOnceItem)
 }
 
 interface KindCopy {
@@ -41,6 +46,14 @@ interface KindCopy {
 }
 
 const COPY: Record<ViewOnceKind, KindCopy> = {
+  text: {
+    singular: "Message",
+    plural: "messages",
+    open: "Lire",
+    opened: (count) => (count > 1 ? "Messages lus" : "Message lu"),
+    doneBy: "Lu par",
+    pending: "Pas encore lu",
+  },
   voice: {
     singular: "Vocal",
     plural: "vocaux",

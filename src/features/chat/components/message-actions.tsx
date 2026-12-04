@@ -21,6 +21,8 @@ interface MessageActionsValue {
   moderate: (messageId: string) => MessageRequest
   /** Ouvre un message à vue unique reçu (une seule fois). */
   openViewOnce: (messageId: string) => Promise<ViewOnceOpenAck>
+  /** Textes à vue unique ouverts dans cette conversation, par id de message (effacés en la quittant). */
+  revealedTexts: ReadonlyMap<string, string>
   /** Réagit au message, ou à un moment de son vocal (`atMs`) ; la même réaction la retire. */
   react: (message: ChatMessage, emoji: ReactionEmoji, atMs?: number) => void
   /** `false` : rien ne passe (amis bloqués), même une réaction. */
@@ -49,6 +51,11 @@ export function MessageActionsProvider({
 /** Ouvre un message à vue unique reçu ; `null` hors d'une conversation. */
 export function useOpenViewOnce() {
   return use(MessageActionsContext)?.openViewOnce ?? null
+}
+
+/** Le texte d'un message à vue unique ouvert ici ; `null` s'il ne l'a pas été, ou plus (conversation quittée). */
+export function useRevealedText(messageId: string) {
+  return use(MessageActionsContext)?.revealedTexts.get(messageId) ?? null
 }
 
 /** De quoi réagir à un message (ou à un moment de son vocal) ; `null` hors d'une conversation. */

@@ -25,9 +25,9 @@ export type SendMessageAck =
   | { ok: true; message: ServerMessage }
   | { ok: false; error: string }
 
-/** Ouverture d'un message à vue unique : ses fichiers, pour cette fois seulement. */
+/** Ouverture d'un message à vue unique : son texte, ou ses fichiers, pour cette fois seulement. */
 export type ViewOnceOpenAck =
-  | { ok: true; files: ViewOnceFile[] }
+  | { ok: true; files: ViewOnceFile[]; text?: string }
   | { ok: false; error: string }
 
 /** Réponse à une action sur un message (modification, suppression…). */

@@ -20,7 +20,7 @@ import {
   type ViewOnceOpenAck,
 } from "../lib/socket"
 import { ACK_TIMEOUT_MS, ACTION_FAILED, settle } from "../lib/socket-ack"
-import { toViewOnceItem } from "../lib/view-once"
+import { viewOnceItems } from "../lib/view-once"
 import { premiereOf } from "@/features/together/lib/premiere"
 import { isSealed } from "../types"
 import type {
@@ -115,6 +115,11 @@ export function useChat(
   const [readSeq, setReadSeq] = useState(0)
   const [connectionStatus, setConnectionStatus] =
     useState<ConnectionStatus>("connecting")
+  /**
+   * Textes à vue unique ouverts ici, par id de message. En mémoire seulement,
+   * le temps de la conversation : la quitter (`ChatRoom` démonté) les efface.
+   */
+  const [revealedTexts, setRevealedTexts] = useState<ReadonlyMap<string, string>>(() => new Map())
 
   // Une connexion par conversation (`ChatRoom` est remonté pour chacune),
   // partagée avec le direct (`useCall`).
@@ -473,13 +478,18 @@ export function useChat(
 
   /**
    * Ouvre un message à vue unique reçu : la réponse donne, pour cette fois
-   * seulement, de quoi télécharger ses fichiers. Il est aussitôt « ouvert ».
+   * seulement, son texte (gardé jusqu'à ce qu'on quitte la conversation) ou
+   * de quoi télécharger ses fichiers. Il est aussitôt « ouvert ».
    */
   function openViewOnce(messageId: string): Promise<ViewOnceOpenAck> {
     return new Promise((resolve) =>
       socket.timeout(ACK_TIMEOUT_MS).emit("view-once:open", messageId, (error, response) => {
         if (error) return resolve({ ok: false, error: ACTION_FAILED })
-        if (response.ok) addOpener(messageId, currentUser)
+        if (response.ok) {
+          const { text } = response
+          if (text) setRevealedTexts((previous) => new Map(previous).set(messageId, text))
+          addOpener(messageId, currentUser)
+        }
         resolve(response)
       })
     )
@@ -522,8 +532,8 @@ export function useChat(
       listenedBy: [],
       listenProgress: [],
       reactions: [],
-      // Les pièces jointes restent ici le temps de l'envoi ; le serveur ne les diffusera pas.
-      ...(viewOnce && { viewOnce: { items: attachments.map(toViewOnceItem), openedBy: [] } }),
+      // Le texte ou les pièces jointes restent ici le temps de l'envoi ; le serveur ne les diffusera pas.
+      ...(viewOnce && { viewOnce: { items: viewOnceItems(content, attachments), openedBy: [] } }),
       // À écouter ensemble : scellé d'emblée, même chez soi (le fichier reste ici le temps de l'envoi).
       ...(together && premiereOf(attachments)),
       // Tour de table : la question part seule, personne n'a encore répondu.
@@ -582,6 +592,7 @@ export function useChat(
     activeUsers,
     liveListeners,
     connectionStatus,
+    revealedTexts,
     sendMessage,
     retryMessage,
     notifyTyping,

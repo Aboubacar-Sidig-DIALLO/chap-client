@@ -87,8 +87,9 @@ export interface ServerMessage {
   /** Date ISO 8601 de la dernière modification par son auteur. */
   editedAt?: string
   /**
-   * Vue unique : ses pièces jointes ne sont jamais diffusées (`attachments`
-   * est vide), seulement annoncées ; chaque destinataire les ouvre une fois.
+   * Vue unique : son texte ou ses pièces jointes ne sont jamais diffusés
+   * (`content` et `attachments` sont vides), seulement annoncés ; chaque
+   * destinataire l'ouvre une fois.
    */
   viewOnce?: ViewOnce
   /**
@@ -173,8 +174,11 @@ export interface CountdownEvent {
   countdown: MessageCountdown
 }
 
-/** Genre d'une pièce jointe à vue unique : tout ce qu'on en sait avant de l'ouvrir. */
-export type ViewOnceKind = "voice" | "image" | "video" | "file"
+/** Genre d'un contenu à vue unique (un texte ou une pièce jointe) : tout ce qu'on en sait avant de l'ouvrir. */
+export type ViewOnceKind = "text" | ViewOnceFileKind
+
+/** Genre d'une pièce jointe à vue unique. */
+export type ViewOnceFileKind = "voice" | "image" | "video" | "file"
 
 export interface ViewOnceItem {
   kind: ViewOnceKind
@@ -190,7 +194,7 @@ export interface ViewOnce {
 
 /** Pièce jointe à vue unique remise à l'ouverture, téléchargeable une minute. */
 export interface ViewOnceFile {
-  kind: ViewOnceKind
+  kind: ViewOnceFileKind
   name: string
   mimeType: string
   /** Chemin relatif à l'API : `/attachments/once/<ticket>`. */
@@ -227,7 +231,7 @@ export interface ListenProgress {
 export interface SendOptions {
   /** Fixé à l'avance pour un vocal parlé en direct (talkie-walkie). */
   id?: string
-  /** Pièces jointes à vue unique : chaque destinataire ne les ouvre qu'une fois. */
+  /** Vue unique (un texte seul ou des pièces jointes seules) : chaque destinataire ne l'ouvre qu'une fois. */
   viewOnce?: boolean
   /** Vocal marqué important (un vocal ordinaire seulement). */
   important?: boolean

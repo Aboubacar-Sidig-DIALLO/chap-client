@@ -232,8 +232,9 @@ export function ChatComposer({
   /**
    * Tout envoi passe par ici (texte, fichiers, vocal, selfie). Une réponse
    * en préparation part avec le premier message, puis se referme. Vue unique
-   * armée : elle s'applique aux pièces jointes (un éventuel texte part à
-   * côté, normalement), puis se désarme. Envoi programmé : confié au serveur
+   * armée : elle s'applique à tout l'envoi (le texte et les pièces jointes
+   * partent alors chacun de leur côté, à vue unique), puis se désarme.
+   * Envoi programmé : confié au serveur
    * pour l'heure choisie ; refusé, rien n'est perdu (`false`) et l'on peut
    * réessayer.
    */
@@ -244,10 +245,10 @@ export function ChatComposer({
           ...(replyDraft.atMs !== undefined && { atMs: replyDraft.atMs }),
         }
       : undefined
-    const appliesViewOnce = isViewOnce && files.length > 0
+    const appliesViewOnce = isViewOnce && (content !== "" || files.length > 0)
     // « Important » vaut pour un texte ou un vocal, jamais pour une vue unique.
     const appliesImportant =
-      isImportant && (content !== "" || (!appliesViewOnce && files.some((file) => file.voice)))
+      isImportant && !appliesViewOnce && (content !== "" || files.some((file) => file.voice))
     const important = appliesImportant ? { important: true } : {}
     // « À écouter ensemble » vaut pour un vocal seul, envoyé tout de suite.
     const appliesTogether = isTogether && !content && files.length === 1 && Boolean(files[0].voice)
@@ -255,10 +256,13 @@ export function ChatComposer({
     // Les membres dont le « @Nom » figure dans le texte (choisis dans la liste ou tapés en entier).
     const mentions = mentionedMembers(content, mentionMembers)
     const mentioned = mentions.length > 0 ? { mentions } : {}
+    // Un message à vue unique est un texte ou des pièces jointes, jamais les deux : ils partent l'un après l'autre.
     const parts: OutgoingPart[] = appliesViewOnce
       ? [
-          ...(content ? [{ content, files: [], options: { replyTo, ...important, ...mentioned } }] : []),
-          { content: "", files, options: { ...options, viewOnce: true, ...(!content && { replyTo }) } },
+          ...(content ? [{ content, files: [], options: { viewOnce: true, replyTo, ...mentioned } }] : []),
+          ...(files.length > 0
+            ? [{ content: "", files, options: { ...options, viewOnce: true, ...(!content && { replyTo }) } }]
+            : []),
         ]
       : [{ content, files, options: { ...options, replyTo, ...important, ...together, ...mentioned } }]
 
@@ -355,8 +359,7 @@ export function ChatComposer({
     </motion.div>
   )
 
-  // Vaut pour un vocal comme pour des fichiers : au repos, toujours là ;
-  // en mode texte, seulement quand des fichiers attendent.
+  // Vaut pour un texte, un vocal comme pour des fichiers : toujours là, dans les deux modes.
   // Vue unique et « important » s'excluent : armer l'un désarme l'autre.
   const viewOnceToggle = !isSimple && (
     <ViewOnceToggle
@@ -519,8 +522,9 @@ export function ChatComposer({
                     ref={setMentionAnchor}
                     className={cn(
                       "flex flex-col rounded-3xl border bg-input/30 transition-[border-color,box-shadow] focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50",
-                      // Message important armé : le champ en prend la couleur.
-                      isImportant && "border-priority/50 focus-within:border-priority/70 focus-within:ring-priority/20"
+                      // Message important ou vue unique armés : le champ en prend la couleur.
+                      isImportant && "border-priority/50 focus-within:border-priority/70 focus-within:ring-priority/20",
+                      isViewOnce && "border-dashed border-read/60 focus-within:border-read/80 focus-within:ring-read/20"
                     )}
                   >
                     <MentionSuggestions mention={mention} anchor={mentionAnchor} />
@@ -533,7 +537,7 @@ export function ChatComposer({
 
                     <div className="flex items-end gap-0.5 p-1 sm:gap-1 sm:p-1.5">
                       {attachButtons}
-                      {attachments.drafts.length > 0 && viewOnceToggle}
+                      {viewOnceToggle}
                       <EmojiPickerButton
                         open={isEmojiPickerOpen}
                         onOpenChange={handleEmojiPickerOpenChange}
@@ -552,7 +556,15 @@ export function ChatComposer({
                           disabled={disabled}
                           autoFocus={isKeyboardOpen}
                           aria-label="Message"
-                          placeholder={disabled ? "Connexion perdue…" : isImportant ? "Message important" : "Message"}
+                          placeholder={
+                            disabled
+                              ? "Connexion perdue…"
+                              : isImportant
+                                ? "Message important"
+                                : isViewOnce
+                                  ? "Message à vue unique"
+                                  : "Message"
+                          }
                           enterKeyHint={isTouchDevice ? "enter" : "send"}
                           autoCapitalize="sentences"
                           onChange={(event) => {
@@ -735,7 +747,7 @@ function ComposerHint({
           content: (
             <>
               <ViewOnceIcon size={12} />
-              Vue unique · le prochain envoi s&apos;effacera dès qu&apos;il aura été ouvert
+              Vue unique · votre prochain envoi ne pourra être ouvert qu&apos;une fois
             </>
           ),
         }

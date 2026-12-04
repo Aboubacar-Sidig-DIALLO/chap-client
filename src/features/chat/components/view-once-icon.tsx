@@ -44,7 +44,7 @@ interface ViewOnceToggleProps {
 }
 
 /**
- * Arme la vue unique pour le prochain envoi (vocal, photo, vidéo, fichier).
+ * Arme la vue unique pour le prochain envoi (texte, vocal, photo, vidéo, fichier).
  * Activée, elle prend la couleur d'accent et son cercle fait un tour.
  */
 export function ViewOnceToggle({ pressed, onPressedChange, disabled, className }: ViewOnceToggleProps) {

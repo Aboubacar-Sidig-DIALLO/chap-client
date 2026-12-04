@@ -8,6 +8,7 @@ import {
   Attachment01Icon,
   File02Icon,
   Image01Icon,
+  Message01Icon,
   Mic01Icon,
   Video01Icon,
   ViewOffSlashIcon,
@@ -25,12 +26,15 @@ import {
   type OpenedFile,
 } from "../lib/view-once"
 import type { ChatMessage, ViewOnce, ViewOnceKind } from "../types"
-import { useOpenViewOnce } from "./message-actions"
+import { MessageBubble } from "./message-bubble"
+import { useOpenViewOnce, useRevealedText } from "./message-actions"
+import { MessageText } from "./message-text"
 import { ViewOnceIcon } from "./view-once-icon"
 import { ViewOnceViewer } from "./view-once-viewer"
 import { useVoicePlayback } from "./voice-playback"
 
 const KIND_ICONS: Record<ViewOnceKind, IconSvgElement> = {
+  text: Message01Icon,
   voice: Mic01Icon,
   image: Image01Icon,
   video: Video01Icon,
@@ -54,15 +58,19 @@ interface ViewOnceMessageProps {
  *   ne reste que sa trace (« Photo vue ») ;
  * - envoyé, la carte dit qui l'a déjà ouvert.
  *
- * L'ouverture se fait en deux temps : le serveur la confirme (un instant,
- * sur la carte), puis la visionneuse s'ouvre et le contenu s'y dévoile une
- * fois téléchargé. Fermer pendant le téléchargement l'interrompt.
+ * Un texte se dévoile sur place, dans sa bulle, et s'y lit tant qu'on reste
+ * dans la conversation : la quitter l'efface (il ne vivait qu'en mémoire).
+ * Une pièce jointe s'ouvre en deux temps : le serveur confirme l'ouverture
+ * (un instant, sur la carte), puis la visionneuse s'ouvre et le contenu s'y
+ * dévoile une fois téléchargé. Fermer pendant le téléchargement l'interrompt.
  */
 export function ViewOnceMessage({ message, isOwn, currentUserId }: ViewOnceMessageProps) {
   const { viewOnce } = message
   const summary = summarizeViewOnce(viewOnce.items)
   const modeLabel = viewOnceModeLabel(summary.kind)
   const openViewOnce = useOpenViewOnce()
+  /** Un texte ouvert ici, encore lisible tant qu'on n'a pas quitté la conversation. */
+  const revealedText = useRevealedText(message.id)
   const playback = useVoicePlayback()
   const fade = useTempoTransition(transition.fade)
 
@@ -111,6 +119,8 @@ export function ViewOnceMessage({ message, isOwn, currentUserId }: ViewOnceMessa
       setError(response.error)
       return
     }
+    // Un texte n'a pas de visionneuse : il se dévoile dans sa bulle (`revealedText`).
+    if (summary.kind === "text") return
 
     const controller = new AbortController()
     loadingRef.current = controller
@@ -134,7 +144,7 @@ export function ViewOnceMessage({ message, isOwn, currentUserId }: ViewOnceMessa
   }
 
   const icon = summary.kind ? KIND_ICONS[summary.kind] : Attachment01Icon
-  const state = isOwn ? "own" : hasOpened ? "opened" : "closed"
+  const state = isOwn ? "own" : revealedText !== null ? "revealed" : hasOpened ? "opened" : "closed"
 
   return (
     <div
@@ -155,6 +165,10 @@ export function ViewOnceMessage({ message, isOwn, currentUserId }: ViewOnceMessa
               modeLabel={modeLabel}
             />
           </div>
+        )}
+
+        {state === "revealed" && revealedText !== null && (
+          <RevealedText text={revealedText} message={message} currentUserId={currentUserId} />
         )}
 
         {state === "opened" && (
@@ -224,6 +238,51 @@ export function ViewOnceMessage({ message, isOwn, currentUserId }: ViewOnceMessa
         />
       )}
     </div>
+  )
+}
+
+/** Pas de copie : un texte à vue unique n'est pas fait pour être gardé. */
+function preventCopy(event: React.ClipboardEvent) {
+  event.preventDefault()
+}
+
+/**
+ * Le texte, ouvert : il sort du flou dans une bulle au liseré de la vue
+ * unique, qui rappelle qu'il s'effacera dès qu'on quittera la conversation.
+ * Ni sélection ni copie.
+ */
+function RevealedText({
+  text,
+  message,
+  currentUserId,
+}: {
+  text: string
+  message: ChatMessage
+  currentUserId: string
+}) {
+  const reveal = useTempoTransition(transition.disclosure)
+
+  return (
+    <MessageBubble
+      isOwn={false}
+      status="sent"
+      isMentioningYou={message.mentions?.some((user) => user.id === currentUserId)}
+      onCopy={preventCopy}
+      onCut={preventCopy}
+      className="flex flex-col gap-1.5 ring-1 ring-read/30 ring-inset select-none"
+    >
+      <motion.span
+        initial={{ opacity: 0, filter: "blur(10px)" }}
+        animate={{ opacity: 1, filter: "blur(0px)", transitionEnd: { filter: "none" } }}
+        transition={{ ...reveal, duration: 0.6 }}
+      >
+        <MessageText content={text} mentions={message.mentions} currentUserId={currentUserId} isOwn={false} />
+      </motion.span>
+      <span className="flex items-center gap-1 text-[11px] leading-tight text-read">
+        <ViewOnceIcon size={12} />
+        S&apos;effacera quand vous quitterez la conversation
+      </span>
+    </MessageBubble>
   )
 }
 
