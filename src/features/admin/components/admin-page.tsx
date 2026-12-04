@@ -4,7 +4,7 @@ import Link from "next/link"
 import { SquareLock02Icon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 import { buttonVariants } from "@/components/ui/button"
-import { SessionGate } from "@/features/auth/components/session-gate"
+import { type SessionUser, SessionGate } from "@/features/auth/components/session-gate"
 import { ROUTES } from "@/features/auth/lib/routes"
 import { isAdmin } from "../lib/roles"
 import { AdminScreen } from "./admin-screen"
@@ -15,7 +15,12 @@ import { AdminScreen } from "./admin-screen"
  * requête d'administration venant d'un autre compte.
  */
 export function AdminPage() {
-  return <SessionGate>{(user) => (isAdmin(user) ? <AdminScreen currentUser={user} /> : <AdminForbidden />)}</SessionGate>
+  return <AdminGate>{(user) => <AdminScreen currentUser={user} />}</AdminGate>
+}
+
+/** Un écran de l'administration : connecté et administrateur, sinon un refus clair. */
+export function AdminGate({ children }: { children: (user: SessionUser) => React.ReactNode }) {
+  return <SessionGate>{(user) => (isAdmin(user) ? children(user) : <AdminForbidden />)}</SessionGate>
 }
 
 function AdminForbidden() {

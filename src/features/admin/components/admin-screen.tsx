@@ -1,13 +1,12 @@
 "use client"
 
 import { useState } from "react"
-import Link from "next/link"
-import { ArrowLeft01Icon, Cancel01Icon, UserAdd01Icon } from "@hugeicons/core-free-icons"
+import { Cancel01Icon, UserAdd01Icon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 import { Effect } from "@animate-ui/react/primitives/effects/effect"
 import { ConfirmDialog } from "@/components/confirm-dialog"
 import { Reveal } from "@/components/motion/reveal"
-import { Button, buttonVariants } from "@/components/ui/button"
+import { Button } from "@/components/ui/button"
 import type { SessionUser } from "@/features/auth/components/session-gate"
 import { ROUTES } from "@/features/auth/lib/routes"
 import { useDebouncedValue } from "@/features/social/hooks/use-debounced-value"
@@ -15,6 +14,7 @@ import { PAGE_ENTRANCE } from "@/lib/motion"
 import { useAdminStats, useAdminUsers } from "../hooks/use-admin-data"
 import { AdminActionError, adminApi } from "../lib/api"
 import type { AdminUser, AdminUserFilter, AdminUserSort } from "../types"
+import { AdminHeader } from "./admin-header"
 import { AdminNotice, useAdminNotice } from "./admin-notice"
 import { AdminPasswordDialog } from "./admin-password-dialog"
 import { BanUserDialog } from "./ban-user-dialog"
@@ -94,23 +94,15 @@ export function AdminScreen({ currentUser }: { currentUser: SessionUser }) {
 
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-5xl flex-col gap-6 px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(2rem,env(safe-area-inset-bottom))] sm:px-6 md:pt-8">
-      <header className="flex items-center gap-2">
-        <Link
-          href={ROUTES.home}
-          aria-label="Retour à l'application"
-          className={buttonVariants({ variant: "ghost", size: "icon", className: "-ml-2 size-10 shrink-0" })}
-        >
-          <HugeiconsIcon icon={ArrowLeft01Icon} size={20} strokeWidth={2} />
-        </Link>
-        <div className="min-w-0 flex-1">
-          <h1 className="truncate text-xl font-semibold tracking-tight">Administration</h1>
-          <p className="truncate text-sm text-muted-foreground">Comptes, rôles, suspensions et sessions</p>
-        </div>
-        <Button onClick={() => open({ action: "create" })} className="h-10 shrink-0 gap-2 rounded-full px-4">
-          <HugeiconsIcon icon={UserAdd01Icon} size={18} strokeWidth={2} aria-hidden />
-          <span className="max-sm:sr-only">Ajouter</span>
-        </Button>
-      </header>
+      <AdminHeader
+        subtitle="Comptes, rôles, suspensions et sessions"
+        action={
+          <Button onClick={() => open({ action: "create" })} className="h-10 shrink-0 gap-2 rounded-full px-4">
+            <HugeiconsIcon icon={UserAdd01Icon} size={18} strokeWidth={2} aria-hidden />
+            <span className="max-sm:sr-only">Ajouter</span>
+          </Button>
+        }
+      />
 
       <Effect {...PAGE_ENTRANCE} className="flex flex-col gap-4">
         <StatsFilters stats={stats} filter={filter} onFilterChange={setFilter} />

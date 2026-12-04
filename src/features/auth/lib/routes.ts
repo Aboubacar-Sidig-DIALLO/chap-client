@@ -8,6 +8,10 @@ export const ROUTES = {
   profile: "/profil",
   /** Administration des comptes (rôle `admin`). */
   admin: "/admin",
+  /** Annuaire des fonctionnalités (rôle `admin`) : spécifications et implémentation. */
+  adminFeatures: "/admin/fonctionnalites",
+  /** Fiche d'une fonctionnalité de l'annuaire. */
+  adminFeature: (slug: string) => `/admin/fonctionnalites/${encodeURIComponent(slug)}`,
   /** Conversation privée avec un ami. */
   friend: (userId: string) => `/amis/${encodeURIComponent(userId)}`,
   /** Conversation d'un groupe. */
