@@ -205,6 +205,7 @@ export function ChatRoom({
       <VoicePlaybackProvider
         messages={messages}
         currentUserId={currentUser.id}
+        groupName={conversation.type === "group" ? title : null}
         liveListeners={liveListeners}
         onListeningChange={setListening}
         onListenProgress={reportListenProgress}

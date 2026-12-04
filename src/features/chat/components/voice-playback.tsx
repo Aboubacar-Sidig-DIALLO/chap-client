@@ -3,7 +3,9 @@
 import { createContext, use, useEffect, useEffectEvent, useRef, useState } from "react"
 import { createAudioMeter, elementSource, type AudioMeter } from "@/components/voice-audio"
 import { useSimpleMode } from "@/features/simple-mode/hooks/use-simple-mode"
+import { profilePhotoSrc } from "@/lib/api"
 import { closeAudioContext } from "@/lib/audio-context"
+import { useMediaSession, voiceTrackTitle } from "@/lib/media-session"
 import { isPlayableAudio } from "../lib/attachments"
 import { getResumePositionMs } from "../lib/listen-resume"
 import {
@@ -117,6 +119,8 @@ export function useVoicePlayback() {
 interface VoicePlaybackProviderProps {
   messages: ChatMessage[]
   currentUserId: string
+  /** Le nom du groupe (« Rando ») ; `null` entre amis. Affiché sur l'écran verrouillé. */
+  groupName: string | null
   /** Participants qui écoutent un vocal en ce moment. */
   liveListeners: LiveListener[]
   /** Appelé quand l'utilisateur commence (`messageId`) ou cesse (`null`) d'écouter un vocal reçu. */
@@ -140,6 +144,7 @@ interface VoicePlaybackProviderProps {
 export function VoicePlaybackProvider({
   messages,
   currentUserId,
+  groupName,
   liveListeners,
   onListeningChange,
   onListenProgress,
@@ -385,6 +390,52 @@ export function VoicePlaybackProvider({
     storePlaybackRate(next)
     setRate(next)
   }
+
+  // Écran verrouillé, casque Bluetooth : le vocal en cours (« Vocal de Léa · Rando »),
+  // la photo de son auteur, et ses commandes — lecture, pause, suivant, ±10 s.
+  const playingItem = nowPlaying ? findItem(nowPlaying.attachmentId) : undefined
+  const playingAttachment = playingItem?.message.attachments.find(
+    (attachment) => attachment.id === playingItem.attachmentId
+  )
+  const playingPlayer = () => (nowPlaying ? playersRef.current.get(nowPlaying.attachmentId) : undefined)
+
+  useMediaSession({
+    track: playingItem && playingAttachment
+      ? {
+          // Un simple fichier audio garde son nom ; un vocal dit qui parle, et où.
+          title: playingAttachment.voice
+            ? voiceTrackTitle(playingItem.message.author.name, groupName)
+            : playingAttachment.name,
+          artist:
+            sequenceProgress && sequenceProgress.total > 1
+              ? `Vocal ${sequenceProgress.position} sur ${sequenceProgress.total}`
+              : playingAttachment.voice
+                ? undefined
+                : playingItem.message.author.name,
+          artworkUrl: profilePhotoSrc(playingItem.message.author.avatarUrl),
+        }
+      : null,
+    isPlaying: nowPlaying?.isPlaying ?? false,
+    controls: {
+      play: () => {
+        // Relancé depuis l'écran verrouillé, sans toucher la page : le son traverse
+        // le contexte audio (orbe vocal), qui doit être réveillé lui aussi.
+        if (audioContextRef.current?.state === "suspended") void audioContextRef.current.resume()
+        playingPlayer()?.play()
+      },
+      pause: () => playingPlayer()?.pause(),
+      seekTo: (ms) => playingPlayer()?.seekTo(ms),
+      next: upcoming.length > 0 ? skipToNext : undefined,
+      stop,
+      getPosition: () => {
+        const durationMs = playingAttachment?.voice?.durationMs ?? 0
+        const player = playingPlayer()
+        return player && durationMs > 0
+          ? { durationMs, positionMs: player.getPositionMs(), rate }
+          : null
+      },
+    },
+  })
 
   return (
     <VoicePlaybackContext

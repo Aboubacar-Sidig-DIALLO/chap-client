@@ -7,9 +7,10 @@ import { resumePositionMs } from "@/features/chat/lib/listen-resume"
 import { readPlaybackRate } from "@/features/chat/lib/playback-rate"
 import { useSimpleMode } from "@/features/simple-mode/hooks/use-simple-mode"
 import { useSocialEvents } from "@/features/social/hooks/use-social-events"
-import { apiUrl } from "@/lib/api"
+import { apiUrl, profilePhotoSrc } from "@/lib/api"
+import { useMediaSession, voiceTrackTitle } from "@/lib/media-session"
 import { listenQueueApi } from "../lib/api"
-import { announce, SPOKEN_END, spokenAnnouncement } from "../lib/labels"
+import { SPOKEN_END, spokenAnnouncement } from "../lib/labels"
 import {
   canSpeak,
   prepareVoice,
@@ -27,15 +28,6 @@ const REFRESH_DELAY_MS = 600
 const BREATH_MS = 300
 /** Volume du carillon de passage : bien audible, sans faire sursauter. */
 const CHIME_VOLUME = 0.9
-
-/** Commande de l'écran verrouillé ; ignorée par un navigateur qui ne la connaît pas. */
-function setMediaAction(action: MediaSessionAction, handler: MediaSessionActionHandler | null) {
-  try {
-    navigator.mediaSession.setActionHandler(action, handler)
-  } catch {
-    // Action non prise en charge : le bouton n'apparaît simplement pas.
-  }
-}
 
 /**
  * L'écoute en cours : le vocal, ceux déjà passés (écoutés ou sautés), et le
@@ -84,11 +76,12 @@ export function useListenQueue(activeKey: string | null) {
       )
     : voices
 
+  // Mode simplifié : vitesse normale, comme dans les conversations.
+  const rate = isSimple ? 1 : readPlaybackRate()
   const player = useAudioPlayer({
     source: current ? apiUrl(current.voice.url) : null,
     knownDurationMs: current?.voice.voice.durationMs,
-    // Mode simplifié : vitesse normale, comme dans les conversations.
-    rate: isSimple ? 1 : readPlaybackRate(),
+    rate,
     initialPositionMs: current ? resumePositionMs(current.listenedPercent, current.voice.voice.durationMs) : 0,
     onProgress: (ratio) => {
       reachedPercentRef.current = Math.max(reachedPercentRef.current, Math.floor(ratio * 100))
@@ -229,6 +222,21 @@ export function useListenQueue(activeKey: string | null) {
     else player.toggle()
   }
 
+  function play() {
+    if (session?.phase === "announcing") startPlaying()
+    else player.play()
+  }
+
+  /** Pause ; pendant l'annonce, elle se tait et le vocal attend, prêt, qu'on le relance. */
+  function pause() {
+    if (session?.phase === "announcing") {
+      startedIdRef.current = session.current.messageId
+      startPlaying()
+      return
+    }
+    player.pause()
+  }
+
   function skip() {
     leaveCurrent()
     advance()
@@ -253,26 +261,31 @@ export function useListenQueue(activeKey: string | null) {
     if (activeKey) stopForConversation()
   }, [activeKey])
 
-  // Écran verrouillé, casque : le vocal en cours et ses commandes, comme une piste.
-  const mediaControls = useEffectEvent(() => ({ togglePlay, skip, hasNext: upcoming.length > 0 }))
-  const title = current ? announce(current) : null
-  useEffect(() => {
-    if (!title || !("mediaSession" in navigator)) return
-    const { mediaSession } = navigator
-    const handlers: [MediaSessionAction, MediaSessionActionHandler][] = [
-      ["play", () => mediaControls().togglePlay()],
-      ["pause", () => mediaControls().togglePlay()],
-      ["nexttrack", () => mediaControls().hasNext && mediaControls().skip()],
-    ]
-    mediaSession.metadata = new MediaMetadata({ title, artist: "Vocaux en attente" })
-    for (const [action, handler] of handlers) setMediaAction(action, handler)
-    return () => {
-      mediaSession.metadata = null
-      for (const [action] of handlers) setMediaAction(action, null)
-    }
-  }, [title])
-
   const position = session ? session.passedIds.length + 1 : 0
+  const total = position + upcoming.length
+
+  // Écran verrouillé, casque Bluetooth : « Vocal de Léa · Rando », « Vocal 2 sur 7 »,
+  // la photo de Léa, et les commandes (lecture, pause, suivant, ±10 s).
+  useMediaSession({
+    track: current && {
+      title: voiceTrackTitle(current.author.name, current.groupName),
+      artist: total > 1 ? `Vocal ${position} sur ${total}` : undefined,
+      artworkUrl: profilePhotoSrc(current.author.avatarUrl),
+    },
+    // L'annonce fait partie de l'écoute : l'écran verrouillé propose déjà « pause ».
+    isPlaying: session?.phase === "announcing" || player.isPlaying,
+    controls: {
+      play,
+      pause,
+      seekTo: player.seekTo,
+      next: upcoming.length > 0 ? skip : undefined,
+      stop,
+      getPosition: () =>
+        player.durationMs > 0
+          ? { durationMs: player.durationMs, positionMs: player.getPositionMs(), rate }
+          : null,
+    },
+  })
 
   return {
     /** Les vocaux en attente (hors écoute) ; pendant l'écoute, ceux qui restent après celui en cours. */
@@ -282,7 +295,7 @@ export function useListenQueue(activeKey: string | null) {
     /** Le vocal s'annonce (carillon, nom dit à voix haute) avant d'être lu. */
     isAnnouncing: session?.phase === "announcing",
     /** « Vocal 2 sur 7 ». */
-    progress: session ? { position, total: position + upcoming.length } : null,
+    progress: session ? { position, total } : null,
     /** Les noms sont dits à voix haute avant chaque vocal (`null` : l'appareil ne sait pas parler). */
     announceNames: canSpeak() ? announceNames : null,
     toggleAnnounceNames,
