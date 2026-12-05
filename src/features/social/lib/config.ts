@@ -14,6 +14,10 @@ export const GROUP_PHOTO_SIZE = 512
 export const GROUP_DESCRIPTION_MAX_LENGTH = 300
 export const GROUP_VOICE_DESCRIPTION_MAX_MS = 60 * 1000
 
+/** Mot joint à une demande d'ami : une ligne, ou un vocal de trente secondes. */
+export const FRIEND_NOTE_MAX_LENGTH = 200
+export const FRIEND_NOTE_VOICE_MAX_MS = 30 * 1000
+
 /** Attente après la dernière frappe avant de lancer la recherche. */
 export const SEARCH_DEBOUNCE_MS = 300
 

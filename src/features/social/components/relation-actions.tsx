@@ -5,14 +5,16 @@ import { Cancel01Icon, Tick02Icon, UserCheck01Icon } from "@hugeicons/core-free-
 import { HugeiconsIcon } from "@hugeicons/react"
 import { Button } from "@/components/ui/button"
 import { Spinner } from "@/components/ui/spinner"
-import type { Relation } from "../types"
+import type { FriendRequestInput, Relation } from "../types"
 import { AddFriendButton } from "./add-friend-button"
 
 interface RelationActionsProps {
   name: string
   relation: Relation
-  /** Ajoute (pour de bon, ou tempo jusqu'à `expiresAt`), ou accepte sa demande à ses conditions. */
-  onAdd: (expiresAt?: string | null) => Promise<unknown>
+  /** Accepte sa demande, à ses conditions. */
+  onAdd?: () => Promise<unknown>
+  /** Nouvelle demande, avec un mot. Lève l'erreur pour le formulaire. */
+  onRequest?: (input: FriendRequestInput) => Promise<unknown>
   onRemove: () => Promise<unknown>
 }
 
@@ -21,7 +23,7 @@ interface RelationActionsProps {
  * l'ajouter (pour de bon ou tempo), accepter ou refuser sa demande,
  * annuler la sienne.
  */
-export function RelationActions({ name, relation, onAdd, onRemove }: RelationActionsProps) {
+export function RelationActions({ name, relation, onAdd, onRequest, onRemove }: RelationActionsProps) {
   const [isBusy, setIsBusy] = useState(false)
 
   async function run(action: () => Promise<unknown>) {
@@ -34,7 +36,7 @@ export function RelationActions({ name, relation, onAdd, onRemove }: RelationAct
 
   switch (relation) {
     case "none":
-      return <AddFriendButton name={name} onAdd={(expiresAt) => void run(() => onAdd(expiresAt))} />
+      return onRequest ? <AddFriendButton name={name} onRequest={onRequest} /> : null
     case "incoming":
       return (
         <>
@@ -49,7 +51,7 @@ export function RelationActions({ name, relation, onAdd, onRemove }: RelationAct
           </Button>
           <Button
             size="sm"
-            onClick={() => run(() => onAdd())}
+            onClick={() => run(() => onAdd?.() ?? Promise.resolve())}
             className="h-9 px-3.5 md:h-8 md:rounded-full md:px-4"
           >
             <HugeiconsIcon icon={Tick02Icon} strokeWidth={2} data-icon="inline-start" />

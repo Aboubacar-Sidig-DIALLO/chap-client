@@ -11,6 +11,7 @@ import type { useSocial } from "../hooks/use-social"
 import type { useUserSearch } from "../hooks/use-user-search"
 import { countPinned, MAX_PINNED, PIN_LIMIT_HINTS, pinnedConversations } from "../lib/pins"
 import type { DialogState } from "./create-group-dialog"
+import type { FriendRequestInput } from "../types"
 import { FriendsSection } from "./friends-section"
 import { GroupInfoDialog } from "./group-info/group-info-dialog"
 import { GroupInvitationsSection } from "./group-invitations/group-invitations-section"
@@ -25,7 +26,9 @@ interface HomeContentProps {
   searchInput: string
   search: ReturnType<typeof useUserSearch>
   social: ReturnType<typeof useSocial>
-  onAdd: (userId: string, expiresAt?: string | null) => Promise<unknown>
+  onAdd: (userId: string) => Promise<unknown>
+  /** Demande quelqu'un en ami depuis la recherche, avec un mot facultatif. Lève l'erreur. */
+  onRequest: (userId: string, input: FriendRequestInput) => Promise<unknown>
   onRemove: (userId: string) => Promise<unknown>
   onRequestToJoin: (groupId: string) => Promise<unknown>
   onCancelJoinRequest: (groupId: string) => Promise<unknown>
@@ -69,6 +72,7 @@ function HomeContentView({
   search,
   social,
   onAdd,
+  onRequest,
   onRemove,
   onRequestToJoin,
   onCancelJoinRequest,
@@ -92,6 +96,7 @@ function HomeContentView({
         isSearching={search.isSearching}
         error={search.error}
         onAdd={onAdd}
+        onRequest={onRequest}
         onRemove={onRemove}
       />
     )

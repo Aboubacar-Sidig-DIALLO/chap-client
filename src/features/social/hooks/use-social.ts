@@ -21,6 +21,8 @@ import {
 import {
   conversationKey,
   type ConversationRef,
+  type FriendLink,
+  type FriendRequestInput,
   type FriendsOverview,
   type GroupInvitation,
   type GroupSummary,
@@ -222,11 +224,23 @@ export function useSocial(activeKey: string | null = null) {
   }
 
   /**
-   * Envoie une demande (tempo jusqu'à `expiresAt`), ou accepte celle
-   * reçue. Renvoie le nouveau lien.
+   * Envoie une demande, avec son mot. Lève l'erreur : le formulaire
+   * l'affiche sur place. Les listes se rechargent ensuite.
    */
-  async function addFriend(userId: string, expiresAt: string | null = null): Promise<Relation | undefined> {
-    const result = await run(() => socialApi.addFriend(userId, expiresAt))
+  async function requestFriend(userId: string, input: FriendRequestInput): Promise<FriendLink> {
+    const result = await socialApi.addFriend(userId, input)
+    await reload()
+    return result
+  }
+
+  /**
+   * Accepte une demande reçue, à ses conditions. Renvoie le nouveau lien
+   * (`undefined` en cas d'échec, l'erreur s'affiche sur l'accueil).
+   */
+  async function addFriend(userId: string): Promise<Relation | undefined> {
+    const result = await run(() =>
+      socialApi.addFriend(userId, { expiresAt: null, message: null, voiceAttachmentId: null }),
+    )
     await reload()
     return result?.relation
   }
@@ -325,6 +339,7 @@ export function useSocial(activeKey: string | null = null) {
     /** Un message non lu de la conversation vous mentionne (« @ » sur sa ligne). */
     hasUnreadMention: (key: string) => key !== activeKey && hasUnreadMention(unread, key),
     reload,
+    requestFriend,
     addFriend,
     removeFriend,
     setBlocked,

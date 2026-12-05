@@ -3,7 +3,7 @@
 import { Search01Icon, UserGroupIcon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 import { cn } from "@/lib/utils"
-import type { GroupSearchResult, SearchResult } from "../types"
+import type { FriendRequestInput, GroupSearchResult, SearchResult } from "../types"
 import { FriendRequestRow } from "./friend-request-row"
 import { GroupResultRow } from "./group-result-row"
 import { InviteButton } from "./invite-button"
@@ -18,7 +18,9 @@ interface SearchResultsProps {
   groups: GroupSearchResult[]
   isSearching: boolean
   error: string | null
-  onAdd: (userId: string, expiresAt?: string | null) => Promise<unknown>
+  onAdd: (userId: string) => Promise<unknown>
+  /** Nouvelle demande, avec un mot. Lève l'erreur pour le formulaire. */
+  onRequest: (userId: string, input: FriendRequestInput) => Promise<unknown>
   onRemove: (userId: string) => Promise<unknown>
   onRequestToJoin: (groupId: string) => Promise<unknown>
   onCancelJoinRequest: (groupId: string) => Promise<unknown>
@@ -35,6 +37,7 @@ export function SearchResults({
   isSearching,
   error,
   onAdd,
+  onRequest,
   onRemove,
   onRequestToJoin,
   onCancelJoinRequest,
@@ -67,7 +70,7 @@ export function SearchResults({
                   key={user.id}
                   user={user}
                   relation={user.relation}
-                  onAdd={(expiresAt) => onAdd(user.id, expiresAt)}
+                  onAdd={() => onAdd(user.id)}
                   onRemove={() => onRemove(user.id)}
                 />
               ) : (
@@ -78,7 +81,7 @@ export function SearchResults({
                     <RelationActions
                       name={user.name}
                       relation={user.relation}
-                      onAdd={(expiresAt) => onAdd(user.id, expiresAt)}
+                      onRequest={(input) => onRequest(user.id, input)}
                       onRemove={() => onRemove(user.id)}
                     />
                   }

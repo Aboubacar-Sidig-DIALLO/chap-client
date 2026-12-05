@@ -21,11 +21,36 @@ export interface SearchResult extends PublicUser {
   relation: Relation
   /** Lien (ou demande) tempo : sa fin (ISO 8601) ; `null` : pour de bon, ou aucun lien. */
   expiresAt: string | null
+  /** Mot joint à la demande ; `null` sans texte, ou si ce n'est pas une demande. */
+  message: string | null
+  /** Vocal joint à la demande ; `null` sans vocal. Jamais en même temps que `message`. */
+  voice: GroupVoiceDescription | null
 }
 
 /** Une demande d'ami en attente ; `expiresAt` (ISO 8601) : amis tempo jusqu'à cette date, une fois acceptée. */
 export interface FriendRequest extends PublicUser {
   expiresAt: string | null
+  /** Mot joint à la demande ; `null` sans texte. */
+  message: string | null
+  /** Vocal joint à la demande ; `null` sans vocal. */
+  voice: GroupVoiceDescription | null
+}
+
+/** Ce qu'on envoie pour demander quelqu'un en ami. Le mot est écrit ou vocal, jamais les deux. */
+export interface FriendRequestInput {
+  /** ISO 8601 : amis tempo jusqu'à cette date ; `null` : pour de bon. */
+  expiresAt: string | null
+  message: string | null
+  /** Vocal déjà envoyé (`POST /attachments`) ; `null` sans vocal. */
+  voiceAttachmentId: string | null
+}
+
+/** Ce que renvoie l'envoi ou l'acceptation d'une demande. */
+export interface FriendLink {
+  relation: Relation
+  expiresAt: string | null
+  message: string | null
+  voice: GroupVoiceDescription | null
 }
 
 /** Présence d'un ami : en ligne, ou depuis quand il ne l'est plus. */
@@ -287,7 +312,15 @@ export interface GroupInvitation {
 /** Événement annoncé à l'utilisateur, en plus de la mise à jour de ses listes. */
 export type SocialNotice =
   /** `expiresAt` (ISO 8601) : une proposition d'amis tempo, jusqu'à cette date. */
-  | { type: "friend-request"; user: PublicUser; expiresAt: string | null }
+  | {
+      type: "friend-request"
+      user: PublicUser
+      expiresAt: string | null
+      /** La ligne jointe ; `null` sans texte. */
+      message: string | null
+      /** Un vocal accompagne la demande. On l'écoute dans la liste, pas dans l'annonce. */
+      hasVoice: boolean
+    }
   | { type: "friend-accepted"; user: PublicUser }
   /** Votre lien tempo avec `user` finit bientôt (`expiresAt`, ISO 8601) : le garder ? */
   | { type: "friend-ending"; user: PublicUser; expiresAt: string }

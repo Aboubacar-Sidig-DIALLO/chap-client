@@ -61,6 +61,12 @@ function NoticeText({ notice }: { notice: HomeNotice }) {
         <>{name} vous a écrit</>
       )
     case "friend-request":
+      if (notice.message) {
+        return <span className="line-clamp-2">{name} : « {notice.message} »</span>
+      }
+      if (notice.hasVoice) {
+        return <>{name} vous a envoyé un vocal</>
+      }
       return notice.expiresAt ? (
         <>{name} vous propose une amitié tempo</>
       ) : (

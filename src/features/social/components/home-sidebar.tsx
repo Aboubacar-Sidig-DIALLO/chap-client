@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils"
 import { useHomeCommands } from "../hooks/use-home-commands"
 import { useSearchShortcut } from "../hooks/use-search-shortcut"
 import { useSocial } from "../hooks/use-social"
+import type { FriendRequestInput } from "../types"
 import { useUserSearch } from "../hooks/use-user-search"
 import { HomeContent } from "./home-content"
 import { HomeHeader } from "./home-header"
@@ -59,10 +60,16 @@ export function HomeSidebar({ user, activeKey, className }: HomeSidebarProps) {
     }
   })
 
-  async function addFriend(userId: string, expiresAt: string | null = null) {
-    const relation = await social.addFriend(userId, expiresAt)
-    // Une demande envoyée porte la durée choisie ; une demande acceptée garde la sienne.
-    if (relation) search.updateRelation(userId, relation, relation === "outgoing" ? expiresAt : undefined)
+  async function requestFriend(userId: string, input: FriendRequestInput) {
+    const result = await social.requestFriend(userId, input)
+    search.updateRelation(userId, result.relation, result)
+    return result
+  }
+
+  async function addFriend(userId: string) {
+    const relation = await social.addFriend(userId)
+    // Une demande acceptée garde la durée déjà proposée ; le mot, lui, a vécu.
+    if (relation) search.updateRelation(userId, relation)
   }
 
   async function requestToJoin(groupId: string) {
@@ -124,6 +131,7 @@ export function HomeSidebar({ user, activeKey, className }: HomeSidebarProps) {
               search={search}
               social={social}
               onAdd={addFriend}
+              onRequest={requestFriend}
               onRemove={removeFriend}
               onRequestToJoin={requestToJoin}
               onCancelJoinRequest={cancelJoinRequest}

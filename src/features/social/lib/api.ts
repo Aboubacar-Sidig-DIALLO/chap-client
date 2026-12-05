@@ -7,6 +7,8 @@ import type {
   GroupPresentationInput,
   GroupSummary,
   Relation,
+  FriendLink,
+  FriendRequestInput,
   GroupSearchResult,
   GroupVisibility,
   JoinStatus,
@@ -37,13 +39,13 @@ export const socialApi = {
   getUnread: () => apiFetch<UnreadConversation[]>("/conversations/unread"),
 
   /**
-   * Envoie une demande (tempo jusqu'à `expiresAt`, ISO 8601), ou accepte
-   * celle reçue, à ses conditions.
+   * Envoie une demande (tempo jusqu'à `expiresAt`, ISO 8601, avec un mot
+   * écrit ou vocal), ou accepte celle reçue, à ses conditions.
    */
-  addFriend: (userId: string, expiresAt: string | null = null) =>
-    apiFetch<{ relation: Relation }>(`/friends/${encodeURIComponent(userId)}`, {
+  addFriend: (userId: string, input: FriendRequestInput) =>
+    apiFetch<FriendLink>(`/friends/${encodeURIComponent(userId)}`, {
       method: "POST",
-      body: { expiresAt },
+      body: input,
     }),
 
   /** Retire un ami, refuse ou annule une demande. */

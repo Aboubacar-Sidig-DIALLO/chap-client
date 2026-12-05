@@ -5,13 +5,14 @@ import { HugeiconsIcon } from "@hugeicons/react"
 import { UserAvatar } from "@/features/chat/components/user-avatar"
 import { cn } from "@/lib/utils"
 import type { FriendRequest, Relation } from "../types"
+import { FriendNote } from "./friend-note"
 import { RelationActions } from "./relation-actions"
 import { RequestLabel } from "./request-label"
 
 interface FriendRequestRowProps {
   user: FriendRequest
   relation: Extract<Relation, "incoming" | "outgoing">
-  onAdd: (expiresAt?: string | null) => Promise<unknown>
+  onAdd: () => Promise<unknown>
   onRemove: () => Promise<unknown>
 }
 
@@ -61,7 +62,14 @@ export function FriendRequestRow({
         </div>
       </div>
 
-      <div className="mt-2 flex items-center justify-end gap-1 border-t pt-2 md:mt-0 md:border-0 md:pt-0">
+      <FriendNote
+        name={user.name}
+        message={user.message}
+        voice={user.voice}
+        mine={relation === "outgoing"}
+      />
+
+      <div className="mt-2 flex items-center justify-end gap-1 border-t pt-2 md:mt-2 md:border-0 md:pt-0">
         <RelationActions
           name={user.name}
           relation={relation}
