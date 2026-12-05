@@ -44,8 +44,8 @@ export interface ExpandingButtonGroupProps extends React.HTMLAttributes<HTMLDivE
   expandedId?: string | null;
   /** The item that stays open while nothing is pointed at. */
   defaultExpandedId?: string | null;
-  /** sm: 24px buttons in a 32px bar. md: 28px buttons in a 36px bar. */
-  size?: "sm" | "md";
+  /** sm: 24px buttons in a 32px bar. md: 28px in 36px. lg: 32px in 40px. */
+  size?: "sm" | "md" | "lg";
   /** Accessible name of the toolbar. */
   label?: string;
   /**
@@ -184,8 +184,9 @@ export function ExpandingButtonGroup({
     groupRef.current?.querySelector<HTMLElement>(`[data-expanding-item="${CSS.escape(id)}"]`)?.focus();
   };
 
-  const sm = size === "sm";
-  const iconSize = sm ? 12 : 14;
+  const iconSize = size === "sm" ? 12 : size === "lg" ? 16 : 14;
+  const buttonSizeClass =
+    size === "sm" ? "h-6 px-1.5 text-[12px]" : size === "lg" ? "h-8 px-2 text-[13px]" : "h-7 px-[7px] text-[12.5px]";
   const announce = askId ? items.find((i) => i.id === askId)?.confirm : doneId ? items.find((i) => i.id === doneId)?.confirmLabel : undefined;
 
   return (
@@ -231,9 +232,7 @@ export function ExpandingButtonGroup({
                 // Keyboard focus opens the label; a tap's focus doesn't (the tap does).
                 setFocusId(e.currentTarget.matches(":focus-visible") ? item.id : null);
               }}
-              className={`relative inline-flex shrink-0 items-center rounded-full font-medium cursor-pointer disabled:cursor-default disabled:opacity-40 ${INTERACTION_PRESS} ${INTERACTION_FOCUS} ${
-                sm ? "h-6 px-1.5 text-[12px]" : "h-7 px-[7px] text-[12.5px]"
-              } ${active ? tone.open : tone.idle}`}
+              className={`relative inline-flex shrink-0 items-center rounded-full font-medium cursor-pointer disabled:cursor-default disabled:opacity-40 ${INTERACTION_PRESS} ${INTERACTION_FOCUS} ${buttonSizeClass} ${active ? tone.open : tone.idle}`}
             >
               <span aria-hidden="true" className="relative shrink-0" style={{ width: iconSize, height: iconSize }}>
                 <span className="absolute inset-0 flex items-center justify-center [&_svg]:size-full" style={interactionIcon(!done, reduced)}>

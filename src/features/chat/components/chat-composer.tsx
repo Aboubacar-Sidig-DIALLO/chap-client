@@ -31,7 +31,7 @@ import { useTogether } from "@/features/together/components/together-provider"
 import { cn } from "@/lib/utils"
 import type { AttachmentDrafts } from "../hooks/use-attachment-drafts"
 import { useElementHeight } from "@/hooks/use-element-height"
-import { useIsTouchDevice } from "../hooks/use-media-query"
+import { useIsTouchDevice, useMediaQuery } from "../hooks/use-media-query"
 import { useMentionAutocomplete, useMentionMembers } from "../hooks/use-mention-autocomplete"
 import { COMPOSER_LAYOUT_IDS } from "../lib/composer-layout"
 import { mentionedMembers } from "../lib/mentions"
@@ -48,6 +48,7 @@ import { SelfieDialog } from "./selfie-dialog"
 import { MentionSuggestions } from "./mention-suggestions"
 import { ViewOnceIcon } from "./view-once-icon"
 import { VoiceDock } from "./voice-dock"
+import { VoiceDockAttachDesktop, VoiceDockTrailingDesktop } from "./voice-dock-actions-desktop"
 
 /** Cibles tactiles de 40 px sur mobile, plus compactes à la souris. */
 const ICON_BUTTON_CLASS = "size-10 sm:size-9"
@@ -141,6 +142,8 @@ export function ChatComposer({
   const alwaysReview = useReviewBeforeSend()
   /** Mode simplifié : l'essentiel seulement (voir plus haut). */
   const isSimple = useSimpleMode()
+  // SSR = pas desktop → pastilles classiques à côté de l'orbe (mobile-first).
+  const isDesktop = useMediaQuery("(min-width: 768px)")
   // Passé en mode simplifié avec une option armée : son bouton disparaît, l'option aussi.
   if (isSimple && (isViewOnce || isImportant || isTogether)) {
     setIsViewOnce(false)
@@ -421,9 +424,23 @@ export function ChatComposer({
    * Joindre un fichier ou prendre une photo : toujours en vue, d'un seul geste.
    * Présents dans les deux modes, ils glissent d'une place à l'autre (même
    * `layoutId`). Ils comptent comme de l'écrit ; absents du mode simplifié.
+   * Desktop + orbe : capsule Expanding.
    */
   function attachButtons(from: ComposerView) {
     if (!canWrite || isSimple) return null
+
+    if (from === "voice" && isDesktop) {
+      return (
+        <VoiceDockAttachDesktop
+          disabled={disabled}
+          canAddMore={attachments.canAddMore}
+          morph={morph}
+          onAttach={() => fileInputRef.current?.click()}
+          onCamera={() => setIsSelfieOpen(true)}
+        />
+      )
+    }
+
     const className = buttonClass(from)
     return (
       <motion.div layoutId={COMPOSER_LAYOUT_IDS.attachments} transition={morph} className="flex shrink-0 items-center gap-1">
@@ -463,9 +480,26 @@ export function ChatComposer({
   /**
    * Les options du prochain envoi, ouvertes depuis l'orbe ou depuis la saisie :
    * on y revient à la fermeture. Absentes du mode simplifié.
+   * Desktop + orbe : capsule Expanding (Options + Écrire).
    */
   function optionsButton(from: ComposerView, areOptionsLocked = false) {
     if (isSimple) return null
+
+    if (from === "voice" && isDesktop) {
+      return (
+        <VoiceDockTrailingDesktop
+          disabled={disabled}
+          areOptionsLocked={areOptionsLocked}
+          optionsOpen={optionsOpenFrom === "voice"}
+          onOptionsOpenChange={(open) => handleOptionsOpenChange("voice", open)}
+          options={sendOptions}
+          canWrite={canWrite}
+          onOpenKeyboard={() => setIsKeyboardOpen(true)}
+          morph={morph}
+        />
+      )
+    }
+
     return (
       <motion.div layoutId={COMPOSER_LAYOUT_IDS.options} transition={morph} className="shrink-0 rounded-full">
         <ComposerOptions
@@ -560,7 +594,10 @@ export function ChatComposer({
                       extendWindowKey={sentCount}
                       alwaysReview={alwaysReview}
                       onRecordingChange={onRecordingChange}
-                      onOpenKeyboard={canWrite ? () => setIsKeyboardOpen(true) : undefined}
+                      // Desktop : « Écrire » est dans la capsule Expanding à droite.
+                      onOpenKeyboard={
+                        canWrite && !(isDesktop && !isSimple) ? () => setIsKeyboardOpen(true) : undefined
+                      }
                       isSimple={isSimple}
                       leading={attachButtons("voice")}
                       trailing={({ areOptionsLocked }) => optionsButton("voice", areOptionsLocked)}

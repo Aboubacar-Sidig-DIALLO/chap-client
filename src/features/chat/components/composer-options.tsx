@@ -22,6 +22,11 @@ interface ComposerOptionsProps {
   /** Classes du bouton (taille, fond), selon qu'il est à côté de l'orbe ou dans le champ. */
   className?: string
   disabled?: boolean
+  /**
+   * Sans le bouton : le parent ouvre la feuille (`onOpenChange(true)`),
+   * ex. capsule Expanding du dock vocal desktop.
+   */
+  hideTrigger?: boolean
 }
 
 /**
@@ -39,6 +44,7 @@ export function ComposerOptions({
   areOptionsLocked = false,
   className,
   disabled,
+  hideTrigger = false,
 }: ComposerOptionsProps) {
   const schedule = useSchedule()
   const [step, setStep] = useState<"options" | "schedule">("options")
@@ -49,45 +55,52 @@ export function ComposerOptions({
     action()
   }
 
+  function openOptions() {
+    setStep("options")
+    onOpenChange(true)
+  }
+
   return (
     <>
-      <button
-        type="button"
-        onClick={() => {
-          setStep("options")
-          onOpenChange(true)
-        }}
-        disabled={disabled || areOptionsLocked}
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        aria-label={
-          armedCount > 0
-            ? `Options d'envoi (${armedCount} active${armedCount > 1 ? "s" : ""})`
-            : "Options d'envoi : usage unique, important, programmer…"
-        }
-        // Survol d'un bouton verrouillé : la raison, en bulle.
-        title={areOptionsLocked ? "Disponible dans quelques secondes : l'orbe complète votre vocal" : "Options d'envoi"}
-        className={cn(
-          "press relative grid shrink-0 place-items-center rounded-full outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50",
-          className
-        )}
-      >
-        <HugeiconsIcon icon={SlidersHorizontalIcon} size={18} strokeWidth={2} />
-        {/* Des options armées : leur nombre, pour ne pas les oublier. */}
-        {armedCount > 0 && (
-          <span
-            aria-hidden
-            className="absolute -top-0.5 -right-0.5 grid size-4.5 place-items-center rounded-full bg-foreground text-[10px] leading-none font-semibold text-background ring-2 ring-background"
-          >
-            {armedCount}
-          </span>
-        )}
-      </button>
+      {!hideTrigger ? (
+        <button
+          type="button"
+          onClick={openOptions}
+          disabled={disabled || areOptionsLocked}
+          aria-haspopup="dialog"
+          aria-expanded={open}
+          aria-label={
+            armedCount > 0
+              ? `Options d'envoi (${armedCount} active${armedCount > 1 ? "s" : ""})`
+              : "Options d'envoi : usage unique, important, programmer…"
+          }
+          // Survol d'un bouton verrouillé : la raison, en bulle.
+          title={areOptionsLocked ? "Disponible dans quelques secondes : l'orbe complète votre vocal" : "Options d'envoi"}
+          className={cn(
+            "press relative grid shrink-0 place-items-center rounded-full outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50",
+            className
+          )}
+        >
+          <HugeiconsIcon icon={SlidersHorizontalIcon} size={18} strokeWidth={2} />
+          {/* Des options armées : leur nombre, pour ne pas les oublier. */}
+          {armedCount > 0 && (
+            <span
+              aria-hidden
+              className="absolute -top-0.5 -right-0.5 grid size-4.5 place-items-center rounded-full bg-foreground text-[10px] leading-none font-semibold text-background ring-2 ring-background"
+            >
+              {armedCount}
+            </span>
+          )}
+        </button>
+      ) : null}
 
       {/* Une seule feuille, deux étapes : l'heure d'envoi s'y choisit sans la refermer. */}
       <ActionSheet
         open={open}
-        onOpenChange={onOpenChange}
+        onOpenChange={(next) => {
+          if (next) setStep("options")
+          onOpenChange(next)
+        }}
         finalFocus={finalFocus}
         {...(step === "schedule"
           ? {

@@ -63,7 +63,7 @@ export function FriendsActions({ reachable }: FriendsActionsProps) {
     <>
       <ExpandingButtonGroup
         items={items}
-        size={isDesktop ? "sm" : "md"}
+        size="lg"
         label="Actions amis"
         alwaysShowLabels={!isDesktop}
         className="max-w-full bg-card text-voice shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--voice)_28%,var(--border))]"

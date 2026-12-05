@@ -61,7 +61,7 @@ export function ConversationActionsDesktop({
     <span className="relative">
       <ExpandingButtonGroup
         items={expandingItems}
-        size="sm"
+        size="lg"
         label="Actions de la conversation"
         defaultExpandedId={call && !call.disabled ? "call" : null}
         className="bg-card text-voice shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--voice)_28%,var(--border))]"
