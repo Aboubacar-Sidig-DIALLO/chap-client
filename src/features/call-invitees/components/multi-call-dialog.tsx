@@ -5,16 +5,12 @@ import { useRouter } from "next/navigation"
 import { Dialog } from "@animate-ui/react/primitives/base-ui/dialog"
 import { Call02Icon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
+import { SHEET_BACKDROP_CLASS } from "@/components/confirm-dialog"
 import { Reveal } from "@/components/motion/reveal"
 import { Button } from "@/components/ui/button"
 import { Spinner } from "@/components/ui/spinner"
 import { joinCallHref, ROUTES } from "@/features/auth/lib/routes"
 import { formatNameList } from "@/features/chat/lib/format"
-import {
-  FriendsActionIcon,
-  FriendsActionLabel,
-  friendsActionTriggerClass,
-} from "@/features/social/components/friends-action-trigger"
 import { FriendPicker, toggleId } from "@/features/social/components/friend-picker"
 import type { PublicUser } from "@/features/social/types"
 import { getErrorMessage } from "@/lib/api"
@@ -22,25 +18,22 @@ import { cn } from "@/lib/utils"
 import { callInviteesApi } from "../lib/api"
 import { MAX_CALL_INVITEES } from "../lib/config"
 
+interface MultiCallDialogProps {
+  friends: PublicUser[]
+  open: boolean
+  onOpenChange: (open: boolean) => void
+}
+
 /**
  * Appeler plusieurs amis d’un coup, sans créer de groupe : chacun sonne, et
  * l’appel reste éphémère — comme « Annoncer », mais en direct vocal.
+ * Ouverture pilotée par le bandeau Amis (`ExpandingButtonGroup`).
  */
-export function MultiCallDialog({ friends }: { friends: PublicUser[] }) {
-  const [open, setOpen] = useState(false)
-
+export function MultiCallDialog({ friends, open, onOpenChange }: MultiCallDialogProps) {
   return (
-    <Dialog.Root open={open} onOpenChange={setOpen}>
-      <Dialog.Trigger
-        aria-label="Appeler plusieurs amis"
-        className={friendsActionTriggerClass}
-      >
-        <FriendsActionIcon icon={Call02Icon} />
-        <FriendsActionLabel>Appeler</FriendsActionLabel>
-      </Dialog.Trigger>
-
+    <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
-        <Dialog.Backdrop className="fixed inset-0 z-50 bg-black/40 backdrop-blur-[2px]" />
+        <Dialog.Backdrop className={SHEET_BACKDROP_CLASS} />
         <Dialog.Popup
           from="bottom"
           className={cn(
@@ -57,7 +50,8 @@ export function MultiCallDialog({ friends }: { friends: PublicUser[] }) {
             </Dialog.Description>
           </div>
 
-          <MultiCallForm friends={friends} onDone={() => setOpen(false)} />
+          {/* Remonté à chaque ouverture : la sélection repart de zéro. */}
+          {open ? <MultiCallForm key="open" friends={friends} onDone={() => onOpenChange(false)} /> : null}
         </Dialog.Popup>
       </Dialog.Portal>
     </Dialog.Root>

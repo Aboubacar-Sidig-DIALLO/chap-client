@@ -1,20 +1,16 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { CheckmarkCircle02Icon, KeyboardIcon, Megaphone01Icon, Mic01Icon } from "@hugeicons/core-free-icons"
+import { CheckmarkCircle02Icon, KeyboardIcon, Mic01Icon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 import { Dialog } from "@animate-ui/react/primitives/base-ui/dialog"
+import { SHEET_BACKDROP_CLASS } from "@/components/confirm-dialog"
 import { AutoHeight } from "@/components/motion/auto-height"
 import { Reveal } from "@/components/motion/reveal"
 import { Swap } from "@/components/motion/swap"
 import { Button } from "@/components/ui/button"
 import { Spinner } from "@/components/ui/spinner"
 import { formatNameList } from "@/features/chat/lib/format"
-import {
-  FriendsActionIcon,
-  FriendsActionLabel,
-  friendsActionTriggerClass,
-} from "@/features/social/components/friends-action-trigger"
 import { FriendPicker, toggleId } from "@/features/social/components/friend-picker"
 import type { PublicUser } from "@/features/social/types"
 import { cn } from "@/lib/utils"
@@ -26,6 +22,12 @@ import { BroadcastTextDraft } from "./broadcast-text-draft"
 
 type Mode = "voice" | "text"
 
+interface BroadcastDialogProps {
+  friends: PublicUser[]
+  open: boolean
+  onOpenChange: (open: boolean) => void
+}
+
 /**
  * « J'ai déménagé », « Bonne année à tous ! » : une annonce envoyée à
  * plusieurs amis cochés, sans créer de groupe. Un vocal d'abord (l'âme de
@@ -33,22 +35,13 @@ type Mode = "voice" | "text"
  * conversation privée et y répond en privé ; personne ne voit qui d'autre
  * l'a reçue.
  * Feuille ancrée en bas sur mobile, fenêtre centrée sur grand écran.
+ * Ouverture pilotée par le bandeau Amis (`ExpandingButtonGroup`).
  */
-export function BroadcastDialog({ friends }: { friends: PublicUser[] }) {
-  const [open, setOpen] = useState(false)
-
+export function BroadcastDialog({ friends, open, onOpenChange }: BroadcastDialogProps) {
   return (
-    <Dialog.Root open={open} onOpenChange={(next) => setOpen(next)}>
-      <Dialog.Trigger
-        aria-label="Annoncer à plusieurs amis"
-        className={friendsActionTriggerClass}
-      >
-        <FriendsActionIcon icon={Megaphone01Icon} />
-        <FriendsActionLabel>Annoncer</FriendsActionLabel>
-      </Dialog.Trigger>
-
+    <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
-        <Dialog.Backdrop className="fixed inset-0 z-50 bg-black/40 backdrop-blur-[2px]" />
+        <Dialog.Backdrop className={SHEET_BACKDROP_CLASS} />
         <Dialog.Popup
           from="bottom"
           className={cn(
@@ -66,7 +59,7 @@ export function BroadcastDialog({ friends }: { friends: PublicUser[] }) {
           </div>
 
           {/* Remonté à chaque ouverture : on repart de zéro. */}
-          <BroadcastForm friends={friends} onDone={() => setOpen(false)} />
+          {open ? <BroadcastForm key="open" friends={friends} onDone={() => onOpenChange(false)} /> : null}
         </Dialog.Popup>
       </Dialog.Portal>
     </Dialog.Root>
