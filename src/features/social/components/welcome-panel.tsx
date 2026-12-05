@@ -68,7 +68,7 @@ export function WelcomePanel() {
             <WelcomeAction
               icon={UserGroupIcon}
               title="Créer un groupe"
-              description="Réunissez plusieurs amis"
+              description="Réunissez des personnes, amies ou non"
               onClick={() => sendHomeCommand("create-group")}
             />
           </li>

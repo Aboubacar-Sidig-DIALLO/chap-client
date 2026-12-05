@@ -187,7 +187,7 @@ export interface ScheduleCallInput {
   keepVoice: boolean
 }
 
-/** Un groupe à créer : son nom, les amis invités, et sa date de fin s'il est éphémère. */
+/** Un groupe à créer : son nom, les personnes invitées (amies ou non), et sa date de fin s'il est éphémère. */
 /**
  * La présentation d'un groupe à enregistrer : quelques mots, ou un vocal
  * déjà envoyé (`uploadAttachment`) — l'un ou l'autre ; les deux à `null` : aucune.

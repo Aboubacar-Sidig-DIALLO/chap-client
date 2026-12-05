@@ -4,7 +4,6 @@ import { useState } from "react"
 import { Add01Icon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 import { Dialog } from "@animate-ui/react/primitives/base-ui/dialog"
-import { Reveal } from "@/components/motion/reveal"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Spinner } from "@/components/ui/spinner"
@@ -14,7 +13,6 @@ import { GROUP_MAX_MEMBERS, GROUP_NAME_MAX_LENGTH } from "../lib/config"
 import { useNow } from "../hooks/use-now"
 import { defaultCustomLifetime, type LifetimeChoice, lifetimeChoices, lifetimeError } from "../lib/group-lifetime"
 import type { NewGroupInput, PublicUser } from "../types"
-import { FriendPicker, toggleId } from "./friend-picker"
 import {
   type DescriptionDraft,
   EMPTY_DESCRIPTION,
@@ -23,6 +21,7 @@ import {
   toPresentation,
 } from "./group-description-fields"
 import { LifetimePicker, type LifetimeValue } from "./lifetime-picker"
+import { PeopleInvitePicker } from "./people-invite-picker"
 
 /** Ouverture d'une fenêtre, tenue par le parent. */
 export interface DialogState {
@@ -37,9 +36,10 @@ interface CreateGroupFormProps {
 
 /**
  * Création d'un groupe : un nom, une présentation si l'on veut (écrite ou
- * vocale, l'une ou l'autre), une durée s'il est éphémère, des amis cochés, c'est fait.
- * Feuille ancrée en bas sur mobile, fenêtre centrée sur grand écran.
- * L'ouverture est pilotée par le parent : elle peut aussi venir du panneau de bienvenue.
+ * vocale, l'une ou l'autre), une durée s'il est éphémère, des personnes à
+ * inviter — amies ou non — ou rien, pour le créer seul. Feuille ancrée en
+ * bas sur mobile, fenêtre centrée sur grand écran. L'ouverture est pilotée
+ * par le parent : elle peut aussi venir du panneau de bienvenue.
  */
 export function CreateGroupDialog({ open, onOpenChange, friends, onCreate }: DialogState & CreateGroupFormProps) {
   return (
@@ -62,20 +62,13 @@ export function CreateGroupDialog({ open, onOpenChange, friends, onCreate }: Dia
           <div className="space-y-1">
             <Dialog.Title className="text-lg font-semibold">Nouveau groupe</Dialog.Title>
             <Dialog.Description className="text-sm text-muted-foreground">
-              {friends.length > 0
-                ? "Un nom, quelques mots ou un vocal pour le présenter, et les amis à inviter."
-                : "Un groupe réunit vos amis. Ajoutez d'abord des amis grâce à la recherche."}
+              Un nom, une présentation si vous voulez, et des personnes à
+              inviter — amies ou non. Vous pouvez aussi le créer seul.
             </Dialog.Description>
           </div>
 
-          {friends.length > 0 ? (
-            // Remonté à chaque ouverture : le formulaire repart de zéro.
-            <CreateGroupForm friends={friends} onCreate={onCreate} onDone={() => onOpenChange(false)} />
-          ) : (
-            <Dialog.Close className={buttonVariants({ variant: "outline", size: "lg", className: "h-11" })}>
-              Compris
-            </Dialog.Close>
-          )}
+          {/* Remonté à chaque ouverture : le formulaire repart de zéro. */}
+          <CreateGroupForm friends={friends} onCreate={onCreate} onDone={() => onOpenChange(false)} />
         </Dialog.Popup>
       </Dialog.Portal>
     </Dialog.Root>
@@ -88,7 +81,7 @@ function CreateGroupForm({
   onDone,
 }: CreateGroupFormProps & { onDone: () => void }) {
   const [name, setName] = useState("")
-  const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(new Set())
+  const [selected, setSelected] = useState<ReadonlyMap<string, PublicUser>>(new Map())
   const [lifetime, setLifetime] = useState<LifetimeValue>(null)
   const [description, setDescription] = useState<DescriptionDraft>(EMPTY_DESCRIPTION)
   const [error, setError] = useState<string | null>(null)
@@ -101,14 +94,9 @@ function CreateGroupForm({
 
   // Une date libre hors de la plage permise : son problème s'affiche sous le calendrier.
   const isCustomInvalid = lifetime === "custom" && lifetimeError(customDate, now) !== null
-  const isFull = selectedIds.size >= GROUP_MAX_MEMBERS - 1
+  const isFull = selected.size >= GROUP_MAX_MEMBERS - 1
   // Micro encore ouvert : on attend la fin de l'enregistrement, pour ne rien perdre.
-  const canSubmit = name.trim() !== "" && selectedIds.size > 0 && !isCustomInvalid && !description.isRecording && !isSubmitting
-
-  function toggle(userId: string) {
-    setError(null)
-    setSelectedIds((current) => toggleId(current, userId))
-  }
+  const canSubmit = name.trim() !== "" && !isCustomInvalid && !description.isRecording && !isSubmitting
 
   /**
    * La date de fin, lue à l'envoi : « 24 h » part de la création, pas de
@@ -140,7 +128,7 @@ function CreateGroupForm({
       setStep("group")
       await onCreate({
         name: name.trim(),
-        memberIds: [...selectedIds],
+        memberIds: [...selected.keys()],
         expiresAt: expiresAt?.toISOString() ?? null,
         ...presentation,
       })
@@ -150,7 +138,6 @@ function CreateGroupForm({
       setStep(null)
     }
   }
-
 
   return (
     <form onSubmit={handleSubmit} className="flex min-h-0 flex-col gap-4">
@@ -200,18 +187,23 @@ function CreateGroupForm({
           now={now}
         />
 
-        <FriendPicker friends={friends} selectedIds={selectedIds} onToggle={toggle} isFull={isFull} />
-        <Reveal show={selectedIds.size > 0} gap={16}>
-          <p className="px-1 text-xs text-muted-foreground">
-            Vos amis recevront une invitation et rejoindront le groupe s&apos;ils l&apos;acceptent.
-          </p>
-        </Reveal>
+        <PeopleInvitePicker
+          friends={friends}
+          selected={selected}
+          onChange={(next) => {
+            setSelected(next)
+            setError(null)
+          }}
+          isFull={isFull}
+          searchLabel="Inviter des personnes, amies ou non, par leur nom"
+          hint="Amis ou non, chacun reçoit une invitation et rejoint le groupe seulement s'il l'accepte. Vous pouvez aussi créer le groupe seul."
+        />
 
-        <Reveal show={error !== null} gap={16}>
+        {error !== null && (
           <p role="alert" className="text-sm text-destructive">
             {error}
           </p>
-        </Reveal>
+        )}
       </div>
 
       <Button type="submit" size="lg" disabled={!canSubmit} className="h-12 shrink-0 text-base sm:h-11">
@@ -219,7 +211,7 @@ function CreateGroupForm({
           <>
             <Spinner /> {step === "voice" ? "Envoi du vocal…" : "Création…"}
           </>
-        ) : selectedIds.size > 0 ? (
+        ) : selected.size > 0 ? (
           "Créer et inviter"
         ) : (
           "Créer le groupe"

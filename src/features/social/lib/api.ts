@@ -133,7 +133,7 @@ export const socialApi = {
   setGroupPermissions: (groupId: string, permissions: GroupPermissions) =>
     apiFetch<GroupSummary>(`${groupPath(groupId)}/permissions`, { method: "PUT", body: permissions }),
 
-  /** Propriétaire ou administrateur : les amis invités rejoindront le groupe en acceptant. */
+  /** Propriétaire ou administrateur : les personnes invitées (amies ou non) rejoignent en acceptant. */
   inviteToGroup: (groupId: string, memberIds: string[]) =>
     apiFetch<GroupSummary>(`${groupPath(groupId)}/invitations`, { method: "POST", body: { memberIds } }),
 

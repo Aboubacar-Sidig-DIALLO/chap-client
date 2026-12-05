@@ -63,7 +63,7 @@ export function GroupsSection({
             <SectionEmpty
               icon={<HugeiconsIcon icon={UserGroupIcon} strokeWidth={2} />}
               title="Aucun groupe"
-              description="Réunissez vos amis dans un groupe : la famille, les collègues, l'équipe du dimanche…"
+              description="Réunissez des personnes dans un groupe — amies ou non : la famille, les collègues, l'équipe du dimanche…"
             />
           ) : view === "all-pinned" ? (
             <AllPinnedNote>Vos groupes sont tous épinglés, en haut</AllPinnedNote>
