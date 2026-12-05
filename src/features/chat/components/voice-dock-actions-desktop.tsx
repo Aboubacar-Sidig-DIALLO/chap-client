@@ -45,7 +45,7 @@ export function VoiceDockAttachDesktop({
     },
     {
       id: "camera",
-      label: "Photo",
+      label: "Prendre une photo",
       icon: <Camera size={18} />,
       disabled,
       onClick: onCamera,
@@ -89,7 +89,7 @@ export function VoiceDockTrailingDesktop({
   const items: ExpandingButtonItem[] = [
     {
       id: "options",
-      label: armedCount > 0 ? `Options · ${armedCount}` : "Options",
+      label: armedCount > 0 ? `Options d'envoi · ${armedCount}` : "Options d'envoi",
       icon: <HugeiconsIcon icon={SlidersHorizontalIcon} strokeWidth={2} />,
       disabled: disabled || areOptionsLocked,
       onClick: () => onOptionsOpenChange(true),
@@ -98,7 +98,7 @@ export function VoiceDockTrailingDesktop({
       ? [
           {
             id: "keyboard",
-            label: "Écrire",
+            label: "Écrire un message",
             icon: <HugeiconsIcon icon={KeyboardIcon} strokeWidth={2} />,
             disabled,
             onClick: onOpenKeyboard,
