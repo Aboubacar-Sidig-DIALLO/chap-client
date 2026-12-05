@@ -246,7 +246,7 @@ export function ChatRoom({
                     title={title}
                     connectionStatus={connectionStatus}
                     actions={
-                      // L'appel en vue ; appel éclair, podcast, tour de table et blocage dans « ⋯ ».
+                      // L'appel en vue ; le reste en capsule Expanding (desktop) ou menu « ⋯ » (mobile).
                       <ConversationActions
                         isDirect={isDirect}
                         title={title}
