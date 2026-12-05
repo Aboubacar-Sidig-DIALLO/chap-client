@@ -6,7 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation"
 import { Effect } from "@animate-ui/react/primitives/effects/effect"
 import { UserAdd01Icon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
-import { Spinner } from "@/components/ui/spinner"
+import { SessionPending } from "@/features/splash/components/session-pending"
 import { authClient } from "@/lib/auth-client"
 import { authHref, NEXT_PARAM, ROUTES, safeNextPath } from "../lib/routes"
 import { AuthShell } from "./auth-shell"
@@ -37,13 +37,15 @@ const ENTRANCE = { fade: true, blur: { initialBlur: 2 }, slide: { offset: 16 } }
 /**
  * Page d'inscription ou de connexion. `useSearchParams` (email pré-rempli)
  * impose une frontière `Suspense` : en attendant, la page affiche déjà son titre.
+ * Session déjà ouverte : splash mobile / spinner bureau, puis redirection.
  */
 export function AuthPage({ mode }: { mode: AuthMode }) {
   const { title, description, footer } = COPY[mode]
 
   return (
     <Suspense fallback={<AuthShell title={title} description={description} />}>
-      <AuthShell
+      <AuthRoute
+        mode={mode}
         title={title}
         description={description}
         footer={
@@ -51,12 +53,39 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
             {footer.text} <AuthSwitchLink href={footer.href}>{footer.link}</AuthSwitchLink>
           </>
         }
-      >
-        <Effect {...ENTRANCE} className="w-full">
-          <AuthContent mode={mode} />
-        </Effect>
-      </AuthShell>
+      />
     </Suspense>
+  )
+}
+
+interface AuthRouteProps {
+  mode: AuthMode
+  title: string
+  description: string
+  footer: React.ReactNode
+}
+
+/** Redirige si une session existe ; sinon affiche le parcours d'auth. */
+function AuthRoute({ mode, title, description, footer }: AuthRouteProps) {
+  const router = useRouter()
+  const next = useNextPath()
+  const { data: session } = authClient.useSession()
+
+  useEffect(() => {
+    if (session) router.replace(next ?? ROUTES.home)
+  }, [session, router, next])
+
+  // Hors du cadre auth : sur mobile, le splash de lancement prend tout l'écran.
+  if (session) {
+    return <SessionPending label="Connexion…" />
+  }
+
+  return (
+    <AuthShell title={title} description={description} footer={footer}>
+      <Effect {...ENTRANCE} className="w-full">
+        <AuthContent mode={mode} next={next} />
+      </Effect>
+    </AuthShell>
   )
 }
 
@@ -65,30 +94,14 @@ function useNextPath() {
   return safeNextPath(useSearchParams().get(NEXT_PARAM))
 }
 
-function AuthContent({ mode }: { mode: AuthMode }) {
-  const router = useRouter()
+interface AuthContentProps {
+  mode: AuthMode
+  next: string | null
+}
+
+function AuthContent({ mode, next }: AuthContentProps) {
   const searchParams = useSearchParams()
-  const next = useNextPath()
-  const { data: session } = authClient.useSession()
   const passkey = usePasskeySignIn(mode === "sign-in")
-
-  // Déjà connecté, ou compte créé / connexion réussie à l'instant : direction la
-  // page demandée (une invitation…), sinon le chat.
-  useEffect(() => {
-    if (session) router.replace(next ?? ROUTES.home)
-  }, [session, router, next])
-
-  // Next garde cette page en mémoire après la redirection : sans ce démontage,
-  // la déconnexion ramènerait le formulaire tel qu'on l'a quitté (bouton en
-  // attente, appareil d'avant).
-  if (session) {
-    return (
-      <div role="status" className="flex h-32 items-center justify-center text-muted-foreground">
-        <Spinner size={20} />
-        <span className="sr-only">Connexion…</span>
-      </div>
-    )
-  }
 
   // Clé d'accès juste, adresse à vérifier : le code reçu par email ouvre la session.
   if (passkey.needsCode) {
