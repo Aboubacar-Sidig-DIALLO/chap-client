@@ -46,10 +46,14 @@ export function useUserSearch(input: string) {
   }, [debouncedQuery])
 
   /** Après une action (demande envoyée, acceptée…), met à jour le résultat concerné. */
-  function updateRelation(userId: string, relation: Relation) {
+  function updateRelation(userId: string, relation: Relation, expiresAt?: string | null) {
     setState((current) => ({
       ...current,
-      results: current.results.map((user) => (user.id === userId ? { ...user, relation } : user)),
+      results: current.results.map((user) =>
+        user.id === userId
+          ? { ...user, relation, expiresAt: relation === "none" ? null : (expiresAt ?? user.expiresAt) }
+          : user
+      ),
     }))
   }
 

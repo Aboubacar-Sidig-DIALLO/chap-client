@@ -5,9 +5,11 @@ import { HugeiconsIcon } from "@hugeicons/react"
 import { ROUTES } from "@/features/auth/lib/routes"
 import { VoiceDraftBadge } from "@/features/chat/components/voice-draft-badge"
 import { useHasVoiceDraft } from "@/features/chat/lib/voice-drafts"
+import { useFriendshipKeep } from "../hooks/use-friendship-keep"
 import type { PinControl } from "../lib/pins"
 import { formatPresence } from "../lib/presence"
 import { conversationKey, type Friend } from "../types"
+import { LifetimeCountdown } from "./lifetime-countdown"
 import { REVEAL_ON_HOVER } from "./list-row"
 import { FriendCallLabel, JoinCallLink } from "./ongoing-call"
 import { PersonMenu } from "./person-menu"
@@ -45,6 +47,7 @@ export function FriendRow({
   const isIncomingCall =
     friend.call !== null && !friend.call.participants.some((participant) => participant.id === currentUserId)
   const hasVoiceDraft = useHasVoiceDraft(conversationKey({ type: "direct", userId: friend.id }))
+  const keep = useFriendshipKeep(friend.id)
 
   return (
     <PersonRow
@@ -65,8 +68,12 @@ export function FriendRow({
           // Un vocal attend ici, gardé en quittant la réécoute : on sait où le retrouver.
           <VoiceDraftBadge />
         ) : (
-          <span className={friend.presence.online ? "text-emerald-600 dark:text-emerald-400" : undefined}>
-            {formatPresence(friend.presence, now)}
+          <span className="flex min-w-0 items-center gap-2">
+            <span className={friend.presence.online ? "text-emerald-600 dark:text-emerald-400" : undefined}>
+              {formatPresence(friend.presence, now)}
+            </span>
+            {/* Ami tempo : le temps qu'il reste à ce lien, sauf s'il est gardé des deux côtés. */}
+            {friend.expiresAt && <LifetimeCountdown expiresAt={friend.expiresAt} />}
           </span>
         )
       }
@@ -84,6 +91,7 @@ export function FriendRow({
             onRemoveFriend={() => void onRemove(friend.id)}
             onSetBlocked={(blocked) => void onSetBlocked(friend.id, blocked)}
             pin={pin}
+            keep={friend.expiresAt ? { isKept: friend.isKept, onChange: (kept) => void keep.setKept(kept) } : undefined}
             // Mode simplifié : retirer ou bloquer se fait depuis la conversation, pas d'un geste égaré dans la liste.
             triggerClassName={`${REVEAL_ON_HOVER} simple:hidden`}
           />

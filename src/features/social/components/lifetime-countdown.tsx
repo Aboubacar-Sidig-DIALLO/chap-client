@@ -21,7 +21,7 @@ interface LifetimeCountdownProps {
 }
 
 /**
- * Le compte à rebours d'un groupe éphémère, qui s'affine à l'approche de la
+ * Le compte à rebours d'un groupe éphémère (ou d'un ami tempo), qui s'affine à l'approche de la
  * fin (« 2 j 5 h », « 4 h 5 min », puis « 12:05 » à la seconde). Les lecteurs
  * d'écran entendent la date fixe de la fin, pas chaque seconde qui passe.
  */
@@ -32,7 +32,7 @@ export function LifetimeCountdown({ expiresAt, variant = "compact", className }:
   return (
     <time
       dateTime={expiresAt}
-      aria-label={isOver ? "Le groupe se dissout" : `Se dissout ${endsAt}`}
+      aria-label={isOver ? "Dissolution en cours" : `Se dissout ${endsAt}`}
       title={`Se dissout ${endsAt}, avec sa conversation et ses messages`}
       className={cn(
         "inline-flex shrink-0 items-center gap-1 tabular-nums transition-colors duration-500",

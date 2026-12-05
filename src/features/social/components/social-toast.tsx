@@ -3,11 +3,13 @@
 import { useEffect, useEffectEvent } from "react"
 import Link from "next/link"
 import { AnimatePresence, motion, useReducedMotion } from "motion/react"
-import { Cancel01Icon, HourglassIcon } from "@hugeicons/core-free-icons"
+import { Cancel01Icon, HeartCheckIcon, HourglassIcon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 import { Button, buttonVariants } from "@/components/ui/button"
+import { Spinner } from "@/components/ui/spinner"
 import { ROUTES } from "@/features/auth/lib/routes"
 import { UserAvatar } from "@/features/chat/components/user-avatar"
+import { useFriendshipKeep } from "../hooks/use-friendship-keep"
 import type { AnnouncedNotice, HomeNotice } from "../hooks/use-social"
 import { useNow } from "../hooks/use-now"
 import { conversationHref } from "../lib/conversation"
@@ -23,10 +25,10 @@ function authorOf(notice: HomeNotice): PublicUser | null {
   return "user" in notice ? notice.user : null
 }
 
-/** L'avatar de l'auteur, ou un sablier pour un groupe éphémère arrivé à son terme. */
+/** L'avatar de l'auteur, ou un sablier pour un groupe ou un lien tempo arrivé à son terme. */
 function NoticeVisual({ notice }: { notice: HomeNotice }) {
   const author = authorOf(notice)
-  if (author) return <UserAvatar user={{ id: author.id, name: author.name, avatarUrl: author.image ?? undefined }} />
+  if (author && notice.type !== "friend-ended") return <UserAvatar user={{ id: author.id, name: author.name, avatarUrl: author.image ?? undefined }} />
   return (
     <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground">
       <HugeiconsIcon icon={HourglassIcon} size={16} strokeWidth={2} />
@@ -57,9 +59,19 @@ function NoticeText({ notice }: { notice: HomeNotice }) {
         </>
       )
     case "friend-request":
-      return <>{name} vous a envoyé une demande d&apos;ami</>
+      return notice.expiresAt ? (
+        <>{name} vous propose une amitié tempo</>
+      ) : (
+        <>{name} vous a envoyé une demande d&apos;ami</>
+      )
     case "friend-accepted":
       return <>{name} a accepté votre demande : vous êtes amis !</>
+    case "friend-ending":
+      return <>Votre lien avec {name} finit bientôt. Le garder ?</>
+    case "friend-kept":
+      return <>Lien gardé : vous restez amis avec {name} !</>
+    case "friend-ended":
+      return <>Votre lien avec {name} a pris fin, comme prévu</>
     case "group-invitation":
       return (
         <>
@@ -124,6 +136,22 @@ function CallTime({ at }: { at: string }) {
   return <time dateTime={at}>{formatCallTime(new Date(at), new Date(now))}</time>
 }
 
+/** « Garder » un lien tempo qui finit bientôt, d'un appui depuis l'annonce. */
+function KeepLinkButton({ userId, onDone }: { userId: string; onDone: () => void }) {
+  const { setKept, isPending } = useFriendshipKeep(userId)
+  return (
+    <Button
+      size="sm"
+      className="h-8 shrink-0"
+      disabled={isPending}
+      onClick={() => void setKept(true).then(onDone)}
+    >
+      {isPending ? <Spinner size={14} /> : <HugeiconsIcon icon={HeartCheckIcon} strokeWidth={2} data-icon="inline-start" />}
+      Garder
+    </Button>
+  )
+}
+
 /** La conversation à ouvrir depuis l'annonce, s'il y en a une. */
 function noticeHref(notice: HomeNotice) {
   switch (notice.type) {
@@ -131,6 +159,8 @@ function noticeHref(notice: HomeNotice) {
       return conversationHref(notice.conversation)
     case "invite-accepted":
       return notice.group ? ROUTES.group(notice.group.id) : ROUTES.friend(notice.user.id)
+    case "friend-kept":
+      return ROUTES.friend(notice.user.id)
     case "group-join-accepted":
     case "group-locked":
     case "group-call-scheduled":
@@ -206,6 +236,9 @@ export function SocialToast({ announced, onDismiss, onAccept, onOpenInvitation }
               >
                 Accepter
               </Button>
+            )}
+            {announced.notice.type === "friend-ending" && (
+              <KeepLinkButton userId={announced.notice.user.id} onDone={onDismiss} />
             )}
             {announced.notice.type === "group-invitation" && (
               <Button

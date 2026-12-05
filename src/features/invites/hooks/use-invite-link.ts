@@ -19,8 +19,10 @@ export type InviteLinkState =
  * lien, le temps qu'il lui reste (rafraîchi chaque seconde), et de quoi en
  * générer un nouveau ou le désactiver. À monter à l'ouverture de la fenêtre :
  * elle réaffiche l'invitation encore valable, ou en crée une.
+ * `friendshipExpiresAt` (ISO 8601) : invitation à être amis tempo
+ * jusqu'à cette date ; la changer donne un autre lien.
  */
-export function useInviteLink(target: InviteTarget) {
+export function useInviteLink(target: InviteTarget, friendshipExpiresAt: string | null = null) {
   const [state, setState] = useState<InviteLinkState>({ status: "loading" })
   const [isBusy, setIsBusy] = useState(false)
   /** Le mot vocal changé ici ; `undefined` : celui que donne le serveur avec le lien. */
@@ -30,15 +32,15 @@ export function useInviteLink(target: InviteTarget) {
   /** Demande l'invitation (`renew` : une nouvelle, l'ancien lien cesse de marcher). */
   async function request(renew: boolean) {
     try {
-      setState({ status: "ready", invite: await invitesApi.create(target, renew) })
+      setState({ status: "ready", invite: await invitesApi.create(target, renew, friendshipExpiresAt) })
     } catch (error) {
       setState({ status: "error", message: getErrorMessage(error) })
     }
   }
 
-  // À l'ouverture : l'invitation encore valable, ou une nouvelle. Une réponse
-  // arrivée après la fermeture (ou un changement de cible) est ignorée.
-  const fetchCurrent = useEffectEvent(() => invitesApi.create(target))
+  // À l'ouverture (ou quand la durée change) : l'invitation encore valable, ou
+  // une nouvelle. Une réponse arrivée après la fermeture est ignorée.
+  const fetchCurrent = useEffectEvent(() => invitesApi.create(target, false, friendshipExpiresAt))
   const targetKey = target.type === "group" ? `group:${target.groupId}` : "friend"
   useEffect(() => {
     let isCurrent = true
@@ -49,7 +51,7 @@ export function useInviteLink(target: InviteTarget) {
     return () => {
       isCurrent = false
     }
-  }, [targetKey])
+  }, [targetKey, friendshipExpiresAt])
 
   async function run(action: () => Promise<void>) {
     setIsBusy(true)
@@ -57,12 +59,18 @@ export function useInviteLink(target: InviteTarget) {
     setIsBusy(false)
   }
 
-  const invite = state.status === "ready" ? state.invite : null
+  // Le lien d'une autre durée, le temps que le nouveau arrive, ne se partage
+  // pas ; le reste de la fenêtre (mot vocal, actions) ne bouge pas pour autant.
+  const loaded = state.status === "ready" ? state.invite : null
+  const invite = loaded && sameEnd(loaded.friendshipExpiresAt, friendshipExpiresAt) ? loaded : null
   const remainingMs = invite ? Math.max(0, Date.parse(invite.expiresAt) - now) : 0
-  const voice = changedVoice !== undefined ? changedVoice : (invite?.voice ?? null)
+  // Le mot vocal suit toutes les invitations vers la même cible, quelle que soit leur durée.
+  const voice = changedVoice !== undefined ? changedVoice : (loaded?.voice ?? null)
 
   return {
     state,
+    /** Premier chargement, ou nouveau lien pour une autre durée : le QR code attend. */
+    isLoading: state.status === "loading" || (loaded !== null && invite === null),
     /** Lien complet à partager ; `null` sans invitation valable. */
     url: invite && remainingMs > 0 ? inviteUrl(invite.token) : null,
     token: invite?.token ?? null,
@@ -89,4 +97,10 @@ export function useInviteLink(target: InviteTarget) {
         }
       }),
   }
+}
+
+/** Deux fins d'amitié (ISO 8601, ou `null` pour « pour de bon ») désignent le même instant. */
+function sameEnd(a: string | null, b: string | null) {
+  if (a === null || b === null) return a === b
+  return Date.parse(a) === Date.parse(b)
 }

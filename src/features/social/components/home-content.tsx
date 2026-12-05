@@ -25,7 +25,7 @@ interface HomeContentProps {
   searchInput: string
   search: ReturnType<typeof useUserSearch>
   social: ReturnType<typeof useSocial>
-  onAdd: (userId: string) => Promise<unknown>
+  onAdd: (userId: string, expiresAt?: string | null) => Promise<unknown>
   onRemove: (userId: string) => Promise<unknown>
   onRequestToJoin: (groupId: string) => Promise<unknown>
   onCancelJoinRequest: (groupId: string) => Promise<unknown>

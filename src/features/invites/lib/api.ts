@@ -6,9 +6,13 @@ const invitePath = (token: string) => `/invites/${encodeURIComponent(token)}`
 
 /** Appels à l'API des invitations (`sse/src/invites`). */
 export const invitesApi = {
-  /** L'invitation en cours vers `target` (la même tant qu'elle vaut), ou une nouvelle avec `renew`. */
-  create: (target: InviteTarget, renew = false) =>
-    apiFetch<CreatedInvite>("/invites", { method: "POST", body: { target, renew } }),
+  /**
+   * L'invitation en cours vers `target` (la même tant qu'elle vaut), ou une
+   * nouvelle avec `renew`. `friendshipExpiresAt` (ISO 8601) : amis tempo
+   * jusqu'à cette date ; une autre durée donne un autre lien.
+   */
+  create: (target: InviteTarget, renew = false, friendshipExpiresAt: string | null = null) =>
+    apiFetch<CreatedInvite>("/invites", { method: "POST", body: { target, renew, friendshipExpiresAt } }),
 
   get: (token: string) => apiFetch<InvitePreview>(invitePath(token)),
 

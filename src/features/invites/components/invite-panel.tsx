@@ -24,6 +24,8 @@ import { QrCode } from "./qr-code"
 
 interface InvitePanelProps {
   target: InviteTarget
+  /** Invitation d'ami tempo : l'amitié durera jusqu'à cette date (ISO 8601). */
+  friendshipExpiresAt?: string | null
   /** Texte qui accompagne le lien partagé (« Rejoins-moi sur… »). */
   shareText: string
 }
@@ -34,10 +36,10 @@ interface InvitePanelProps {
  * un nouveau ou le désactiver. Expiré ou désactivé, le code s'efface derrière
  * un voile qui propose un nouveau lien.
  */
-export function InvitePanel({ target, shareText }: InvitePanelProps) {
-  const link = useInviteLink(target)
+export function InvitePanel({ target, friendshipExpiresAt = null, shareText }: InvitePanelProps) {
+  const link = useInviteLink(target, friendshipExpiresAt)
   const { canShare, share, copy, copyFeedback } = useShareLink()
-  const { state, url, token, remainingMs, isExpired, isBusy } = link
+  const { state, url, token, remainingMs, isExpired, isBusy, isLoading } = link
 
   const veil: Veil | null =
     state.status === "error"
@@ -61,7 +63,7 @@ export function InvitePanel({ target, shareText }: InvitePanelProps) {
             />
           ) : (
             <div className="grid size-full place-items-center">
-              {state.status === "loading" && <Spinner size={24} className="text-neutral-400" />}
+              {isLoading && <Spinner size={24} className="text-neutral-400" />}
             </div>
           )}
         </Swap>
@@ -120,9 +122,10 @@ export function InvitePanel({ target, shareText }: InvitePanelProps) {
           {copyFeedback === "failed" && "Copie impossible : partagez plutôt le QR code."}
         </p>
 
-        {/* Une fois le lien donné, on peut le couper ou en refaire un, plus frais. */}
-        {url && (
-          <div className="flex justify-center gap-1">
+        {/* Une fois le lien donné, on peut le couper ou en refaire un, plus frais.
+            Sans lien, la place reste réservée : la feuille ne change pas de hauteur. */}
+        {state.status === "ready" && (
+          <div aria-hidden={!url} className={cn("flex justify-center gap-1", !url && "invisible")}>
             <Button variant="ghost" size="sm" onClick={link.renew} disabled={isBusy} className="text-muted-foreground">
               <HugeiconsIcon icon={ArrowReloadHorizontalIcon} strokeWidth={2} data-icon="inline-start" />
               Nouveau lien

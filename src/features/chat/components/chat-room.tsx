@@ -30,6 +30,7 @@ import type { ChatUser, ConversationRef } from "../types"
 import { ChatComposer } from "./chat-composer"
 import { ChatHeader } from "./chat-header"
 import { ConnectionBanner } from "./connection-banner"
+import { FriendshipLifetimeBanner } from "./friendship-lifetime-banner"
 import { ConversationActions } from "./conversation-actions"
 import { ConversationUnavailable } from "./conversation-unavailable"
 import { FileDropZone } from "./file-drop-zone"
@@ -267,6 +268,14 @@ export function ChatRoom({
                   {/* Mode podcast : on choisit dans la conversation le vocal par lequel commencer. */}
                   <PodcastStartBanner />
                   <ConnectionBanner status={connectionStatus} />
+                  {conversation.type === "direct" && conversationInfo?.expiresAt && (
+                    <FriendshipLifetimeBanner
+                      friendId={conversation.userId}
+                      friendName={title}
+                      expiresAt={conversationInfo.expiresAt}
+                      isKept={conversationInfo.isKept}
+                    />
+                  )}
                   {blockError && (
                     <div
                       role="alert"

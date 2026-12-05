@@ -36,9 +36,15 @@ export const socialApi = {
   /** Messages pas encore vus, par conversation, y compris ceux reçus hors ligne. */
   getUnread: () => apiFetch<UnreadConversation[]>("/conversations/unread"),
 
-  /** Envoie une demande, ou accepte celle reçue. */
-  addFriend: (userId: string) =>
-    apiFetch<{ relation: Relation }>(`/friends/${encodeURIComponent(userId)}`, { method: "POST" }),
+  /**
+   * Envoie une demande (tempo jusqu'à `expiresAt`, ISO 8601), ou accepte
+   * celle reçue, à ses conditions.
+   */
+  addFriend: (userId: string, expiresAt: string | null = null) =>
+    apiFetch<{ relation: Relation }>(`/friends/${encodeURIComponent(userId)}`, {
+      method: "POST",
+      body: { expiresAt },
+    }),
 
   /** Retire un ami, refuse ou annule une demande. */
   removeFriend: (userId: string) =>
@@ -51,6 +57,10 @@ export const socialApi = {
   /** Débloque un ami : tout redevient possible entre vous. */
   unblockFriend: (userId: string) =>
     apiFetch<void>(`/friends/${encodeURIComponent(userId)}/block`, { method: "DELETE" }),
+
+  /** Garde (`true`) votre lien tempo, ou vous ravisez : s'il l'a gardé aussi, vous restez amis. */
+  setFriendKept: (userId: string, kept: boolean) =>
+    apiFetch<void>(`/friends/${encodeURIComponent(userId)}/keep`, { method: kept ? "PUT" : "DELETE" }),
 
   /** Groupes publics dont le nom correspond. */
   searchGroups: (query: string, signal?: AbortSignal) =>

@@ -213,9 +213,12 @@ export function useSocial(activeKey: string | null = null) {
     }
   }
 
-  /** Envoie une demande, ou accepte celle reçue. Renvoie le nouveau lien. */
-  async function addFriend(userId: string): Promise<Relation | undefined> {
-    const result = await run(() => socialApi.addFriend(userId))
+  /**
+   * Envoie une demande (tempo jusqu'à `expiresAt`), ou accepte celle
+   * reçue. Renvoie le nouveau lien.
+   */
+  async function addFriend(userId: string, expiresAt: string | null = null): Promise<Relation | undefined> {
+    const result = await run(() => socialApi.addFriend(userId, expiresAt))
     await reload()
     return result?.relation
   }

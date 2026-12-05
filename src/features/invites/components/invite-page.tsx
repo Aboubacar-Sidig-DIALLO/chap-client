@@ -21,6 +21,7 @@ import { cn } from "@/lib/utils"
 import { acceptanceHref, invitesApi } from "../lib/api"
 import { INVITE_ENDING_MS } from "../lib/config"
 import type { InvitePreview } from "../types"
+import { TempoFriendTerms } from "./tempo-friend-terms"
 
 /** Lien expiré, désactivé ou mal recopié : le serveur répond de la même façon. */
 const EXPIRED_MESSAGE = "Comme les messages, ce lien n'a duré que quelques minutes. Demandez-en un nouveau."
@@ -139,7 +140,7 @@ interface InviteDetailsProps {
 }
 
 function InviteDetails({ preview, remainingMs, isAccepting, error, onAccept }: InviteDetailsProps) {
-  const { inviter, group, status } = preview
+  const { inviter, group, status, friendshipExpiresAt } = preview
   const conversationHref = group ? ROUTES.group(group.id) : ROUTES.friend(inviter.id)
 
   const copy = group
@@ -149,12 +150,19 @@ function InviteDetails({ preview, remainingMs, isAccepting, error, onAccept }: I
         accept: "Rejoindre le groupe",
         done: "Vous faites déjà partie de ce groupe.",
       }
-    : {
-        title: `${inviter.name} vous invite`,
-        description: "Acceptez pour devenir amis et commencer à vous parler.",
-        accept: "Devenir amis",
-        done: `Vous êtes déjà amis avec ${inviter.name}.`,
-      }
+    : friendshipExpiresAt
+      ? {
+          title: `${inviter.name} vous propose d'être amis tempo`,
+          description: "Acceptez pour vous parler, le temps d'un moment.",
+          accept: "Devenir amis tempo",
+          done: `Vous êtes déjà amis avec ${inviter.name}.`,
+        }
+      : {
+          title: `${inviter.name} vous invite`,
+          description: "Acceptez pour devenir amis et commencer à vous parler.",
+          accept: "Devenir amis",
+          done: `Vous êtes déjà amis avec ${inviter.name}.`,
+        }
 
   return (
     <>
@@ -195,6 +203,10 @@ function InviteDetails({ preview, remainingMs, isAccepting, error, onAccept }: I
           </p>
           <VoiceNotePlayer note={preview.voice} label={`Mot vocal de ${inviter.name}`} />
         </div>
+      )}
+
+      {status === "pending" && friendshipExpiresAt && (
+        <TempoFriendTerms expiresAt={friendshipExpiresAt} inviterName={inviter.name} />
       )}
 
       {status === "pending" && (

@@ -11,10 +11,9 @@ import { useNow } from "../hooks/use-now"
 import { byPresenceThenName } from "../lib/presence"
 import { conversationKey, type FriendsOverview } from "../types"
 import { FriendRow } from "./friend-row"
+import { FriendRequestRow } from "./friend-request-row"
 import { InviteButton } from "./invite-button"
 import { AllPinnedNote, type PinOf } from "./pinned-section"
-import { PersonRow } from "./person-row"
-import { RelationActions } from "./relation-actions"
 import { Section, SectionEmpty, SectionList } from "./section"
 
 interface FriendsSectionProps {
@@ -67,18 +66,12 @@ export function FriendsSection({
         <Section title="Demandes reçues" icon={UserAdd01Icon} count={incoming.length}>
           <SectionList>
             {incoming.map((user) => (
-              <PersonRow
+              <FriendRequestRow
                 key={user.id}
                 user={user}
-                description="Veut devenir votre ami"
-                actions={
-                  <RelationActions
-                    name={user.name}
-                    relation="incoming"
-                    onAdd={() => onAdd(user.id)}
-                    onRemove={() => onRemove(user.id)}
-                  />
-                }
+                relation="incoming"
+                onAdd={() => onAdd(user.id)}
+                onRemove={() => onRemove(user.id)}
               />
             ))}
           </SectionList>
@@ -137,18 +130,12 @@ export function FriendsSection({
               )
             })}
             {outgoing.map((user) => (
-              <PersonRow
+              <FriendRequestRow
                 key={user.id}
                 user={user}
-                description="Demande envoyée"
-                actions={
-                  <RelationActions
-                    name={user.name}
-                    relation="outgoing"
-                    onAdd={() => onAdd(user.id)}
-                    onRemove={() => onRemove(user.id)}
-                  />
-                }
+                relation="outgoing"
+                onAdd={() => onAdd(user.id)}
+                onRemove={() => onRemove(user.id)}
               />
             ))}
           </SectionList>

@@ -14,6 +14,8 @@ export interface CreatedInvite {
   target: InviteTarget
   /** Date ISO 8601 à laquelle le lien cesse de fonctionner. */
   expiresAt: string
+  /** Invitation d'ami tempo : l'amitié durera jusqu'à cette date (ISO 8601) ; `null` sinon. */
+  friendshipExpiresAt: string | null
   /** Le mot vocal qui l'accompagne, s'il y en a un (il suit les liens renouvelés). */
   voice: InviteVoice | null
 }
@@ -38,6 +40,8 @@ export interface InvitePreview {
   /** Groupe à rejoindre ; `null` : invitation à devenir amis. */
   group: InviteGroup | null
   expiresAt: string
+  /** Invitation à être amis tempo, jusqu'à cette date (ISO 8601) ; `null` : amis pour de bon. */
+  friendshipExpiresAt: string | null
   status: InviteStatus
   /** Le mot vocal de l'auteur, à écouter avant d'accepter. */
   voice: InviteVoice | null

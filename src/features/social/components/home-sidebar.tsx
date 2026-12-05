@@ -59,9 +59,10 @@ export function HomeSidebar({ user, activeKey, className }: HomeSidebarProps) {
     }
   })
 
-  async function addFriend(userId: string) {
-    const relation = await social.addFriend(userId)
-    if (relation) search.updateRelation(userId, relation)
+  async function addFriend(userId: string, expiresAt: string | null = null) {
+    const relation = await social.addFriend(userId, expiresAt)
+    // Une demande envoyée porte la durée choisie ; une demande acceptée garde la sienne.
+    if (relation) search.updateRelation(userId, relation, relation === "outgoing" ? expiresAt : undefined)
   }
 
   async function requestToJoin(groupId: string) {

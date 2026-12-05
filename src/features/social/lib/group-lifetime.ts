@@ -16,9 +16,19 @@ export const GROUP_LIFETIME_WINDOW: DateWindow = { minMs: 15 * MINUTE_MS, maxMs:
 const MORNING_HOUR = 6
 
 export type LifetimeChoiceId = "tonight" | "day" | "weekend"
+export type FriendshipLifetimeChoiceId = LifetimeChoiceId | "week" | "month"
 
 export interface LifetimeChoice {
   id: LifetimeChoiceId
+  /** Court, pour une pastille : « Ce soir », « 24 h »… */
+  label: string
+  /** En toutes lettres, pour une ligne : « Jusqu'à la fin de la soirée »… */
+  title: string
+  date: Date
+}
+
+export interface FriendshipLifetimeChoice {
+  id: FriendshipLifetimeChoiceId
   /** Court, pour une pastille : « Ce soir », « 24 h »… */
   label: string
   /** En toutes lettres, pour une ligne : « Jusqu'à la fin de la soirée »… */
@@ -52,6 +62,29 @@ export function lifetimeChoices(now: Date): LifetimeChoice[] {
     choices.push({ id: "weekend", label: "Week-end", title: "Jusqu'à la fin du week-end", date: dayAt(now, 8 - weekday, MORNING_HOUR) })
   }
   return choices
+}
+
+/**
+ * Les durées proposées d'un geste pour une amitié tempo : les repères courts
+ * (soirée, 24 h, week-end) plus une semaine et un mois, sans aller au-delà
+ * des 30 jours permis côté serveur.
+ */
+export function friendshipLifetimeChoices(now: Date): FriendshipLifetimeChoice[] {
+  return [
+    ...lifetimeChoices(now),
+    {
+      id: "week",
+      label: "Semaine",
+      title: "Pendant une semaine",
+      date: new Date(now.getTime() + 7 * DAY_MS),
+    },
+    {
+      id: "month",
+      label: "Mois",
+      title: "Pendant un mois",
+      date: new Date(now.getTime() + 30 * DAY_MS),
+    },
+  ]
 }
 
 /**

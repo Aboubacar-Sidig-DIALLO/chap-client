@@ -3,17 +3,13 @@
 import { Search01Icon, UserGroupIcon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 import { cn } from "@/lib/utils"
-import type { GroupSearchResult, Relation, SearchResult } from "../types"
+import type { GroupSearchResult, SearchResult } from "../types"
+import { FriendRequestRow } from "./friend-request-row"
 import { GroupResultRow } from "./group-result-row"
 import { InviteButton } from "./invite-button"
 import { PersonRow } from "./person-row"
 import { RelationActions } from "./relation-actions"
 import { Section, SectionEmpty, SectionList } from "./section"
-
-const RELATION_LABEL: Partial<Record<Relation, string>> = {
-  incoming: "Vous a envoyé une demande",
-  outgoing: "Demande envoyée",
-}
 
 interface SearchResultsProps {
   query: string
@@ -22,7 +18,7 @@ interface SearchResultsProps {
   groups: GroupSearchResult[]
   isSearching: boolean
   error: string | null
-  onAdd: (userId: string) => Promise<unknown>
+  onAdd: (userId: string, expiresAt?: string | null) => Promise<unknown>
   onRemove: (userId: string) => Promise<unknown>
   onRequestToJoin: (groupId: string) => Promise<unknown>
   onCancelJoinRequest: (groupId: string) => Promise<unknown>
@@ -66,19 +62,28 @@ export function SearchResults({
         <Section title="Personnes" icon={Search01Icon} count={results.length}>
           <SectionList>
             {results.map((user) => (
-              <PersonRow
-                key={user.id}
-                user={user}
-                description={RELATION_LABEL[user.relation]}
-                actions={
-                  <RelationActions
-                    name={user.name}
-                    relation={user.relation}
-                    onAdd={() => onAdd(user.id)}
-                    onRemove={() => onRemove(user.id)}
-                  />
-                }
-              />
+              user.relation === "incoming" || user.relation === "outgoing" ? (
+                <FriendRequestRow
+                  key={user.id}
+                  user={user}
+                  relation={user.relation}
+                  onAdd={(expiresAt) => onAdd(user.id, expiresAt)}
+                  onRemove={() => onRemove(user.id)}
+                />
+              ) : (
+                <PersonRow
+                  key={user.id}
+                  user={user}
+                  actions={
+                    <RelationActions
+                      name={user.name}
+                      relation={user.relation}
+                      onAdd={(expiresAt) => onAdd(user.id, expiresAt)}
+                      onRemove={() => onRemove(user.id)}
+                    />
+                  }
+                />
+              )
             ))}
           </SectionList>
         </Section>
