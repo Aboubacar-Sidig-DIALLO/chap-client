@@ -49,14 +49,16 @@ function NoticeText({ notice }: { notice: HomeNotice }) {
     case "message":
       return notice.conversation.type === "direct" ? (
         <>{name} vous a écrit</>
-      ) : notice.mentioned ? (
+      ) : notice.conversation.type === "group" && notice.mentioned ? (
         <>
           {name} vous a mentionné dans « {notice.conversation.groupName} »
         </>
-      ) : (
+      ) : notice.conversation.type === "group" ? (
         <>
           {name} a écrit dans « {notice.conversation.groupName} »
         </>
+      ) : (
+        <>{name} vous a écrit</>
       )
     case "friend-request":
       return notice.expiresAt ? (

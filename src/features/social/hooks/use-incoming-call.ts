@@ -12,9 +12,9 @@ export interface IncomingCall extends CallInvite {
 }
 
 function sameConversation(a: ConversationTarget, b: ConversationTarget) {
-  return a.type === "direct"
-    ? b.type === "direct" && a.userId === b.userId
-    : b.type === "group" && a.groupId === b.groupId
+  if (a.type === "direct") return b.type === "direct" && a.userId === b.userId
+  if (a.type === "group") return b.type === "group" && a.groupId === b.groupId
+  return b.type === "call-invite" && a.token === b.token
 }
 
 /**

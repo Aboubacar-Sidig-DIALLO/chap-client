@@ -21,10 +21,10 @@ export function Section({ title, icon, count, action, children }: SectionProps) 
 
   return (
     <section aria-labelledby={titleId} className="flex flex-col gap-2">
-      <div className="flex min-h-9 items-center justify-between gap-3 px-1 md:min-h-8 md:px-2">
+      <div className="flex min-h-9 items-center justify-between gap-2 px-1 md:min-h-8 md:gap-3 md:px-2">
         <h2
           id={titleId}
-          className="flex items-center gap-2 text-sm font-semibold text-muted-foreground md:text-xs md:font-medium md:tracking-wider md:uppercase"
+          className="flex min-w-0 items-center gap-2 text-sm font-semibold text-muted-foreground md:text-xs md:font-medium md:tracking-wider md:uppercase"
         >
           {icon && (
             <span
@@ -41,7 +41,7 @@ export function Section({ title, icon, count, action, children }: SectionProps) 
             </span>
           )}
         </h2>
-        {action}
+        {action ? <div className="shrink-0">{action}</div> : null}
       </div>
       {children}
     </section>

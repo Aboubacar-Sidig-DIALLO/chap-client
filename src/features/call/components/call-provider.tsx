@@ -41,6 +41,11 @@ interface CallContextValue {
    * (pas de conversation à laquelle revenir).
    */
   isGuest: boolean
+  /**
+   * Hôte d’un appel à plusieurs (adhoc) : peut faire sonner d’autres amis,
+   * même sans conversation de groupe ni d’ami à laquelle revenir.
+   */
+  canInviteToCall: boolean
   /** Propriétaire ou administrateur dans un appel de groupe ; `null` sinon. */
   groupControls: GroupCallControls | null
 }
@@ -62,6 +67,8 @@ interface CallProviderProps {
   title: string
   currentUserId: string
   isGuest?: boolean
+  /** Voir `canInviteToCall` du contexte. */
+  canInviteToCall?: boolean
   groupControls?: GroupCallControls | null
   children: React.ReactNode
 }
@@ -79,6 +86,7 @@ export function CallProvider({
   title,
   currentUserId,
   isGuest = false,
+  canInviteToCall = false,
   groupControls = null,
   children,
 }: CallProviderProps) {
@@ -142,6 +150,7 @@ export function CallProvider({
         join: () => enter(),
         startFlashCall: enter,
         isGuest,
+        canInviteToCall,
         groupControls,
       }}
     >

@@ -261,7 +261,13 @@ export class CallSession {
       const ack = await this.socket
         .timeout(JOIN_TIMEOUT_MS)
         .emitWithAck("call:join", { audio: true, video: false, flashMinutes })
-      if (generation !== this.generation) return
+      // Raccroché pendant l’entrée : le serveur a pu déjà nous enregistrer et
+      // faire sonner l’autre — il faut couper tout de suite, sinon ça sonne
+      // jusqu’au délai d’abandon.
+      if (generation !== this.generation) {
+        if (ack.ok) this.socket.emit("call:leave")
+        return
+      }
       if (!ack.ok) return this.reset(ack.error)
 
       const selfId = this.socket.id ?? null

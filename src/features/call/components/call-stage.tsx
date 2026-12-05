@@ -83,24 +83,25 @@ export function CallStage() {
             {/* Appel éclair : son minuteur, en grand, au cœur de la scène. */}
             {call.flash && call.status === "joined" && <FlashCountdown flash={call.flash} />}
 
-            {/* Entre deux personnes, la vidéo prend toute la place : moins de marge. */}
+            {/* À deux : la vidéo prend toute la place ; à plusieurs : la grille. */}
             <div
               className={cn(
                 "flex min-h-0 flex-1 items-center justify-center overflow-y-auto",
-                isDirect ? "py-4" : "py-8"
+                isDirect && call.participants.length <= 2 ? "py-4" : "py-8"
               )}
             >
               {call.status === "joining" ? (
                 <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
                   <Spinner size={16} /> {isDirect ? "Connexion…" : "Connexion au direct…"}
                 </p>
+              ) : isDirect && call.participants.length <= 2 ? (
+                <DirectCallView />
               ) : (
-                // Entre deux personnes, on ne voit que l'autre ; en groupe, tout le monde.
-                isDirect ? <DirectCallView /> : <Participants />
+                <Participants />
               )}
             </div>
 
-            {/* Tour de parole : qui parle, qui attend, et votre geste. */}
+            {/* Tour de parole : groupe seulement (pas sur un appel entre amis élargi). */}
             {!isDirect && <FloorBar />}
             <CallControls />
           </motion.section>
@@ -111,14 +112,22 @@ export function CallStage() {
 }
 
 function StageHeader({ onMinimize }: { onMinimize: () => void }) {
-  const { isDirect, isGuest, groupControls, call } = useCall()
+  const { isDirect, isGuest, canInviteToCall, groupControls, call } = useCall()
   const [isAddOpen, setIsAddOpen] = useState(false)
+  // Entre amis décroché, hôte d’un appel à plusieurs, ou modérateurs de groupe.
+  const canAdd =
+    call.status === "joined" &&
+    (canInviteToCall ||
+      (isDirect && call.participants.length >= 2) ||
+      Boolean(groupControls && !isDirect))
+  const addMode = canInviteToCall || isDirect ? "direct" : "group"
 
   return (
     <header className="flex items-center gap-1">
-      <div className="mr-2 min-w-0 flex-1">{isDirect ? <DirectCallHeading /> : <GroupLiveHeading />}</div>
-      {/* Propriétaire ou administrateur : faire venir les autres membres, ou quelqu'un d'extérieur. */}
-      {groupControls && !isDirect && (
+      <div className="mr-2 min-w-0 flex-1">
+        {isDirect && call.participants.length <= 2 ? <DirectCallHeading /> : <GroupLiveHeading />}
+      </div>
+      {canAdd && (
         <>
           <Button
             variant="ghost"
@@ -131,10 +140,11 @@ function StageHeader({ onMinimize }: { onMinimize: () => void }) {
             Ajouter
           </Button>
           <AddToCallDialog
-            groupId={groupControls.groupId}
+            mode={addMode}
+            groupId={groupControls?.groupId}
             open={isAddOpen}
             onOpenChange={setIsAddOpen}
-            onInviteGuest={groupControls.onInviteGuest}
+            onInviteGuest={groupControls?.onInviteGuest}
           />
         </>
       )}

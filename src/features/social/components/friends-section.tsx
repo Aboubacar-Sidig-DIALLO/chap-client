@@ -6,12 +6,12 @@ import { AutoHeight } from "@/components/motion/auto-height"
 import { Reveal } from "@/components/motion/reveal"
 import { Swap } from "@/components/motion/swap"
 import { Button } from "@/components/ui/button"
-import { BroadcastDialog } from "@/features/broadcast/components/broadcast-dialog"
 import { useNow } from "../hooks/use-now"
 import { byPresenceThenName } from "../lib/presence"
 import { conversationKey, type FriendsOverview } from "../types"
 import { FriendRow } from "./friend-row"
 import { FriendRequestRow } from "./friend-request-row"
+import { FriendsActions } from "./friends-actions"
 import { InviteButton } from "./invite-button"
 import { AllPinnedNote, type PinOf } from "./pinned-section"
 import { Section, SectionEmpty, SectionList } from "./section"
@@ -82,17 +82,7 @@ export function FriendsSection({
         title="Amis"
         icon={UserMultipleIcon}
         count={friends.length}
-        action={
-          <div className="flex items-center">
-            {/* Une même annonce à plusieurs amis : utile dès qu'on en a deux (masquée en mode simplifié). */}
-            {reachable.length >= 2 && (
-              <span className="contents simple:hidden">
-                <BroadcastDialog friends={reachable} />
-              </span>
-            )}
-            <InviteButton variant="ghost" size="sm" label="Inviter" className="h-9 text-voice md:h-8" />
-          </div>
-        }
+        action={<FriendsActions reachable={reachable} />}
       >
         {/* Premier ami, dernier ami parti : la liste et l'invitation se fondent l'une dans l'autre. */}
         <AutoHeight>

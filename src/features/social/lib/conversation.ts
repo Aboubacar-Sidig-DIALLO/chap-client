@@ -1,9 +1,12 @@
 import { ROUTES } from "@/features/auth/lib/routes"
+import type { ConversationTarget } from "../types"
 import { conversationKey } from "../types"
 
-/** Page de la conversation : avec l'ami, ou du groupe. */
-export function conversationHref(target: { type: "direct"; userId: string } | { type: "group"; groupId: string }) {
-  return target.type === "direct" ? ROUTES.friend(target.userId) : ROUTES.group(target.groupId)
+/** Page de la conversation : avec l'ami, du groupe, ou de l'invitation d'appel. */
+export function conversationHref(target: ConversationTarget) {
+  if (target.type === "direct") return ROUTES.friend(target.userId)
+  if (target.type === "group") return ROUTES.group(target.groupId)
+  return ROUTES.callInvite(target.token)
 }
 
 const CONVERSATION_PATH = /^\/(amis|groupes)\/([^/]+)\/?$/

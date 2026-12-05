@@ -7,9 +7,14 @@ import { Dialog } from "@animate-ui/react/primitives/base-ui/dialog"
 import { AutoHeight } from "@/components/motion/auto-height"
 import { Reveal } from "@/components/motion/reveal"
 import { Swap } from "@/components/motion/swap"
-import { Button, buttonVariants } from "@/components/ui/button"
+import { Button } from "@/components/ui/button"
 import { Spinner } from "@/components/ui/spinner"
 import { formatNameList } from "@/features/chat/lib/format"
+import {
+  FriendsActionIcon,
+  FriendsActionLabel,
+  friendsActionTriggerClass,
+} from "@/features/social/components/friends-action-trigger"
 import { FriendPicker, toggleId } from "@/features/social/components/friend-picker"
 import type { PublicUser } from "@/features/social/types"
 import { cn } from "@/lib/utils"
@@ -35,11 +40,11 @@ export function BroadcastDialog({ friends }: { friends: PublicUser[] }) {
   return (
     <Dialog.Root open={open} onOpenChange={(next) => setOpen(next)}>
       <Dialog.Trigger
-        title="Envoyer une annonce à plusieurs amis"
-        className={buttonVariants({ variant: "ghost", size: "sm", className: "h-9 text-voice md:h-8" })}
+        aria-label="Annoncer à plusieurs amis"
+        className={friendsActionTriggerClass}
       >
-        <HugeiconsIcon icon={Megaphone01Icon} strokeWidth={2} data-icon="inline-start" />
-        Annoncer
+        <FriendsActionIcon icon={Megaphone01Icon} />
+        <FriendsActionLabel>Annoncer</FriendsActionLabel>
       </Dialog.Trigger>
 
       <Dialog.Portal>

@@ -6,7 +6,7 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react"
 import { CallEnd01Icon, HeadsetIcon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 import { Button, buttonVariants } from "@/components/ui/button"
-import { playSound } from "@/components/ui-sounds"
+import { playSound, stopRingSound } from "@/components/ui-sounds"
 import { isQuietNow } from "@/features/quiet-mode/lib/quiet-store"
 import { joinCallHref } from "@/features/auth/lib/routes"
 import { VoiceHalo } from "@/features/chat/components/voice-halo"
@@ -75,17 +75,24 @@ function Ringing({ call, onDismiss }: { call: IncomingCall; onDismiss: () => voi
     return () => {
       clearInterval(ring)
       clearTimeout(stop)
+      // Raccrochage de l’appelant (ou refus) : couper la note en cours aussitôt.
+      stopRingSound()
     }
   }, [call.id])
 
   const firstName = by.name.split(" ")[0]
   const isDirect = conversation.type === "direct"
+  const isCallInvite = conversation.type === "call-invite"
 
-  // Entre amis, refuser arrête l'appel chez lui aussi ; en groupe, on ignore simplement le direct.
+  // Entre amis, refuser arrête l'appel chez lui aussi ; ailleurs, on ignore simplement.
   function decline() {
     if (conversation.type === "direct") declineFriendCall(conversation.userId)
     onDismiss()
   }
+
+  const joinHref = isCallInvite
+    ? conversationHref(conversation)
+    : joinCallHref(conversationHref(conversation))
 
   return (
     <div className="flex items-center gap-3 rounded-3xl border bg-background/95 p-2.5 pl-3 shadow-xl backdrop-blur-lg">
@@ -98,6 +105,13 @@ function Ringing({ call, onDismiss }: { call: IncomingCall; onDismiss: () => voi
           <span className="block truncate font-semibold">
             {call.title ? `C'est l'heure : ${call.title}` : "C'est l'heure de l'appel"}
           </span>
+        ) : isCallInvite ? (
+          <>
+            <span className="block truncate">
+              <strong className="font-semibold">{firstName}</strong> vous invite à rejoindre son appel
+            </span>
+            <span className="block truncate text-xs text-muted-foreground">{conversation.title}</span>
+          </>
         ) : (
           <span className="block truncate">
             <strong className="font-semibold">{firstName}</strong>
@@ -126,7 +140,7 @@ function Ringing({ call, onDismiss }: { call: IncomingCall; onDismiss: () => voi
         </Button>
       )}
       <Link
-        href={joinCallHref(conversationHref(conversation))}
+        href={joinHref}
         onClick={onDismiss}
         className={buttonVariants({
           size: "sm",

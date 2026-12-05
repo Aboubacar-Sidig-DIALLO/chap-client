@@ -370,6 +370,17 @@ export interface CallChange {
 export type ConversationTarget =
   | { type: "direct"; userId: string }
   | { type: "group"; groupId: string; groupName: string }
+  /**
+   * Invitation à un appel entre amis élargi : jeton dédié, sans accès à leur
+   * conversation privée.
+   */
+  | { type: "call-invite"; token: string; title: string }
+
+/**
+ * Genre d'un message annoncé, pour la tonalité d'accueil — jamais son contenu.
+ * `text` / `voice` : tonalités distinctes ; le reste partage celle du texte.
+ */
+export type MessageNoticeKind = "text" | "voice" | "other"
 
 /** Annonce d'un nouveau message, sans son contenu. */
 export interface MessageNotice {
@@ -379,6 +390,8 @@ export interface MessageNotice {
   messageId: string
   /** Date ISO 8601 à laquelle le message disparaît. */
   expiresAt: string
+  /** Genre du message (texte, vocal…) : tonalité d'annonce. */
+  kind: MessageNoticeKind
   /** Il vous mentionne (« @Nom »). */
   mentioned?: true
 }

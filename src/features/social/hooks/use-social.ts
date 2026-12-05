@@ -129,7 +129,13 @@ export function useSocial(activeKey: string | null = null) {
   function announce(notice: HomeNotice) {
     setAnnounced({ id: ++noticeCountRef.current, notice })
     // Heures calmes : l'annonce s'affiche, sans bruit.
-    if (!isQuietNow()) playSound("pop")
+    if (isQuietNow()) return
+    // Messages : tonalités douces distinctes (texte / vocal) ; le reste garde le « pop ».
+    if (notice.type === "message") {
+      playSound(notice.kind === "voice" ? "voice-note" : "message", 0.45)
+      return
+    }
+    playSound("pop")
   }
 
   /** Le message vient-il d'un groupe que vous avez mis en sourdine ? */
@@ -146,6 +152,7 @@ export function useSocial(activeKey: string | null = null) {
       if (notice) announce(notice)
     },
     onMessage: (notice) => {
+      if (notice.conversation.type === "call-invite") return
       const key = conversationKey(notice.conversation)
       if (key === activeKey) return
       const message = {
@@ -161,6 +168,7 @@ export function useSocial(activeKey: string | null = null) {
     },
     // Retiré par son auteur (ou supprimé) avant d'être lu : décompté, et son annonce s'efface.
     onMessageRemoved: ({ conversation, messageId }) => {
+      if (conversation.type === "call-invite") return
       liveDuringLoadRef.current = liveDuringLoadRef.current.filter((item) => item.message.id !== messageId)
       setUnread((current) => removeUnread(current, conversationKey(conversation), messageId))
       setAnnounced((current) =>
@@ -184,7 +192,7 @@ export function useSocial(activeKey: string | null = null) {
         setGroups((current) =>
           current && current.map((group) => (group.id === conversation.groupId ? { ...group, call } : group))
         )
-      } else {
+      } else if (conversation.type === "direct") {
         setOverview((current) =>
           current && {
             ...current,
