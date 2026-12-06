@@ -2,8 +2,9 @@
 
 import { useEffect } from "react"
 import { usePathname } from "next/navigation"
-import { SessionPending } from "@/features/splash/components/session-pending"
+import { Spinner } from "@/components/ui/spinner"
 import { authClient } from "@/lib/auth-client"
+import { cn } from "@/lib/utils"
 import { leaveToSignIn } from "../lib/leave-to-sign-in"
 
 export interface SessionUser {
@@ -25,9 +26,6 @@ interface SessionGateProps {
  * Réserve une page aux utilisateurs connectés. Sans session (première visite,
  * ou session fermée depuis un autre appareil), direction une page de
  * connexion vierge, qui ramènera ensuite ici (ex. une invitation).
- *
- * L'attente est un splash mobile / un spinner bureau : la session reste
- * vérifiée côté Better Auth (cookie httpOnly), jamais déduite de l'UI.
  */
 export function SessionGate({ children, fallbackClassName }: SessionGateProps) {
   const pathname = usePathname()
@@ -39,7 +37,11 @@ export function SessionGate({ children, fallbackClassName }: SessionGateProps) {
   }, [isPending, session, pathname])
 
   if (!session) {
-    return <SessionPending className={fallbackClassName} />
+    return (
+      <div aria-busy className={cn("flex min-h-dvh items-center justify-center", fallbackClassName)}>
+        <Spinner size={24} className="text-muted-foreground" />
+      </div>
+    )
   }
 
   return children(session.user)
