@@ -11,6 +11,12 @@
 /** Volume du mode écouteur quand l'appareil ne permet pas de choisir la sortie. */
 const EARPIECE_VOLUME = 0.3
 
+/** Où sort le son de l'appel : la sortie (`""` : celle par défaut) et son volume plein. */
+export interface CallOutput {
+  sinkId: string
+  volume: number
+}
+
 /** Un appareil qu'on tient en main (écran tactile, sans souris) : il se porte à l'oreille. */
 function isHandheld() {
   return window.matchMedia("(pointer: coarse) and (hover: none)").matches
@@ -19,22 +25,19 @@ function isHandheld() {
 const EARPIECE_LABEL = /earpiece|receiver|écouteur|ecouteur|combiné|handset/i
 const SPEAKER_LABEL = /speaker|haut-parleur|haut parleur/i
 
-/** Ce dont on a besoin d'un `<audio>` ; `setSinkId` manque sur certains navigateurs (Safari iOS). */
+/** Ce dont on a besoin d'un `<audio>` ou d'un contexte audio ; `setSinkId` manque sur certains navigateurs (Safari iOS). */
 interface SinkableAudio {
-  volume: number
-  sinkId?: string
+  sinkId?: unknown
   setSinkId?: (sinkId: string) => Promise<void>
 }
 
-interface AudioOutputs {
-  speaker: string | null
-  earpiece: string | null
-}
+const canChooseOutput = () =>
+  typeof HTMLMediaElement !== "undefined" && "setSinkId" in HTMLMediaElement.prototype
 
 /** Sorties audio repérées par leur nom (connus une fois le micro autorisé). */
-async function findOutputs(): Promise<AudioOutputs> {
-  const outputs: AudioOutputs = { speaker: null, earpiece: null }
-  if (!navigator.mediaDevices?.enumerateDevices) return outputs
+async function findOutputs() {
+  const outputs = { speaker: null as string | null, earpiece: null as string | null }
+  if (!canChooseOutput() || !navigator.mediaDevices?.enumerateDevices) return outputs
   try {
     const devices = await navigator.mediaDevices.enumerateDevices()
     for (const device of devices) {
@@ -48,24 +51,54 @@ async function findOutputs(): Promise<AudioOutputs> {
   return outputs
 }
 
-/**
- * Oriente le son d'un participant vers le haut-parleur ou l'écouteur. Ne
- * rejette jamais : au pire, le son reste sur la sortie par défaut. `signal` :
- * un choix plus récent l'emporte, celui-ci s'abandonne.
- */
-export async function routeCallAudio(element: HTMLAudioElement, isSpeakerOn: boolean, signal?: AbortSignal) {
-  const audio: SinkableAudio = element
-  const { speaker, earpiece } = audio.setSinkId ? await findOutputs() : { speaker: null, earpiece: null }
-  if (signal?.aborted) return
-  const sinkId = isSpeakerOn ? (speaker ?? "") : (earpiece ?? "")
-
-  if (audio.setSinkId && audio.sinkId !== sinkId) {
-    try {
-      await audio.setSinkId(sinkId)
-    } catch {
-      // Sortie refusée ou débranchée : on garde l'actuelle.
-    }
+/** La sortie de l'appel, haut-parleur ou écouteur. Ne rejette jamais. */
+export async function resolveCallOutput(isSpeakerOn: boolean): Promise<CallOutput> {
+  const { speaker, earpiece } = await findOutputs()
+  return {
+    sinkId: isSpeakerOn ? (speaker ?? "") : (earpiece ?? ""),
+    // Écouteur introuvable : le volume baissé en tient lieu.
+    volume: isSpeakerOn || earpiece || !isHandheld() ? 1 : EARPIECE_VOLUME,
   }
-  // Écouteur introuvable : le volume baissé en tient lieu.
-  audio.volume = isSpeakerOn || earpiece || !isHandheld() ? 1 : EARPIECE_VOLUME
+}
+
+/**
+ * Fait sortir le son sur `sinkId` : un `<audio>`, ou un contexte audio (qui
+ * porte alors le son des lecteurs branchés sur lui). Ne rejette jamais : au
+ * pire, il garde sa sortie.
+ */
+export async function applySink(target: HTMLMediaElement | AudioContext, sinkId: string) {
+  // Les types du DOM ne connaissent pas encore `setSinkId` partout (contexte audio).
+  const audio = target as SinkableAudio
+  if (!audio.setSinkId || audio.sinkId === sinkId) return
+  try {
+    await audio.setSinkId(sinkId)
+  } catch {
+    // Sortie refusée ou débranchée : on garde l'actuelle.
+  }
+}
+
+/** Pas du fondu : assez fin pour être inaudible. */
+const FADE_STEP_MS = 20
+
+/**
+ * Amène le volume de `element` à `target` en douceur (`durationMs`), sans à-coup
+ * audible. Renvoie de quoi interrompre le fondu (un nouveau prend le relais).
+ * Réglé sur l'horloge, pas sur l'affichage : onglet caché ou écran verrouillé,
+ * le fondu aboutit quand même. Sans effet là où le volume est imposé par le
+ * système (Safari iOS).
+ */
+export function fadeVolume(element: HTMLMediaElement, target: number, durationMs: number) {
+  const from = element.volume
+  const to = Math.min(Math.max(target, 0), 1)
+  const start = performance.now()
+  let timer: ReturnType<typeof setTimeout> | undefined
+
+  function step() {
+    const progress = durationMs > 0 ? Math.min((performance.now() - start) / durationMs, 1) : 1
+    // Courbe douce : vite au début, posée à l'arrivée.
+    element.volume = from + (to - from) * (1 - (1 - progress) ** 3)
+    if (progress < 1) timer = setTimeout(step, FADE_STEP_MS)
+  }
+  if (from !== to) step()
+  return () => clearTimeout(timer)
 }

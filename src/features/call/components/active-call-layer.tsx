@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useRef, useSyncExternalStore } from "react"
+import { useEffect, useRef, useState, useSyncExternalStore } from "react"
 import { useRouter } from "next/navigation"
 import { CallEnd01Icon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
@@ -8,8 +8,10 @@ import { AnimatePresence, motion } from "motion/react"
 import { transition, useTempoTransition } from "@animate-ui/react/utils/motion"
 import { Float } from "@/components/float"
 import { useActiveCall } from "../hooks/use-active-call"
+import { useCallAudioFocus } from "../hooks/use-call-audio-focus"
 import { activeCall, isCallPageOpen, type ActiveCall, type EndedCall } from "../lib/active-call"
-import { routeCallAudio } from "../lib/audio-output"
+import { applySink, fadeVolume, resolveCallOutput, type CallOutput } from "../lib/audio-output"
+import { callAudioFocus } from "../lib/call-audio-focus"
 import { CallMiniCard } from "./call-mini"
 import { LiveDot } from "./live-dot"
 
@@ -73,33 +75,81 @@ function CallAudio({ call }: { call: ActiveCall }) {
     return () => window.removeEventListener("beforeunload", confirmLeave)
   }, [isJoined])
 
+  const output = useCallOutput(snapshot.isSpeakerOn)
+  const { isDucked } = useCallAudioFocus()
+  if (!output) return null
+
   return [...snapshot.remoteStreams].map(([peerId, stream]) => (
-    <RemoteAudio key={peerId} stream={stream} isSpeakerOn={snapshot.isSpeakerOn} />
+    <RemoteAudio key={peerId} stream={stream} output={output} isDucked={isDucked} />
   ))
 }
 
 /**
- * La voix d'un participant, sur la sortie choisie (haut-parleur ou écouteur).
- * Un casque branché ou débranché en plein appel : la sortie est recalculée.
+ * La sortie de l'appel (haut-parleur ou écouteur), recalculée quand on bascule
+ * ou qu'un casque se branche ; partagée avec les lecteurs de vocaux, qui
+ * sortent au même endroit. `null` le temps de la trouver.
  */
-function RemoteAudio({ stream, isSpeakerOn }: { stream: MediaStream; isSpeakerOn: boolean }) {
+function useCallOutput(isSpeakerOn: boolean) {
+  const [output, setOutput] = useState<CallOutput | null>(null)
+
+  useEffect(() => {
+    // Un choix plus récent (bascule rapide) annule celui-ci.
+    const controller = new AbortController()
+    async function resolve() {
+      const next = await resolveCallOutput(isSpeakerOn)
+      if (controller.signal.aborted) return
+      setOutput(next)
+      callAudioFocus.setOutput(next)
+    }
+    void resolve()
+    navigator.mediaDevices?.addEventListener("devicechange", resolve)
+    return () => {
+      controller.abort()
+      navigator.mediaDevices?.removeEventListener("devicechange", resolve)
+    }
+  }, [isSpeakerOn])
+
+  // L'appel terminé : les vocaux retrouvent la sortie par défaut.
+  useEffect(() => () => callAudioFocus.setOutput(null), [])
+
+  return output
+}
+
+/** Le son de l'appel pendant qu'un vocal joue : assez bas pour suivre le vocal, assez haut pour ne rien manquer. */
+const DUCKED_LEVEL = 0.25
+/** Baisser vite, pour que le vocal démarre net ; remonter en douceur. */
+const DUCK_FADE_MS = 250
+const RESTORE_FADE_MS = 600
+
+/**
+ * La voix d'un participant, sur la sortie de l'appel. Pendant qu'un vocal
+ * joue, elle baisse en fondu (rien n'est coupé), puis remonte à la fin.
+ */
+function RemoteAudio({ stream, output, isDucked }: { stream: MediaStream; output: CallOutput; isDucked: boolean }) {
   const audioRef = useRef<HTMLAudioElement>(null)
+  /** Le premier volume se pose d'emblée : pas de fondu depuis le plein volume. */
+  const isVolumeSetRef = useRef(false)
+
+  useEffect(() => {
+    const element = audioRef.current
+    if (element && element.srcObject !== stream) element.srcObject = stream
+  }, [stream])
+
+  useEffect(() => {
+    if (audioRef.current) void applySink(audioRef.current, output.sinkId)
+  }, [output.sinkId])
 
   useEffect(() => {
     const element = audioRef.current
     if (!element) return
-    if (element.srcObject !== stream) element.srcObject = stream
-
-    // Un choix plus récent (bascule rapide) annule celui-ci.
-    const controller = new AbortController()
-    const route = () => void routeCallAudio(element, isSpeakerOn, controller.signal)
-    route()
-    navigator.mediaDevices?.addEventListener("devicechange", route)
-    return () => {
-      controller.abort()
-      navigator.mediaDevices?.removeEventListener("devicechange", route)
+    const target = output.volume * (isDucked ? DUCKED_LEVEL : 1)
+    if (!isVolumeSetRef.current) {
+      isVolumeSetRef.current = true
+      element.volume = target
+      return
     }
-  }, [stream, isSpeakerOn])
+    return fadeVolume(element, target, target < element.volume ? DUCK_FADE_MS : RESTORE_FADE_MS)
+  }, [output.volume, isDucked])
 
   return <audio ref={audioRef} autoPlay />
 }

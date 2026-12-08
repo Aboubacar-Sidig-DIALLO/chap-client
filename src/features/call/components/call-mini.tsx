@@ -3,6 +3,7 @@
 import {
   ArrowExpand01Icon,
   CallEnd01Icon,
+  HeadphonesIcon,
   LockIcon,
   Mic01Icon,
   MicOff01Icon,
@@ -16,6 +17,7 @@ import { Float } from "@/components/float"
 import { Button } from "@/components/ui/button"
 import { VoiceHalo } from "@/features/chat/components/voice-halo"
 import { getInitials } from "@/features/chat/lib/format"
+import { useCallAudioFocus } from "../hooks/use-call-audio-focus"
 import { useElapsed } from "../hooks/use-elapsed"
 import type { CallSession, CallSnapshot } from "../lib/call-session"
 import { getLiveSince, isRinging, micRestriction, orderParticipants } from "../lib/participants"
@@ -98,6 +100,8 @@ export function CallMiniCard({
   const noun = isDirect ? "l'appel" : "le direct"
   const name = isDirect || showGroupName ? title : "Direct"
   const participants = orderParticipants(call.participants, call.selfId)
+  // Un vocal joue en plein appel : l'appel est baissé, on le dit.
+  const { isDucked } = useCallAudioFocus()
   const hiddenCount = participants.length - MAX_ORBS
 
   return (
@@ -130,8 +134,10 @@ export function CallMiniCard({
           <span className="flex items-center gap-1.5 text-sm font-medium">
             <LiveDot /> <span className="max-w-32 truncate">{name}</span>
           </span>
-          {/* Appel éclair : le temps restant, toujours sous les yeux, même réduit. */}
-          {call.flash && !isCallRinging ? (
+          {isDucked ? (
+            <VoiceOverCallStatus isDirect={isDirect} />
+          ) : call.flash && !isCallRinging ? (
+            // Appel éclair : le temps restant, toujours sous les yeux, même réduit.
             <FlashTimer flash={call.flash} variant="inline" className="text-xs" />
           ) : (
             <span className="block text-xs text-muted-foreground tabular-nums">{status}</span>
@@ -184,5 +190,27 @@ export function CallMiniCard({
         <HugeiconsIcon icon={CallEnd01Icon} size={18} strokeWidth={1.8} />
       </Button>
     </div>
+  )
+}
+
+/**
+ * « Vocal en cours · appel baissé » : on comprend d'un coup d'œil pourquoi
+ * l'appel s'entend moins fort, et que les autres n'entendent pas le vocal.
+ */
+function VoiceOverCallStatus({ isDirect }: { isDirect: boolean }) {
+  const noun = isDirect ? "appel" : "direct"
+  const fade = useTempoTransition(transition.fade)
+
+  return (
+    <motion.span
+      role="status"
+      title={`Le vocal joue pour vous seul ; le ${noun} reprend son volume à la fin`}
+      initial={{ opacity: 0, y: 2 }}
+      animate={{ opacity: 1, y: 0, transition: fade }}
+      className="flex items-center gap-1 text-xs text-voice"
+    >
+      <HugeiconsIcon icon={HeadphonesIcon} size={12} strokeWidth={2} aria-hidden />
+      Vocal en cours · {noun} baissé
+    </motion.span>
   )
 }

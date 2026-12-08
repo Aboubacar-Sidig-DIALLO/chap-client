@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
+import { useVoiceOverCall } from "@/features/call/hooks/use-call-audio-focus"
 import { ensureKnownDuration } from "../lib/audio-duration"
 
 interface UseAudioPlayerOptions {
@@ -76,6 +77,9 @@ export function useAudioPlayer({
   }, [source, initialPositionMs])
 
   const durationMs = knownDurationMs ?? fileDurationMs ?? 0
+
+  // En plein appel : l'appel baisse le temps de la lecture, le son sort là où sort l'appel.
+  useVoiceOverCall(audioRef, isPlaying)
 
   function renderProgress(ms: number) {
     const progress = durationMs > 0 ? Math.min(ms / durationMs, 1) : 0

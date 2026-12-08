@@ -3,6 +3,9 @@
 import { createContext, use, useEffect, useEffectEvent, useRef, useState } from "react"
 import { CHIME_DURATION_MS, HANDOFF_DURATION_MS, playSound } from "@/components/ui-sounds"
 import { createAudioMeter, elementSource, type AudioMeter } from "@/components/voice-audio"
+import { useCallAudioFocus } from "@/features/call/hooks/use-call-audio-focus"
+import { applySink } from "@/features/call/lib/audio-output"
+import { callAudioFocus } from "@/features/call/lib/call-audio-focus"
 import { useSimpleMode } from "@/features/simple-mode/hooks/use-simple-mode"
 import { profilePhotoSrc } from "@/lib/api"
 import { closeAudioContext } from "@/lib/audio-context"
@@ -257,10 +260,18 @@ export function VoicePlaybackProvider({
     }
   }, [])
 
+  // Le son des vocaux traverse ce contexte : en plein appel, il sort là où sort
+  // l'appel (à l'oreille s'il est à l'écouteur) ; hors appel, sur la sortie par défaut.
+  const outputSinkId = useCallAudioFocus().output?.sinkId ?? ""
+  useEffect(() => {
+    if (audioContextRef.current) void applySink(audioContextRef.current, outputSinkId)
+  }, [outputSinkId])
+
   /** Branche la mesure du son sur le vocal en cours (sans effet si impossible). */
   function meter(element: HTMLAudioElement) {
     const context = audioContextRef.current
     if (!context) return
+    void applySink(context, outputSinkId)
 
     meterRef.current?.disconnect()
     try {
@@ -351,14 +362,20 @@ export function VoicePlaybackProvider({
     setNowPlaying({ attachmentId: next.attachmentId, author: next.message.author, isPlaying: true })
     playersRef.current.get(next.attachmentId)?.reveal()
 
-    playSound(opening ? "chime" : "handoff", HANDOFF_VOLUME)
-    await wait(opening ? CHIME_DURATION_MS : HANDOFF_DURATION_MS, signal)
-    if (announcement) await speak(announcement, signal)
-    await wait(HANDOFF_BREATH_MS, signal)
-    if (signal.aborted) return
+    // En plein appel, l'appel reste baissé pendant la tonalité et l'annonce.
+    const releaseCall = callAudioFocus.hold()
+    try {
+      playSound(opening ? "chime" : "handoff", HANDOFF_VOLUME)
+      await wait(opening ? CHIME_DURATION_MS : HANDOFF_DURATION_MS, signal)
+      if (announcement) await speak(announcement, signal)
+      await wait(HANDOFF_BREATH_MS, signal)
+      if (signal.aborted) return
 
-    handoffRef.current = null
-    playItem(next.attachmentId)
+      handoffRef.current = null
+      playItem(next.attachmentId)
+    } finally {
+      releaseCall()
+    }
   }
 
   /** Les noms sont annoncés à voix haute (réglage de l'appareil, partagé avec la file de l'accueil). */
