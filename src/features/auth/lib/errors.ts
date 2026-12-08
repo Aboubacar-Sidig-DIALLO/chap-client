@@ -6,6 +6,8 @@ export interface AuthError {
 
 /** Codes renvoyés par le serveur (`sse/src/auth/auth.constants.ts`). */
 const MESSAGES: Record<string, string> = {
+  /** Client (`lib/auth-client.ts`) : l'API n'a pas répondu. */
+  NETWORK_ERROR: "Le serveur est injoignable. Vérifiez votre connexion et réessayez.",
   INVALID_EMAIL: "Cette adresse email n'est pas valide.",
   NAME_REQUIRED: "Indiquez un nom ou un pseudo.",
   NAME_TOO_LONG: "Ce nom est trop long.",

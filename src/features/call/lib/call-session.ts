@@ -61,6 +61,11 @@ export interface CallSnapshot {
    */
   micLockedBy: ChatUser | null
   /**
+   * Le son des autres sort du haut-parleur ; sinon, de l'écouteur (à
+   * l'oreille). Éteint par défaut, comme au téléphone : à vous de l’allumer au besoin.
+   */
+  isSpeakerOn: boolean
+  /**
    * Vous avez été retiré du direct en cours (par qui) : vous en êtes sorti,
    * et n'y revenez pas de vous-même. `null` : rien ne vous en empêche.
    */
@@ -102,6 +107,7 @@ const INITIAL_SNAPSHOT: CallSnapshot = {
   selfId: null,
   isMuted: false,
   micLockedBy: null,
+  isSpeakerOn: false,
   removedBy: null,
   readmittedBy: null,
   floor: null,
@@ -304,6 +310,12 @@ export class CallSession {
     this.micTrack.enabled = !this.micTrack.enabled
     this.update({ isMuted: !this.micTrack.enabled })
     this.announceMedia()
+  }
+
+  /** Bascule le son entre haut-parleur et écouteur : un choix local, qui ne regarde que vous. */
+  toggleSpeaker = () => {
+    if (this.snapshot.status === "idle") return
+    this.update({ isSpeakerOn: !this.snapshot.isSpeakerOn })
   }
 
   /**
@@ -754,6 +766,7 @@ export class CallSession {
       selfId: null,
       isMuted: false,
       micLockedBy: null,
+      isSpeakerOn: false,
       cameraStream: null,
       remoteStreams: new Map(),
       reactions: [],

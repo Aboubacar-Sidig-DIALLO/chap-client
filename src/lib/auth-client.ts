@@ -11,11 +11,27 @@ import { createAuthClient } from "better-auth/react"
 import { API_URL } from "./config"
 
 /**
+ * API injoignable (arrêtée, réseau coupé, CORS) : `fetch` lève une exception,
+ * que Better Auth laisse passer. On la change en réponse d'erreur, pour que
+ * chaque appel renvoie `{ error }` comme pour un refus du serveur. Une requête
+ * annulée (`AbortError`) reste une exception.
+ */
+async function fetchOrNetworkError(input: RequestInfo | URL, init?: RequestInit) {
+  try {
+    return await fetch(input, init)
+  } catch (error) {
+    if (!(error instanceof TypeError)) throw error
+    return Response.json({ code: "NETWORK_ERROR", message: error.message }, { status: 503 })
+  }
+}
+
+/**
  * Client Better Auth : appelle les routes `/api/auth/*` de l'API NestJS.
  * Le cookie de session (httpOnly) est envoyé et reçu automatiquement.
  */
 export const authClient = createAuthClient({
   baseURL: API_URL,
+  fetchOptions: { customFetchImpl: fetchOrNetworkError },
   plugins: [
     // Code reçu par email : nouvel appareil, adresse à vérifier, inscription.
     signInCodeClient(),

@@ -1,6 +1,14 @@
 "use client"
 
-import { ArrowExpand01Icon, CallEnd01Icon, LockIcon, Mic01Icon, MicOff01Icon } from "@hugeicons/core-free-icons"
+import {
+  ArrowExpand01Icon,
+  CallEnd01Icon,
+  LockIcon,
+  Mic01Icon,
+  MicOff01Icon,
+  VolumeHighIcon,
+  VolumeLowIcon,
+} from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 import { AnimatePresence, motion } from "motion/react"
 import { transition, useTempoTransition } from "@animate-ui/react/utils/motion"
@@ -73,7 +81,7 @@ interface CallMiniCardProps {
   showGroupName?: boolean
 }
 
-/** Le mini-direct : qui parle, depuis quand, micro et raccrocher à portée de doigt. */
+/** Le mini-direct : qui parle, depuis quand, micro, haut-parleur et raccrocher à portée de doigt. */
 export function CallMiniCard({
   call,
   session,
@@ -144,6 +152,19 @@ export function CallMiniCard({
         className={call.isMuted ? "size-9 text-destructive disabled:opacity-100" : "size-9"}
       >
         <HugeiconsIcon icon={restriction ? LockIcon : call.isMuted ? MicOff01Icon : Mic01Icon} size={18} strokeWidth={1.8} />
+      </Button>
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        role="switch"
+        aria-checked={call.isSpeakerOn}
+        aria-label="Haut-parleur"
+        title={call.isSpeakerOn ? "Passer à l'écouteur" : "Activer le haut-parleur"}
+        disabled={call.status !== "joined"}
+        onClick={session.toggleSpeaker}
+        className={call.isSpeakerOn ? "size-9 text-voice" : "size-9"}
+      >
+        <HugeiconsIcon icon={call.isSpeakerOn ? VolumeHighIcon : VolumeLowIcon} size={18} strokeWidth={1.8} />
       </Button>
       <Button
         variant="ghost"

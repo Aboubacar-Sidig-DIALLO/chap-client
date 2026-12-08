@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useSyncExternalStore } from "react"
+import { useEffect, useRef, useSyncExternalStore } from "react"
 import { useRouter } from "next/navigation"
 import { CallEnd01Icon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
@@ -9,6 +9,7 @@ import { transition, useTempoTransition } from "@animate-ui/react/utils/motion"
 import { Float } from "@/components/float"
 import { useActiveCall } from "../hooks/use-active-call"
 import { activeCall, isCallPageOpen, type ActiveCall, type EndedCall } from "../lib/active-call"
+import { routeCallAudio } from "../lib/audio-output"
 import { CallMiniCard } from "./call-mini"
 import { LiveDot } from "./live-dot"
 
@@ -73,14 +74,34 @@ function CallAudio({ call }: { call: ActiveCall }) {
   }, [isJoined])
 
   return [...snapshot.remoteStreams].map(([peerId, stream]) => (
-    <audio
-      key={peerId}
-      autoPlay
-      ref={(element) => {
-        if (element && element.srcObject !== stream) element.srcObject = stream
-      }}
-    />
+    <RemoteAudio key={peerId} stream={stream} isSpeakerOn={snapshot.isSpeakerOn} />
   ))
+}
+
+/**
+ * La voix d'un participant, sur la sortie choisie (haut-parleur ou écouteur).
+ * Un casque branché ou débranché en plein appel : la sortie est recalculée.
+ */
+function RemoteAudio({ stream, isSpeakerOn }: { stream: MediaStream; isSpeakerOn: boolean }) {
+  const audioRef = useRef<HTMLAudioElement>(null)
+
+  useEffect(() => {
+    const element = audioRef.current
+    if (!element) return
+    if (element.srcObject !== stream) element.srcObject = stream
+
+    // Un choix plus récent (bascule rapide) annule celui-ci.
+    const controller = new AbortController()
+    const route = () => void routeCallAudio(element, isSpeakerOn, controller.signal)
+    route()
+    navigator.mediaDevices?.addEventListener("devicechange", route)
+    return () => {
+      controller.abort()
+      navigator.mediaDevices?.removeEventListener("devicechange", route)
+    }
+  }, [stream, isSpeakerOn])
+
+  return <audio ref={audioRef} autoPlay />
 }
 
 /** Hors de sa conversation : le mini-appel flotte sur toute l'application, et y ramène d'un geste. */
