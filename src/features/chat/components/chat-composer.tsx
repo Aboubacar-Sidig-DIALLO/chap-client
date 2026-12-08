@@ -614,8 +614,15 @@ export function ChatComposer({
           onDismiss={sayIt.decline}
         />
 
-        {/* La hauteur suit le mode affiché (et le texte qui s'allonge), en douceur. */}
-        <motion.div initial={false} animate={{ height: contentHeight ?? "auto" }} transition={resize}>
+        {/* La hauteur suit le mode affiché (et le texte qui s'allonge), en douceur. Le contenu
+            est ancré en bas, comme la barre elle-même : pendant que la hauteur rattrape, il
+            grandit vers le haut et reste immobile, sans déborder sur la consigne du dessous. */}
+        <motion.div
+          initial={false}
+          animate={{ height: contentHeight ?? "auto" }}
+          transition={resize}
+          className="flex flex-col justify-end"
+        >
           <div ref={contentRef} className="relative">
             {/* Envoi programmé : messages en attente, et heure choisie pour le prochain envoi. */}
             <ScheduleStack />
@@ -724,49 +731,57 @@ export function ChatComposer({
                         {attachButtons("text")}
                       </div>
 
-                      {/* Long message : les bords du champ s'estompent au lieu d'une barre de défilement. */}
-                      <ScrollFade asChild size={16} shrink={0} blur={0}>
-                        <Textarea
-                          ref={textareaRef}
-                          value={value}
-                          rows={1}
-                          disabled={disabled}
-                          autoFocus={isKeyboardOpen}
-                          aria-label="Message"
-                          placeholder={
-                            disabled
-                              ? "Connexion perdue…"
-                              : isImportant
-                                ? "Message important"
-                                : isViewOnce
-                                  ? "Message à lecture unique"
-                                  : "Message"
-                          }
-                          enterKeyHint={isTouchDevice ? "enter" : "send"}
-                          autoCapitalize="sentences"
-                          onChange={(event) => {
-                            setValue(event.target.value)
-                            measureField(event.target)
-                            mention.handleSelect(event)
-                            onTyping?.()
-                          }}
-                          onSelect={mention.handleSelect}
-                          {...mention.fieldProps}
-                          // Quitter le champ (ailleurs que dans le compositeur) rend la main à la voix.
-                          onBlur={(event) => {
-                            mention.handleBlur()
-                            if (!event.currentTarget.form?.contains(event.relatedTarget)) {
-                              setIsKeyboardOpen(false)
+                      {/* Le champ glisse à sa nouvelle place avec les boutons (même ressort) ; seule
+                          sa position s'anime, jamais son échelle : le texte n'est pas déformé.
+                          Long message : ses bords s'estompent au lieu d'une barre de défilement. */}
+                      <motion.div
+                        layout="position"
+                        transition={morph}
+                        className={cn(
+                          "row-start-1 min-w-0",
+                          fieldLayout.isExpanded ? "col-span-full" : "col-start-2 self-center"
+                        )}
+                      >
+                        <ScrollFade asChild size={16} shrink={0} blur={0}>
+                          <Textarea
+                            ref={textareaRef}
+                            value={value}
+                            rows={1}
+                            disabled={disabled}
+                            autoFocus={isKeyboardOpen}
+                            aria-label="Message"
+                            placeholder={
+                              disabled
+                                ? "Connexion perdue…"
+                                : isImportant
+                                  ? "Message important"
+                                  : isViewOnce
+                                    ? "Message à lecture unique"
+                                    : "Message"
                             }
-                          }}
-                          onKeyDown={handleKeyDown}
-                          onPaste={handlePaste}
-                          className={cn(
-                            "row-start-1 max-h-40 min-h-0 rounded-none border-0 bg-transparent py-1.5 focus-visible:ring-0 dark:bg-transparent",
-                            fieldLayout.isExpanded ? "col-span-full px-2.5 pt-2" : "col-start-2 self-center px-1"
-                          )}
-                        />
-                      </ScrollFade>
+                            enterKeyHint={isTouchDevice ? "enter" : "send"}
+                            autoCapitalize="sentences"
+                            onChange={(event) => {
+                              setValue(event.target.value)
+                              measureField(event.target)
+                              mention.handleSelect(event)
+                              onTyping?.()
+                            }}
+                            onSelect={mention.handleSelect}
+                            {...mention.fieldProps}
+                            // Quitter le champ (ailleurs que dans le compositeur) rend la main à la voix.
+                            onBlur={(event) => {
+                              mention.handleBlur()
+                              if (!event.currentTarget.form?.contains(event.relatedTarget)) {
+                                setIsKeyboardOpen(false)
+                              }
+                            }}
+                            onKeyDown={handleKeyDown}
+                            onPaste={handlePaste}
+                            className="max-h-40 min-h-0 rounded-none border-0 bg-transparent px-2 py-1.5 focus-visible:ring-0 dark:bg-transparent"
+                          />
+                        </ScrollFade>
+                      </motion.div>
 
                       <motion.div
                         layout="position"
