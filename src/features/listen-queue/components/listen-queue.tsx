@@ -1,7 +1,7 @@
 "use client"
 
 import Link from "next/link"
-import { NextIcon, VolumeHighIcon, VolumeOffIcon } from "@hugeicons/core-free-icons"
+import { Megaphone01Icon, MegaphoneOffIcon, NextIcon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 import { AnimatePresence, motion } from "motion/react"
 import { AnimateIcon } from "@animate-ui/react/icons"
@@ -102,25 +102,39 @@ function ListenAllCard({ voices, onStart }: { voices: UnheardVoice[]; onStart: (
   )
 }
 
-/** Le lecteur de la file : qui parle et où, l'onde du vocal, et les commandes. */
+/** Au-delà, les segments seraient trop fins : la progression de la file devient une seule barre. */
+const MAX_QUEUE_SEGMENTS = 16
+
+/**
+ * Le lecteur de la file, en trois étages :
+ * - la file, en segments façon « stories » : un par vocal, qui se remplit ;
+ * - qui parle, et où (« Aminata », « dans Café ») ;
+ * - l'onde du vocal, puis les commandes, symétriques autour de la lecture.
+ */
 function QueuePlayer({ queue, current }: { queue: ListenQueueState; current: UnheardVoice }) {
   const { player, progress } = queue
   const swap = useTempoTransition(transition.swap)
   const title = announce(current)
   const hasNext = queue.pending.length > 0
+  const voiceRatio = player.durationMs > 0 ? Math.min(player.currentMs / player.durationMs, 1) : 0
 
   return (
     <section
       aria-label="Écoute des vocaux en attente"
-      className="flex flex-col gap-2.5 rounded-2xl border border-read/20 bg-card p-3 shadow-sm"
+      className="flex flex-col gap-2 rounded-2xl border border-read/15 bg-card p-3 shadow-sm shadow-read/5"
     >
       <audio src={apiUrl(current.voice.url)} {...player.audioProps} />
-      {/* Chaque vocal s'annonce aussi aux lecteurs d'écran. */}
+      {/* Chaque vocal s'annonce aussi aux lecteurs d'écran, avec sa place dans la file. */}
       <p aria-live="polite" className="sr-only">
         {title}
+        {progress && progress.total > 1 && `, vocal ${progress.position} sur ${progress.total}`}
       </p>
 
-      <div className="flex items-center gap-3">
+      {progress && progress.total > 1 && (
+        <QueueProgress position={progress.position} total={progress.total} voiceRatio={voiceRatio} />
+      )}
+
+      <div className="flex items-center gap-2.5">
         {/* Pendant l'annonce, l'avatar de celui qui va parler s'anime d'un halo. */}
         <span className="relative shrink-0">
           <UserAvatar user={current.author} />
@@ -141,31 +155,18 @@ function QueuePlayer({ queue, current }: { queue: ListenQueueState; current: Unh
               <Link
                 href={conversationHref(current)}
                 title="Ouvrir la conversation"
-                className="block truncate font-medium outline-none hover:underline focus-visible:underline simple:text-lg"
+                className="block truncate leading-tight font-semibold outline-none hover:underline focus-visible:underline simple:text-lg"
               >
-                {title}
+                {current.author.name}
               </Link>
-              <p className="flex items-center gap-1 text-xs text-muted-foreground tabular-nums">
-                {current.important && <ImportantMark size={10} className="text-priority" />}
-                {progress && `Vocal ${progress.position} sur ${progress.total}`}
-                {queue.isAnnouncing && <span className="text-read"> · à suivre…</span>}
+              <p className="mt-0.5 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+                {current.important && <ImportantMark size={10} className="shrink-0 text-priority" />}
+                <span className="truncate">{current.groupName ? `dans ${current.groupName}` : "en privé"}</span>
+                {queue.isAnnouncing && <span className="shrink-0 text-read">· à suivre…</span>}
               </p>
             </motion.div>
           </AnimatePresence>
         </div>
-        {queue.announceNames !== null && (
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-pressed={queue.announceNames}
-            aria-label="Annoncer les noms avant chaque vocal"
-            title={queue.announceNames ? "Noms annoncés à voix haute" : "Noms non annoncés"}
-            onClick={queue.toggleAnnounceNames}
-            className={cn("size-9 shrink-0", queue.announceNames ? "text-read" : "text-muted-foreground")}
-          >
-            <HugeiconsIcon icon={queue.announceNames ? VolumeHighIcon : VolumeOffIcon} size={18} strokeWidth={2} />
-          </Button>
-        )}
         <AnimateIcon animateOnHover animateOnTap asChild>
           <Button
             variant="ghost"
@@ -173,9 +174,9 @@ function QueuePlayer({ queue, current }: { queue: ListenQueueState; current: Unh
             aria-label="Arrêter l'écoute"
             title="Arrêter l'écoute"
             onClick={queue.stop}
-            className="size-9 shrink-0 text-muted-foreground"
+            className="-mt-0.5 -mr-1 size-7 shrink-0 self-start rounded-full text-muted-foreground"
           >
-            <Cancel01 size={18} />
+            <Cancel01 size={15} />
           </Button>
         </AnimateIcon>
       </div>
@@ -189,7 +190,27 @@ function QueuePlayer({ queue, current }: { queue: ListenQueueState; current: Unh
         label={`Position dans le vocal de ${current.author.name}`}
       />
 
-      <div className="flex items-center justify-center gap-3">
+      {/* Trois places fixes : la lecture reste au centre, qu'il y ait ou non de quoi l'entourer. */}
+      <div className="-mt-1 grid grid-cols-[1fr_auto_1fr] items-center">
+        <span className="justify-self-start">
+          {queue.announceNames !== null && (
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-pressed={queue.announceNames}
+              aria-label="Annoncer les noms avant chaque vocal"
+              title={queue.announceNames ? "Noms annoncés avant chaque vocal" : "Noms non annoncés"}
+              onClick={queue.toggleAnnounceNames}
+              className={cn(
+                "size-9 rounded-full",
+                queue.announceNames ? "bg-read/10 text-read hover:bg-read/15" : "text-muted-foreground"
+              )}
+            >
+              <HugeiconsIcon icon={queue.announceNames ? Megaphone01Icon : MegaphoneOffIcon} size={18} strokeWidth={2} />
+            </Button>
+          )}
+        </span>
+
         <AnimateIcon animateOnHover animateOnTap asChild>
           <button
             type="button"
@@ -197,7 +218,7 @@ function QueuePlayer({ queue, current }: { queue: ListenQueueState; current: Unh
             aria-label={
               queue.isAnnouncing ? "Écouter le vocal tout de suite" : player.isPlaying ? "Mettre en pause" : "Reprendre l'écoute"
             }
-            className="press grid size-12 place-items-center rounded-full bg-read text-white shadow-sm shadow-read/40 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 simple:size-14"
+            className="press grid size-12 place-items-center rounded-full bg-read text-white shadow-md shadow-read/35 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 simple:size-14"
           >
             {player.isPlaying ? (
               <Pause size={20} fill="currentColor" />
@@ -206,17 +227,59 @@ function QueuePlayer({ queue, current }: { queue: ListenQueueState; current: Unh
             )}
           </button>
         </AnimateIcon>
-        <Button
-          variant="ghost"
-          onClick={queue.skip}
-          disabled={!hasNext}
-          aria-label="Passer au vocal suivant"
-          className="h-10 gap-1.5 rounded-full px-3 text-muted-foreground"
-        >
-          <HugeiconsIcon icon={NextIcon} size={18} strokeWidth={2} aria-hidden />
-          Suivant
-        </Button>
+
+        <span className="justify-self-end">
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={queue.skip}
+            disabled={!hasNext}
+            aria-label="Passer au vocal suivant"
+            title={hasNext ? "Vocal suivant" : "C'est le dernier vocal"}
+            className="size-9 rounded-full text-muted-foreground disabled:opacity-30"
+          >
+            <HugeiconsIcon icon={NextIcon} size={20} strokeWidth={2} aria-hidden />
+          </Button>
+        </span>
       </div>
     </section>
+  )
+}
+
+interface QueueProgressProps {
+  /** Place du vocal en cours (à partir de 1). */
+  position: number
+  total: number
+  /** Avancée dans le vocal en cours (0 à 1). */
+  voiceRatio: number
+}
+
+/**
+ * La file en segments, façon « stories » : ceux déjà écoutés pleins, celui en
+ * cours qui se remplit, ceux à venir en attente. Une longue file devient une
+ * seule barre continue.
+ */
+function QueueProgress({ position, total, voiceRatio }: QueueProgressProps) {
+  const fill = "absolute inset-y-0 left-0 rounded-full bg-read transition-[width] duration-300 ease-linear motion-reduce:transition-none"
+
+  if (total > MAX_QUEUE_SEGMENTS) {
+    return (
+      <span aria-hidden className="relative block h-1 overflow-hidden rounded-full bg-read/15">
+        <span className={fill} style={{ width: `${((position - 1 + voiceRatio) / total) * 100}%` }} />
+      </span>
+    )
+  }
+
+  return (
+    <span aria-hidden className="flex gap-1">
+      {Array.from({ length: total }, (_, index) => {
+        const ratio = index < position - 1 ? 1 : index === position - 1 ? voiceRatio : 0
+        return (
+          <span key={index} className="relative h-1 flex-1 overflow-hidden rounded-full bg-read/15">
+            <span className={fill} style={{ width: `${ratio * 100}%` }} />
+          </span>
+        )
+      })}
+    </span>
   )
 }
