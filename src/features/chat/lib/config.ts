@@ -79,3 +79,11 @@ export const MESSAGE_TTL_MS = 60 * 60 * 1000
 export const UNSEEN_MESSAGE_TTL_MS = 7 * 24 * 60 * 60 * 1000
 /** Fréquence à laquelle les messages expirés sont retirés de l'écran. */
 export const EXPIRY_CHECK_INTERVAL_MS = 15 * 1000
+
+/**
+ * « Où en est chacun » sur l'onde (petits avatars là où chaque membre s'est
+ * arrêté) : réservé aux groupes de 20 membres au plus, créateur compris.
+ * Au-delà, les avatars ne tiennent plus lisiblement sur une bulle : l'accusé
+ * d'écoute (« Écouté à 42 % ») suffit.
+ */
+export const MAX_GROUP_LISTENER_AVATARS_DISPLAY = 20

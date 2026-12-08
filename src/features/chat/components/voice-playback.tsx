@@ -74,6 +74,8 @@ type Sequence =
 interface VoicePlaybackContextValue {
   /** L'utilisateur connecté (« Vous » dans les listes de vocaux). */
   currentUserId: string
+  /** Sur ses vocaux envoyés : les avatars de chacun, là où il s'est arrêté d'écouter. */
+  showListenerMarks: boolean
   /** Les vocaux de la conversation, dans l'ordre d'affichage (vue unique exceptée). */
   voices: VoiceItem[]
   /** Le lecteur d'un vocal, s'il est à l'écran (écoute en plein écran). */
@@ -179,6 +181,8 @@ interface VoicePlaybackProviderProps {
   currentUserId: string
   /** Le nom du groupe (« Rando ») ; `null` entre amis. Affiché sur l'écran verrouillé. */
   groupName: string | null
+  /** Montrer, sur ses vocaux envoyés, où en est chacun (petit groupe, voir `MAX_GROUP_LISTENER_AVATARS_DISPLAY`). */
+  showListenerMarks: boolean
   /** Participants qui écoutent un vocal en ce moment. */
   liveListeners: LiveListener[]
   /** Appelé quand l'utilisateur commence (`messageId`) ou cesse (`null`) d'écouter un vocal reçu. */
@@ -207,6 +211,7 @@ export function VoicePlaybackProvider({
   messages,
   currentUserId,
   groupName,
+  showListenerMarks,
   liveListeners,
   onListeningChange,
   onListenProgress,
@@ -721,6 +726,7 @@ export function VoicePlaybackProvider({
     <VoicePlaybackContext
       value={{
         currentUserId,
+        showListenerMarks,
         voices: queue,
         getPlayer: (attachmentId) => playersRef.current.get(attachmentId),
         rate,

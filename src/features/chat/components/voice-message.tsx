@@ -20,11 +20,13 @@ import { useHoldStill } from "../hooks/use-hold-still"
 import { getAttachmentUrl } from "../lib/attachments"
 import { WAVEFORM_BARS } from "../lib/config"
 import { formatDuration } from "../lib/format"
+import { toListenMarks } from "../lib/listen-marks"
 import { canAddMoment, canReact, findReaction } from "../lib/reactions"
 import { formatMoment, voiceOf } from "../lib/replies"
 import type { Attachment, ChatMessage } from "../types"
 import { useImmersivePlayer } from "./immersive-player"
 import { ImportantBadge } from "./important-flag"
+import { ListenerMarks } from "./listener-marks"
 import { getListenState, LISTEN_TONE, ListenStatus } from "./listen-status"
 import { useReactions } from "./message-actions"
 import { PlaybackRateButton } from "./playback-rate-button"
@@ -202,14 +204,16 @@ export function VoiceMessage({ attachment, message, isOwn }: VoiceMessageProps) 
   const hasStarted = isPlaying || currentMs > 0
   const isUnheard = playback.isUnheard(message)
   // Vocal envoyé : la carte prend la couleur de son écoute (en attente, en écoute, écouté).
-  const listenState =
-    isOwn && message.status === "sent"
-      ? getListenState(
-          playback.getLiveListeners(message.id),
-          message.listenedBy,
-          message.listenProgress
-        )
-      : null
+  const isSent = isOwn && message.status === "sent"
+  const liveListeners = isSent ? playback.getLiveListeners(message.id) : []
+  const listenState = isSent
+    ? getListenState(liveListeners, message.listenedBy, message.listenProgress)
+    : null
+  // Petit groupe : sur l'onde, où chacun en est (entre amis, ou en grand groupe, l'accusé suffit).
+  const listenMarks =
+    isSent && playback.showListenerMarks
+      ? toListenMarks(message.listenProgress, message.listenedBy, liveListeners)
+      : []
   const tone = listenState ? LISTEN_TONE[listenState.kind] : undefined
 
   function seekFromPointer(event: React.PointerEvent<HTMLDivElement>) {
@@ -354,6 +358,8 @@ export function VoiceMessage({ attachment, message, isOwn }: VoiceMessageProps) 
             style={{ left: `${durationMs > 0 ? ((moment ?? 0) / durationMs) * 100 : 0}%` }}
           />
         </div>
+
+        <ListenerMarks marks={listenMarks} durationMs={durationMs} />
 
         <div className="mt-0.5 flex items-center gap-1.5 text-[11px] tabular-nums simple:text-sm">
           {isUnheard && (

@@ -40,6 +40,7 @@ import { MessageActionsProvider } from "./message-actions"
 import { MessageList } from "./message-list"
 import { PodcastStartBanner } from "./podcast-start-choice"
 import { ReplyProvider } from "./reply-provider"
+import { MAX_GROUP_LISTENER_AVATARS_DISPLAY } from "../lib/config"
 import { VoicePlaybackProvider } from "./voice-playback"
 
 /** Titre affiché le temps que le serveur confirme la conversation. */
@@ -142,6 +143,10 @@ export function ChatRoom({
 
   const title = conversationInfo?.title ?? PENDING_TITLE[conversation.type]
   const isDirect = conversation.type === "direct"
+  // Petit groupe (taille connue) : sur ses vocaux envoyés, les avatars de chacun là où il s'est arrêté.
+  const showListenerMarks =
+    conversation.type === "group" &&
+    (conversationInfo?.members.length ?? Infinity) <= MAX_GROUP_LISTENER_AVATARS_DISPLAY
   // Vous avez bloqué cet ami : la conversation reste lisible, mais verrouillée.
   const isBlockedByMe = rights.restrictions.write === "blocking"
   // Votre groupe, que vous avez verrouillé : vous seul pouvez le rouvrir, d'ici même.
@@ -206,6 +211,7 @@ export function ChatRoom({
         messages={messages}
         currentUserId={currentUser.id}
         groupName={conversation.type === "group" ? title : null}
+        showListenerMarks={showListenerMarks}
         liveListeners={liveListeners}
         onListeningChange={setListening}
         onListenProgress={reportListenProgress}
