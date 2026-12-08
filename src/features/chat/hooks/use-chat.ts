@@ -370,10 +370,12 @@ export function useChat(
   /**
    * Signale jusqu'où un vocal reçu a été écouté. Seule une avancée est envoyée
    * (au plus une fois par point de pourcentage), le serveur ignorant tout recul.
+   * La première part même à 0 % : l'écoute a commencé, son auteur ne peut
+   * plus le compléter.
    */
   function reportListenProgress(messageId: string, percent: number) {
-    const sent = sentProgressRef.current.get(messageId) ?? 0
-    if (percent <= sent) return
+    const sent = sentProgressRef.current.get(messageId)
+    if (sent !== undefined && percent <= sent) return
     sentProgressRef.current.set(messageId, percent)
     socket.emit("voice:progress", { messageId, percent })
   }
@@ -394,7 +396,8 @@ export function useChat(
    * Réagit à un message, ou à un moment de son vocal (`atMs`, « 🔥 à 0:42 ») :
    * à la même place, une réaction différente remplace la sienne, la même la
    * retire (`lib/reactions.ts`). Affiché tout de suite, puis confirmé par le
-   * serveur (diffusion à tous).
+   * serveur (diffusion à tous). Refusée ou restée sans réponse, elle s'efface :
+   * on ne montre jamais une réaction que les autres ne voient pas.
    */
   function toggleReaction(message: ChatMessage, emoji: ReactionEmoji, atMs?: number) {
     if (!canReact(message, userId)) return
@@ -404,7 +407,19 @@ export function useChat(
     if (!reactions) return
 
     updateMessage(message.id, { reactions })
-    socket.emit("message:react", { messageId: message.id, emoji: next, atMs })
+    socket
+      .timeout(ACK_TIMEOUT_MS)
+      .emit("message:react", { messageId: message.id, emoji: next, atMs }, (error, response) => {
+        if (!error && response.ok) return
+        // Seulement si rien n'a changé depuis : une diffusion plus récente fait foi.
+        setMessages((previous) =>
+          previous.map((item) =>
+            item.id === message.id && item.reactions === reactions
+              ? { ...item, reactions: message.reactions }
+              : item
+          )
+        )
+      })
   }
 
   /**

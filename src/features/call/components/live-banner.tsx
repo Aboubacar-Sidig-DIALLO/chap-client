@@ -22,6 +22,7 @@ import { VoiceHalo } from "@/features/chat/components/voice-halo"
 import { formatNameList, getInitials } from "@/features/chat/lib/format"
 import type { ChatUser } from "@/features/chat/types"
 import { MUTED_ARRIVAL_FROM } from "../lib/config"
+import { otherPeopleInCall } from "../lib/participants"
 import { useCall } from "./call-provider"
 import { FlashTimer } from "./flash-timer"
 import { LiveDot } from "./live-dot"
@@ -162,25 +163,27 @@ function RemovedNotice({ by }: { by: ChatUser }) {
 
 /** Direct de groupe en cours : on le rejoint quand on veut (pas de sonnerie). */
 function Invite() {
-  const { call, join } = useCall()
-  const { participants, readmittedBy } = call
-  const names = formatNameList(participants.map((participant) => participant.user.name))
-  const verb = participants.length > 1 ? "sont" : "est"
-  const arrivesMuted = participants.length >= MUTED_ARRIVAL_FROM
+  const { call, join, currentUserId } = useCall()
+  const { readmittedBy } = call
+  // Des personnes, pas des connexions : Léa sur deux appareils compte une fois.
+  const people = otherPeopleInCall(call.participants, currentUserId)
+  const names = formatNameList(people.map((user) => user.name))
+  const verb = people.length > 1 ? "sont" : "est"
+  const arrivesMuted = people.length >= MUTED_ARRIVAL_FROM
 
   return (
     <div className="flex items-center gap-3 bg-voice/8 px-3 py-2 sm:px-4">
       {/* Pas de volume à mesurer hors du direct : les orbes respirent. */}
       <span aria-hidden className="flex -space-x-2">
-        {participants.slice(0, MAX_ORBS).map((participant, index) => (
+        {people.slice(0, MAX_ORBS).map((user, index) => (
           <VoiceHalo
-            key={participant.peerId}
+            key={user.id}
             size={28}
             tone="voice"
             isBreathing={index === 0}
             className="rounded-full ring-2 ring-background"
           >
-            <span className="text-[10px] font-semibold">{getInitials(participant.user.name)}</span>
+            <span className="text-[10px] font-semibold">{getInitials(user.name)}</span>
           </VoiceHalo>
         ))}
       </span>
@@ -199,7 +202,11 @@ function Invite() {
         </span>
         <span className="block truncate text-xs text-muted-foreground">
           {/* Rajouté après un retrait : on sait qui vous fait revenir. */}
-          {readmittedBy ? `${readmittedBy.name} vous rajoute au direct` : `${names} ${verb} en train de parler`}
+          {readmittedBy
+            ? `${readmittedBy.name} vous rajoute au direct`
+            : people.length > 0
+              ? `${names} ${verb} en train de parler`
+              : "Vous y êtes depuis un autre appareil"}
         </span>
       </p>
       <Button

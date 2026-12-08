@@ -17,7 +17,7 @@ import { TogetherProvider } from "@/features/together/components/together-provid
 import { TogetherStage } from "@/features/together/components/together-stage"
 import { clearNotifications } from "@/features/push/lib/push-store"
 import { conversationKey } from "@/features/social/types"
-import { isCutOff, restrictionNotice } from "@/features/social/lib/group-rights"
+import { canModerateMessage, isCutOff, restrictionNotice } from "@/features/social/lib/group-rights"
 import { socialApi } from "@/features/social/lib/api"
 import { getErrorMessage } from "@/lib/api"
 import { useAttachmentDrafts } from "../hooks/use-attachment-drafts"
@@ -304,7 +304,11 @@ export function ChatRoom({
                       value={{
                         currentUserId: currentUser.id,
                         receipts,
-                        canModerate: rights.moderate,
+                        canModerate: (authorId) =>
+                          authorId === currentUser.id
+                            ? rights.moderate
+                            : rights.moderate &&
+                              canModerateMessage(conversationInfo?.role, conversationInfo?.rolesByUser[authorId] ?? "member"),
                         edit: editMessage,
                         unsend: unsendMessage,
                         removeAttachment,

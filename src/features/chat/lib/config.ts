@@ -28,10 +28,7 @@ export const PLAYABLE_VIDEO_TYPES: ReadonlySet<string> = new Set([
   "video/quicktime",
 ])
 
-/**
- * Réactions suggérées (raccourcis) — à garder synchronisé avec le serveur
- * (`sse/src/chat/chat.constants.ts`). D'autres emojis restent acceptés.
- */
+/** Réactions suggérées (raccourcis) ; tout autre emoji reste accepté (`isReactionEmoji`). */
 export const REACTION_EMOJIS = ["❤️", "😂", "🔥", "👏", "😮", "🙏"] as const
 
 /** Une réaction : emoji Unicode (suggéré ou choisi librement). */
@@ -40,15 +37,21 @@ export type ReactionEmoji = string
 /** Longueur max d'un emoji (séquences ZWJ incluses), anti-abus. */
 const MAX_REACTION_EMOJI_LENGTH = 32
 
+/** Ce qui fait d'un graphème un emoji : pictogramme, drapeau ou touche (1️⃣). */
+const EMOJI_MARK = /\p{Extended_Pictographic}|\p{Regional_Indicator}|⃣/u
+
+const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" })
+
 /**
- * Accepte un emoji Unicode (pictogramme étendu), pas une chaîne arbitraire.
- * Les six raccourcis et tout autre emoji du sélecteur y passent.
+ * Un seul emoji, et rien d'autre : ni texte autour (« a😂b »), ni plusieurs
+ * emojis. Les six raccourcis et tout emoji du sélecteur y passent. Même règle
+ * que le serveur (`sse/src/chat/chat.constants.ts`) : à garder identiques.
  */
 export function isReactionEmoji(value: unknown): value is ReactionEmoji {
   if (typeof value !== "string") return false
   if (value.length === 0 || value.length > MAX_REACTION_EMOJI_LENGTH) return false
-  if (value.trim() !== value) return false
-  return /\p{Extended_Pictographic}/u.test(value)
+  const [first, second] = graphemes.segment(value)
+  return second === undefined && EMOJI_MARK.test(first.segment)
 }
 
 /** Réactions qu'un participant peut poser sur les moments d'un même vocal (comme le serveur). */

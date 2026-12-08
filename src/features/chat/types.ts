@@ -311,6 +311,8 @@ export interface ConversationInfo {
   scheduledCall: ConversationScheduledCall | null
   /** Les membres du groupe, qu'on peut mentionner (« @Nom ») ; vide entre amis. */
   members: PublicUser[]
+  /** Rôle de chaque membre : ne proposer de supprimer que ce qu'on peut supprimer. Vide entre amis. */
+  rolesByUser: Record<string, GroupRole>
 }
 
 /** Un appel de groupe prévu, tel qu'une conversation ouverte le montre. */

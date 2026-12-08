@@ -1,6 +1,6 @@
 /**
  * Mots de passe de tous les comptes — à garder synchronisés avec le serveur
- * (`chap-api/src/auth/auth.constants.ts`).
+ * (`sse/src/auth/auth.constants.ts`).
  */
 export const MIN_PASSWORD_LENGTH = 12
 export const MAX_PASSWORD_LENGTH = 128

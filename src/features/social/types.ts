@@ -364,6 +364,8 @@ export interface SocialServerEvents {
   "social:message-removed": (event: MessageRemovedNotice) => void
   /** Vous avez écouté un vocal jusqu'au bout, ici ou ailleurs : il quitte vos vocaux en attente. */
   "social:voice-listened": (event: VoiceListenedNotice) => void
+  /** Vous avez vu ces messages, ici ou sur un autre écran : ils quittent vos non-lus. */
+  "social:messages-read": (event: MessagesReadNotice) => void
   /** Un ami arrive ou quitte l'application. */
   "presence:changed": (event: PresenceChange) => void
   /** Un appel commence : il sonne chez les autres membres. */
@@ -446,6 +448,12 @@ export interface UnreadConversation {
 export interface MessageRemovedNotice {
   conversation: ConversationTarget
   messageId: string
+}
+
+/** Les messages que vous venez de voir sur l'un de vos écrans : plus des non-lus, nulle part. */
+export interface MessagesReadNotice {
+  conversation: ConversationTarget
+  messageIds: string[]
 }
 
 /** Le vocal que vous venez d'écouter (dans sa conversation, en podcast, ou depuis l'accueil). */

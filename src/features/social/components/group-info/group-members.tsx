@@ -38,6 +38,8 @@ export function MemberList({
 }: MemberListProps) {
   // Les invitations en attente réservent leur place.
   const isFull = group.members.length + group.pendingInvitations.length >= GROUP_MAX_MEMBERS
+  // Verrouillé : personne n'y entre (le serveur le refuse) ; on le dit plutôt que d'échouer.
+  const isLocked = group.lockedAt !== null
 
   return (
     <section aria-labelledby="group-members" className="flex flex-col gap-1.5">
@@ -50,17 +52,26 @@ export function MemberList({
             <button
               type="button"
               onClick={onAddClick}
-              disabled={isFull}
+              disabled={isFull || isLocked}
               className={`${ROW_CLASS} ${ACTIONABLE_ROW_CLASS} text-voice`}
             >
               <span className="grid size-8 place-items-center rounded-full bg-voice/12">
                 <HugeiconsIcon icon={UserAdd01Icon} size={16} strokeWidth={2} />
               </span>
-              <span className="font-medium">{isFull ? "Groupe complet" : "Ajouter des membres"}</span>
+              <span className="min-w-0 flex-1">
+                <span className="block font-medium">
+                  {isFull ? "Groupe complet" : isLocked ? "Ajouts en pause" : "Ajouter des membres"}
+                </span>
+                {isLocked && !isFull && (
+                  <span className="block text-xs text-muted-foreground">
+                    Groupe verrouillé : personne n’y entre pour le moment
+                  </span>
+                )}
+              </span>
             </button>
           </li>
         )}
-        {canAdd && !isFull && (
+        {canAdd && !isFull && !isLocked && (
           <li>
             <button type="button" onClick={onInviteClick} className={`${ROW_CLASS} ${ACTIONABLE_ROW_CLASS} text-voice`}>
               <span className="grid size-8 place-items-center rounded-full bg-voice/12">

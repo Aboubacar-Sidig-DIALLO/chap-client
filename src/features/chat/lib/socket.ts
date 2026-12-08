@@ -156,11 +156,14 @@ interface ClientToServerEvents extends CallClientEvents, ScheduledClientEvents, 
   /** `percent` % du vocal `messageId` ont été écoutés (entier de 0 à 100). */
   "voice:progress": (payload: { messageId: string; percent: number }) => void
   /** Réagit à un message, ou retire sa réaction (`null`) ; `atMs` : sur un moment de son vocal. */
-  "message:react": (payload: {
-    messageId: string
-    emoji: ReactionEmoji | null
-    atMs?: number
-  }) => void
+  "message:react": (
+    payload: {
+      messageId: string
+      emoji: ReactionEmoji | null
+      atMs?: number
+    },
+    ack: (response: MessageActionAck) => void
+  ) => void
   /** Demande la parole en direct pour le vocal `id`. */
   "talkie:start": (payload: { id: string }, ack: (response: TalkStartAck) => void) => void
   /** Un morceau de voix (PCM 16 bits, 16 kHz, mono). */

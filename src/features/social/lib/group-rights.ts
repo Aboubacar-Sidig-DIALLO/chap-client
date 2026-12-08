@@ -20,6 +20,18 @@ export function roleIn(group: GroupSummary, userId: string): GroupRole | null {
   return group.members.find((member) => member.id === userId)?.role ?? null
 }
 
+const GROUP_RANK: Record<GroupRole, number> = { member: 0, admin: 1, owner: 2 }
+
+/**
+ * `actor` peut-il supprimer le message d'un autre, dont l'auteur a le rôle
+ * `author` ? Seulement s'il modère, et sur plus bas que lui : un
+ * administrateur ne supprime ni les messages du propriétaire, ni ceux d'un
+ * autre administrateur.
+ */
+export function canModerateMessage(actor: GroupRole | null | undefined, author: GroupRole) {
+  return (actor === "owner" || actor === "admin") && GROUP_RANK[actor] > GROUP_RANK[author]
+}
+
 /** Ajouter des membres : le propriétaire et ses administrateurs. */
 export function canAddMembers(role: GroupRole | null) {
   return role === "owner" || role === "admin"

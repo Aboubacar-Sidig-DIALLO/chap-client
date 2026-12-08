@@ -68,7 +68,7 @@ type Problem =
 
 /** Après l'envoi d'un vocal, le délai pendant lequel maintenir l'orbe le complète. */
 const EXTEND_WINDOW_MS = 10_000
-/** Le temps de lire un mot sous l'orbe (« Déjà écouté : envoyé à part »). */
+/** Le temps de lire un mot sous l'orbe (« Plus modifiable : envoyé à part »). */
 const NOTICE_MS = 3500
 
 /** Le dernier vocal envoyé, qu'on peut encore compléter (voir `EXTEND_WINDOW_MS`). */
@@ -213,7 +213,7 @@ export function VoiceDock({
   const extendTargetRef = useRef<LastVoice | null>(null)
   /** L'enregistrement en cours est la suite du dernier vocal (pour la consigne). */
   const [isExtending, setIsExtending] = useState(false)
-  /** Un mot bref sous l'orbe (« Déjà écouté : envoyé à part »). */
+  /** Un mot bref sous l'orbe (« Plus modifiable : envoyé à part »). */
   const [notice, setNotice] = useState<string | null>(null)
 
   // Un message écrit est parti entre-temps : la fenêtre se referme.
@@ -399,7 +399,7 @@ export function VoiceDock({
   /**
    * Complète `target` : les deux vocaux sont réunis en un seul fichier, qui
    * remplace le premier dans le même message. `false` s'il faut l'envoyer à
-   * part (déjà écouté, trop long ensemble, assemblage impossible).
+   * part (déjà écouté, fenêtre passée, trop long ensemble, assemblage impossible).
    */
   async function extend(target: LastVoice, recording: VoiceRecording, signal: AbortSignal) {
     if (!onExtend) return false
@@ -413,8 +413,9 @@ export function VoiceDock({
         signal,
         voice: { durationMs: combined.durationMs, waveform: combined.waveform },
       })
+      // Refusé (déjà écouté, fenêtre passée…) : la suite part comme un nouveau vocal.
       if (await onExtend(target.id, attachment)) {
-        setNotice("Déjà écouté : envoyé à part")
+        setNotice("Plus modifiable : envoyé à part")
         return false
       }
       // Complété : on peut encore y ajouter une suite, quelques secondes.

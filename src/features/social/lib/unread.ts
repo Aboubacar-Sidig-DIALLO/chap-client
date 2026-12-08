@@ -69,6 +69,18 @@ export function removeUnread(
   return { ...unread, [key]: messages.filter((item) => item.id !== messageId) }
 }
 
+/** Retire des messages vus (sur un autre écran) ; sans effet sur ceux qui n'étaient pas comptés. */
+export function removeUnreadMany(
+  unread: UnreadByConversation,
+  key: string,
+  messageIds: readonly string[]
+): UnreadByConversation {
+  const messages = unread[key]
+  const seen = new Set(messageIds)
+  if (!messages?.some((item) => seen.has(item.id))) return unread
+  return { ...unread, [key]: messages.filter((item) => !seen.has(item.id)) }
+}
+
 /** La conversation est ouverte : tout y est lu. */
 export function clearUnread(unread: UnreadByConversation, key: string): UnreadByConversation {
   if (!unread[key]?.length) return unread

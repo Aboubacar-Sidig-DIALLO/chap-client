@@ -13,8 +13,11 @@ interface MessageActionsValue {
   currentUserId: string
   /** Accusés de lecture : un message vu par un autre ne peut plus changer. */
   receipts: ReadReceipt[]
-  /** Propriétaire ou administrateur du groupe : supprime n'importe quel message. */
-  canModerate: boolean
+  /**
+   * Peut-on supprimer, pour tous, un message de `authorId` ? Propriétaire ou
+   * administrateur du groupe : les siens, et ceux de plus bas que soi.
+   */
+  canModerate: (authorId: string) => boolean
   edit: (messageId: string, content: string, mentionIds?: string[]) => MessageRequest
   unsend: (messageId: string) => MessageRequest
   removeAttachment: (messageId: string, attachmentId: string) => MessageRequest
@@ -106,7 +109,11 @@ export function useMessageActions(message: ChatMessage): MessageActions | null {
 
   const isOwn = message.author.id === context.currentUserId
   const isChangeable = isOwn && !isSeenByOthers(message, context.receipts)
-  const removal: MessageRemoval | null = isChangeable ? "unsend" : context.canModerate ? "moderate" : null
+  const removal: MessageRemoval | null = isChangeable
+    ? "unsend"
+    : context.canModerate(message.author.id)
+      ? "moderate"
+      : null
   // Une pièce jointe seule, sans texte : la retirer, c'est supprimer le message.
   const hasOtherContent = message.content !== "" || message.attachments.length > 1
 

@@ -42,7 +42,7 @@ export function UserFormDialog({ open, onOpenChange, user, onSubmit }: UserFormD
       description={
         user
           ? "Son nom est visible de ses amis ; son adresse lui sert à se connecter."
-          : "Il se connectera avec son adresse et ce mot de passe ; ensuite, sur cet appareil, son adresse suffira."
+          : "Transmettez-lui son adresse et ce mot de passe : ils lui serviront pour sa première connexion."
       }
     >
       <UserForm user={user} onSubmit={onSubmit} onDone={() => onOpenChange(false)} />
@@ -51,8 +51,16 @@ export function UserFormDialog({ open, onOpenChange, user, onSubmit }: UserFormD
 }
 
 const ROLE_OPTIONS = [
-  { value: "user", label: "Utilisateur", description: "Utilise l'application" },
-  { value: "admin", label: "Administrateur", description: "Gère aussi les comptes" },
+  {
+    value: "user",
+    label: "Utilisateur",
+    description: "Utilise l'application ; ensuite, sur cet appareil, son adresse suffit",
+  },
+  {
+    value: "admin",
+    label: "Administrateur",
+    description: "Gère aussi les comptes ; se connecte toujours avec son mot de passe",
+  },
 ] as const satisfies readonly { value: AdminRole; label: string; description: string }[]
 
 interface UserFormProps {

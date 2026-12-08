@@ -11,8 +11,9 @@ import { adminApi } from "../lib/api"
 
 /**
  * Bandeau permanent pendant qu'un administrateur utilise l'application « en
- * tant que » quelqu'un : il sait toujours sous quelle identité il agit, et
- * revient à son compte en un geste.
+ * tant que » quelqu'un : il sait toujours quel compte il consulte, que rien
+ * n'y sera modifié (le serveur refuse toute action : lecture, envoi, appel…),
+ * et revient à son compte en un geste.
  */
 export function ImpersonationBanner() {
   const { data: session } = authClient.useSession()
@@ -37,7 +38,8 @@ export function ImpersonationBanner() {
     >
       <HugeiconsIcon icon={UserSwitchIcon} size={16} strokeWidth={2} aria-hidden className="shrink-0" />
       <p className="min-w-0 truncate">
-        Vous êtes connecté en tant que <strong className="font-semibold">{session.user.name}</strong>
+        Vous consultez le compte de <strong className="font-semibold">{session.user.name}</strong>
+        <span className="text-amber-950/75"> · lecture seule</span>
       </p>
       <Button
         size="xs"

@@ -9,6 +9,7 @@ import type { SessionUser } from "@/features/auth/components/session-gate"
 import { PAGE_ENTRANCE } from "@/lib/motion"
 import type { useSocial } from "../hooks/use-social"
 import type { useUserSearch } from "../hooks/use-user-search"
+import { invitableFriends } from "../lib/invitations"
 import { countPinned, MAX_PINNED, PIN_LIMIT_HINTS, pinnedConversations } from "../lib/pins"
 import type { DialogState } from "./create-group-dialog"
 import type { FriendRequestInput } from "../types"
@@ -178,7 +179,7 @@ function HomeContentView({
       <GroupsSection
         currentUserId={user.id}
         groups={social.groups}
-        friends={social.overview.friends}
+        friends={invitableFriends(social.overview.friends)}
         onCreate={social.createGroup}
         unreadCount={social.unreadCount}
         hasUnreadMention={social.hasUnreadMention}

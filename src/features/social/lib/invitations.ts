@@ -24,3 +24,12 @@ export function formatMemberCount(count: number): string {
 export function firstNameOf(name: string): string {
   return name.trim().split(/\s+/)[0] ?? name
 }
+
+/**
+ * Les amis qu'on peut inviter dans un groupe : pas ceux avec qui un blocage
+ * existe (par vous ou par eux). Le serveur le refuserait de toute façon : un
+ * blocage tient aussi dans les groupes.
+ */
+export function invitableFriends<T extends { blocking: unknown }>(friends: T[]): T[] {
+  return friends.filter((friend) => friend.blocking === null)
+}

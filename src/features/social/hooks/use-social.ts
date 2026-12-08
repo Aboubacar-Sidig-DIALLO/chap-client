@@ -14,6 +14,7 @@ import {
   hasUnreadMention,
   fromServer,
   removeUnread,
+  removeUnreadMany,
   withoutExpired,
   type UnreadByConversation,
   type UnreadMessage,
@@ -175,6 +176,16 @@ export function useSocial(activeKey: string | null = null) {
       setUnread((current) => removeUnread(current, conversationKey(conversation), messageId))
       setAnnounced((current) =>
         current?.notice.type === "message" && current.notice.messageId === messageId ? null : current
+      )
+    },
+    // Lus sur un autre écran (ou celui-ci) : la pastille suit partout, et leur annonce s'efface.
+    onMessagesRead: ({ conversation, messageIds }) => {
+      if (conversation.type === "call-invite") return
+      const seen = new Set(messageIds)
+      liveDuringLoadRef.current = liveDuringLoadRef.current.filter((item) => !seen.has(item.message.id))
+      setUnread((current) => removeUnreadMany(current, conversationKey(conversation), messageIds))
+      setAnnounced((current) =>
+        current?.notice.type === "message" && seen.has(current.notice.messageId) ? null : current
       )
     },
     // Présence d'un ami : mise à jour sur place, sans recharger les listes.

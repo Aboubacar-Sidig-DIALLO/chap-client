@@ -17,6 +17,19 @@ export function getLiveSince(participants: CallParticipant[], isDirect: boolean)
   return isDirect ? joinedAt[joinedAt.length - 1] : joinedAt[0]
 }
 
+/**
+ * Les personnes dans le direct, hors vous, chacune une fois : on peut y être
+ * depuis son téléphone et son ordinateur (une connexion chacun). Même compte
+ * que le serveur pour l'arrivée micro coupé (`sse/src/call/call.service.ts`).
+ */
+export function otherPeopleInCall(participants: CallParticipant[], userId: string): ChatUser[] {
+  const people = new Map<string, ChatUser>()
+  for (const { user } of participants) {
+    if (user.id !== userId && !people.has(user.id)) people.set(user.id, user)
+  }
+  return [...people.values()]
+}
+
 /** Appel entre amis lancé, en attente de la réponse de l'autre. */
 export function isRinging(participants: CallParticipant[], isDirect: boolean) {
   return isDirect && participants.length === 1

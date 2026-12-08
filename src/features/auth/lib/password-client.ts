@@ -1,6 +1,6 @@
 import type { BetterAuthClientPlugin } from "better-auth/client"
 
-/** À garder synchronisé avec le serveur (`chap-api/src/auth/passwords.plugin.ts`). */
+/** À garder synchronisé avec le serveur (`sse/src/auth/passwords.plugin.ts`). */
 const STATUS_PATH = "/password/status"
 const SET_PATH = "/password/set"
 

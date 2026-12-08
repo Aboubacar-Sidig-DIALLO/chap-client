@@ -3,6 +3,7 @@
 import { useRef, useState } from "react"
 import { ApiError } from "@/lib/api"
 import { socialApi } from "../lib/api"
+import { invitableFriends } from "../lib/invitations"
 import type {
   GroupPermissions,
   GroupPresentationInput,
@@ -38,7 +39,7 @@ export function useGroupDetails(groupId: string) {
       const [nextGroup, overview] = await Promise.all([socialApi.getGroup(groupId), socialApi.getFriends()])
       if (load !== latestLoadRef.current) return
       setGroup(nextGroup)
-      setFriends(overview.friends)
+      setFriends(invitableFriends(overview.friends))
       setStatus("ready")
     } catch (error) {
       if (load !== latestLoadRef.current) return
