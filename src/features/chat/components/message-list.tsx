@@ -224,10 +224,11 @@ export function MessageList({
 
         {/* Raccourcis du bas : écouter les vocaux en attente, revenir aux derniers messages.
             Ils apparaissent sur place (`scale.action` + `blur.icon`) et se décalent en douceur ;
-            quand l'orbe flotte au-dessus du compositeur, ils montent pour lui laisser sa place. */}
+            quand l'orbe (ou « Le dire plutôt ? ») flotte au-dessus du compositeur, ils montent
+            pour lui laisser sa place. */}
         <div
           className={cn(
-            "pointer-events-none absolute inset-x-0 bottom-4 flex justify-center gap-2 transition-[bottom] duration-300 ease-out group-has-data-orb-floating/room:bottom-12 simple:group-has-data-orb-floating/room:bottom-14 motion-reduce:transition-none",
+            "pointer-events-none absolute inset-x-0 bottom-4 flex justify-center gap-2 transition-[bottom] duration-300 ease-out group-has-data-orb-floating/room:bottom-12 simple:group-has-data-orb-floating/room:bottom-14 group-has-data-say-it/room:bottom-16 motion-reduce:transition-none",
             // Au-dessus de la scène d'écoute ensemble : messages masqués, raccourci au premier plan.
             isTogetherListening && "z-30"
           )}

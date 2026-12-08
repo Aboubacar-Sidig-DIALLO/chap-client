@@ -33,6 +33,8 @@ import type { AttachmentDrafts } from "../hooks/use-attachment-drafts"
 import { useElementHeight } from "@/hooks/use-element-height"
 import { useIsTouchDevice, useMediaQuery } from "../hooks/use-media-query"
 import { useMentionAutocomplete, useMentionMembers } from "../hooks/use-mention-autocomplete"
+import { useFieldLayout } from "../hooks/use-field-layout"
+import { useSayItInstead } from "../hooks/use-say-it-instead"
 import { COMPOSER_LAYOUT_IDS } from "../lib/composer-layout"
 import { mentionedMembers } from "../lib/mentions"
 import { insertAtCursor } from "../lib/text-insert"
@@ -43,6 +45,7 @@ import { ComposerOptions } from "./composer-options"
 import { EmojiPickerButton } from "./emoji-picker-button"
 import { useReply } from "./reply-provider"
 import { ReplyDraftBar } from "./reply-quote"
+import { SayItInsteadNudge, WrittenAsideBar } from "./say-it-instead"
 import { ArmedSendOptions, type SendOption } from "./send-options"
 import { SelfieDialog } from "./selfie-dialog"
 import { MentionSuggestions } from "./mention-suggestions"
@@ -169,6 +172,10 @@ export function ChatComposer({
     onValueChange: (next) => {
       setValue(next)
       onTyping?.()
+      // Le nom inséré peut faire passer le texte à la ligne : on remesure une fois affiché.
+      requestAnimationFrame(() => {
+        if (textareaRef.current) measureField(textareaRef.current)
+      })
     },
     fieldRef: textareaRef,
     members: mentionMembers,
@@ -177,6 +184,18 @@ export function ChatComposer({
   const fade = useTempoTransition(transition.fade)
   const resize = useTempoTransition(spring.height)
   const morph = useTempoTransition(spring.morph)
+
+  const canWrite = restrictions.write === null
+  const canSendVoice = restrictions.voice === null
+  // « Et si vous le disiez ? » : seulement quand la voix peut vraiment prendre le relais
+  // (vocaux permis, aucun fichier joint qui retiendrait le mode texte).
+  const sayIt = useSayItInstead({
+    value,
+    isAvailable: canSendVoice && !disabled && attachments.drafts.length === 0,
+  })
+
+  // Le champ prend toute la largeur dès que le texte ne tient plus sur une ligne.
+  const fieldLayout = useFieldLayout(value)
 
   const hasContent = value.trim().length > 0 || attachments.attachments.length > 0
   const canSend =
@@ -192,9 +211,8 @@ export function ChatComposer({
     isTogether ||
     schedule.armedAt !== null ||
     schedule.messages.length > 0 ||
-    schedule.failure !== null
-  const canWrite = restrictions.write === null
-  const canSendVoice = restrictions.voice === null
+    schedule.failure !== null ||
+    sayIt.aside !== null
   // Le texte prend la place de la voix tant qu'il y a quelque chose en cours d'écriture
   // (le panneau d'emojis et les options prennent le focus hors du champ : ouverts depuis la saisie,
   // ils gardent le mode texte). Une seule des deux permise : elle seule s'affiche.
@@ -218,13 +236,45 @@ export function ChatComposer({
 
     setValue(inserted.value)
     onTyping?.()
-    requestAnimationFrame(() => textarea?.setSelectionRange(inserted.caret, inserted.caret))
+    requestAnimationFrame(() => {
+      if (!textarea) return
+      textarea.setSelectionRange(inserted.caret, inserted.caret)
+      measureField(textarea)
+    })
+  }
+
+  /** Après chaque changement du texte : disposition du champ, et longueur pour « Le dire plutôt ? ». */
+  function measureField(field: HTMLTextAreaElement) {
+    fieldLayout.measure(field)
+    sayIt.measure(field)
   }
 
   function handleEmojiPickerOpenChange(open: boolean) {
     setIsEmojiPickerOpen(open)
     // À la fermeture, le focus revient au champ : on reste en mode texte.
     if (!open) setIsKeyboardOpen(true)
+  }
+
+  /** « Le dire plutôt » : le texte passe de côté, l'orbe prend la place du champ. */
+  function sayItInstead() {
+    sayIt.putAside(value)
+    setValue("")
+    setIsKeyboardOpen(false)
+  }
+
+  /** Ouvre le clavier ; un texte mis de côté pour le dire revient dans le champ, curseur à la fin. */
+  function openKeyboard() {
+    const aside = sayIt.takeAside()
+    setIsKeyboardOpen(true)
+    if (aside === null) return
+
+    setValue(aside)
+    requestAnimationFrame(() => {
+      const field = textareaRef.current
+      if (!field) return
+      field.setSelectionRange(aside.length, aside.length)
+      measureField(field)
+    })
   }
 
   function handleOptionsOpenChange(from: ComposerView, open: boolean) {
@@ -365,6 +415,8 @@ export function ChatComposer({
     if (appliesViewOnce) setIsViewOnce(false)
     if (appliesImportant) setIsImportant(false)
     if (appliesTogether) setIsTogether(false)
+    // Le texte mis de côté a été dit : le pense-bête a fait son office.
+    if (files.some((file) => file.voice)) sayIt.dropAside()
     return true
   }
 
@@ -494,7 +546,7 @@ export function ChatComposer({
           onOptionsOpenChange={(open) => handleOptionsOpenChange("voice", open)}
           options={sendOptions}
           canWrite={canWrite}
-          onOpenKeyboard={() => setIsKeyboardOpen(true)}
+          onOpenKeyboard={openKeyboard}
           morph={morph}
         />
       )
@@ -524,6 +576,8 @@ export function ChatComposer({
       // En mode vocal, la barre se fond dans la page : l'orbe flotte au-dessus
       // (et les raccourcis de la conversation se tiennent hors de sa portée).
       data-orb-floating={view === "voice" && !hasBanner ? "" : undefined}
+      // « Le dire plutôt ? » flotte au-dessus de la barre : les raccourcis de la conversation montent d'un cran.
+      data-say-it={view === "text" && sayIt.isShown ? "" : undefined}
       // Au-dessus de la scène d'écoute ensemble (messages masqués) : l'orbe reste utilisable.
       className="relative z-30 isolate bg-linear-to-t from-background via-background to-background/0 px-2 pt-3 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:px-4 sm:pb-3 md:px-(--reading-gutter) md:pb-4"
     >
@@ -552,6 +606,14 @@ export function ChatComposer({
           className="absolute inset-0 -z-10 border-t bg-background"
         />
 
+        {/* Un message qui s'allonge : la suggestion de le dire flotte au-dessus de la barre,
+            hors de la colonne mesurée — ni le champ ni la consigne ne bougent. */}
+        <SayItInsteadNudge
+          isShown={view === "text" && sayIt.isShown}
+          onAccept={sayItInstead}
+          onDismiss={sayIt.decline}
+        />
+
         {/* La hauteur suit le mode affiché (et le texte qui s'allonge), en douceur. */}
         <motion.div initial={false} animate={{ height: contentHeight ?? "auto" }} transition={resize}>
           <div ref={contentRef} className="relative">
@@ -571,6 +633,24 @@ export function ChatComposer({
                   className="pb-2"
                 >
                   <ReplyDraftBar draft={replyDraft} onCancel={cancelReply} />
+                </motion.div>
+              )}
+            </AnimatePresence>
+            {/* Le texte mis de côté pour le dire : à relire en parlant, au-dessus de l'orbe. */}
+            <AnimatePresence initial={false}>
+              {view === "voice" && sayIt.aside !== null && (
+                <motion.div
+                  key="written-aside"
+                  initial={{ opacity: 0, y: 6, filter: blur.icon }}
+                  animate={{ opacity: 1, y: 0, filter: "blur(0px)", transition: swap }}
+                  exit={{ opacity: 0, y: 6, filter: blur.icon, transition: swap }}
+                  className="pb-2"
+                >
+                  <WrittenAsideBar
+                    text={sayIt.aside}
+                    onResume={canWrite ? openKeyboard : undefined}
+                    onDiscard={sayIt.dropAside}
+                  />
                 </motion.div>
               )}
             </AnimatePresence>
@@ -596,7 +676,7 @@ export function ChatComposer({
                       onRecordingChange={onRecordingChange}
                       // Desktop : « Écrire » est dans la capsule Expanding à droite.
                       onOpenKeyboard={
-                        canWrite && !(isDesktop && !isSimple) ? () => setIsKeyboardOpen(true) : undefined
+                        canWrite && !(isDesktop && !isSimple) ? openKeyboard : undefined
                       }
                       isSimple={isSimple}
                       leading={attachButtons("voice")}
@@ -631,9 +711,18 @@ export function ChatComposer({
                       onRetry={attachments.retryDraft}
                     />
 
-                    {/* Joindre et photo à gauche, le champ, puis options (emoji) et envoi à droite. */}
-                    <div className="flex items-end gap-0.5 p-1 sm:gap-1 sm:p-1.5">
-                      {attachButtons("text")}
+                    {/* Sur une ligne : joindre et photo, le champ, puis options (emoji) et envoi.
+                        Dès que le texte n'y tient plus, il prend toute la largeur et les
+                        boutons glissent sur une rangée en dessous : pas de colonnes vides. */}
+                    <div
+                      className={cn(
+                        "grid grid-cols-[auto_minmax(0,1fr)_auto] items-end gap-x-0.5 p-1 sm:gap-x-1 sm:p-1.5",
+                        fieldLayout.isExpanded && "gap-y-0.5"
+                      )}
+                    >
+                      <div className={cn("col-start-1", fieldLayout.isExpanded ? "row-start-2" : "row-start-1")}>
+                        {attachButtons("text")}
+                      </div>
 
                       {/* Long message : les bords du champ s'estompent au lieu d'une barre de défilement. */}
                       <ScrollFade asChild size={16} shrink={0} blur={0}>
@@ -657,6 +746,7 @@ export function ChatComposer({
                           autoCapitalize="sentences"
                           onChange={(event) => {
                             setValue(event.target.value)
+                            measureField(event.target)
                             mention.handleSelect(event)
                             onTyping?.()
                           }}
@@ -671,32 +761,44 @@ export function ChatComposer({
                           }}
                           onKeyDown={handleKeyDown}
                           onPaste={handlePaste}
-                          className="max-h-40 min-h-0 flex-1 self-center rounded-none border-0 bg-transparent px-1 py-1.5 focus-visible:ring-0 dark:bg-transparent"
+                          className={cn(
+                            "row-start-1 max-h-40 min-h-0 rounded-none border-0 bg-transparent py-1.5 focus-visible:ring-0 dark:bg-transparent",
+                            fieldLayout.isExpanded ? "col-span-full px-2.5 pt-2" : "col-start-2 self-center px-1"
+                          )}
                         />
                       </ScrollFade>
 
-                      {optionsButton("text")}
-                      {/* Au doigt, le clavier du téléphone a déjà ses emojis : place au champ. */}
-                      {!isTouchDevice && (
-                        <EmojiPickerButton
-                          open={isEmojiPickerOpen}
-                          onOpenChange={handleEmojiPickerOpenChange}
-                          onSelect={insertEmoji}
-                          finalFocus={textareaRef}
+                      <motion.div
+                        layout="position"
+                        transition={morph}
+                        className={cn(
+                          "col-start-3 flex items-center gap-0.5 sm:gap-1",
+                          fieldLayout.isExpanded ? "row-start-2" : "row-start-1"
+                        )}
+                      >
+                        {optionsButton("text")}
+                        {/* Au doigt, le clavier du téléphone a déjà ses emojis : place au champ. */}
+                        {!isTouchDevice && (
+                          <EmojiPickerButton
+                            open={isEmojiPickerOpen}
+                            onOpenChange={handleEmojiPickerOpenChange}
+                            onSelect={insertEmoji}
+                            finalFocus={textareaRef}
+                            disabled={disabled}
+                            className={ICON_BUTTON_CLASS}
+                          />
+                        )}
+                        <SendButton
+                          hasContent={hasContent}
+                          canSend={canSend}
                           disabled={disabled}
-                          className={ICON_BUTTON_CLASS}
+                          isUploading={attachments.isUploading || schedule.isScheduling}
+                          isScheduled={schedule.armedAt !== null}
+                          canSendVoice={canSendVoice}
+                          sentCount={sentCount}
+                          onBackToVoice={() => setIsKeyboardOpen(false)}
                         />
-                      )}
-                      <SendButton
-                        hasContent={hasContent}
-                        canSend={canSend}
-                        disabled={disabled}
-                        isUploading={attachments.isUploading || schedule.isScheduling}
-                        isScheduled={schedule.armedAt !== null}
-                        canSendVoice={canSendVoice}
-                        sentCount={sentCount}
-                        onBackToVoice={() => setIsKeyboardOpen(false)}
-                      />
+                      </motion.div>
                     </div>
                   </motion.div>
                 )}
